@@ -21,8 +21,8 @@ describe('Telegram delivery policy', () => {
     expect(deliveryRetry(error, 1, 60_000, 0).failure).toContain('expired');
   });
 
-  it('bounds scheduled delivery by occurrence expiry and allows interactive recovery grace', () => {
-    expect(deliveryDeadline(createTestInput({ deadline: 1000 }))).toBe(3_601_000);
+  it('bounds scheduled delivery by occurrence expiry without expiring interactive results', () => {
+    expect(deliveryDeadline(createTestInput({ deadline: 1000 }))).toBe(Infinity);
     expect(
       deliveryDeadline(
         createTestInput({

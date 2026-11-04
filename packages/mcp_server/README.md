@@ -56,6 +56,15 @@ URL-only saves default to `read-later`, `gtd:someday`, and today's date.
 Questions containing URLs do not trigger todo creation.
 Extraction failures fall back to saving the link with a domain/path title.
 
+`fetchUrl` also reads captured Markdown using zero-based character `offset` and `limit` parameters.
+The default limit is 2,000 characters; the maximum is 12,000.
+Responses return `preview`, `offset`, `totalChars`, `nextOffset`, and `previewTruncated`.
+Follow `nextOffset` with the same URL until it returns `null`.
+`previewTruncated` identifies remaining cached content; `web:truncated` identifies truncation during capture.
+Requests reuse account-scoped cached captures without calling Reader again.
+Captures expire after one hour; eviction or server restart can remove them sooner.
+Requests after expiry fetch the URL again, so page content can change between requests.
+
 Stores provenance in namespaced todo metadata:
 
 - `web:sourceUrl`, `web:fetchedAt`, `web:provider`, and `web:truncated`.
