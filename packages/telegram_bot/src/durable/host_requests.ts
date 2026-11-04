@@ -1,3 +1,4 @@
+import { parseChatCommand } from '@eddo/assistant-server/chat_commands';
 import {
   InternalAssistantError,
   type InternalAdmission,
@@ -12,6 +13,7 @@ import { AssistantAuthorizationError, resolveAssistantAccount } from './account_
 export interface WebHostDependencies {
   runtime: (username: string) => Promise<DurableRuntime>;
   conversationId: (username: string) => Promise<string>;
+  newConversationId?: (username: string, requestId: string) => Promise<string>;
 }
 
 function serviceError(error: unknown): never {
@@ -32,7 +34,7 @@ async function admit(
   const request: AssistantRequest = {
     account: { username: input.username },
     requestId: `web:${input.username}:${input.requestId}`,
-    conversationId: await dependencies.conversationId(input.username),
+    conversationId: await commandConversationId(dependencies, input),
     text: input.text,
     source: { channel: 'web' },
     createdAt: new Date().toISOString(),
@@ -42,6 +44,22 @@ async function admit(
   const status = await runtime.getRequestStatus(request.requestId);
   if (!status) throw new InternalAssistantError(503, 'unavailable');
   return status;
+}
+
+/** Routes recognized commands before admission; the model never chooses command side effects. */
+async function commandConversationId(
+  dependencies: WebHostDependencies,
+  input: InternalAdmission,
+): Promise<string> {
+  const command = parseChatCommand(input.text);
+  if (command === 'new') {
+    const runtime = await dependencies.runtime(input.username);
+    const previous = await runtime.getRequestStatus(`web:${input.username}:${input.requestId}`);
+    if (previous) return previous.conversationId;
+    if (!dependencies.newConversationId) throw new InternalAssistantError(503, 'unavailable');
+    return dependencies.newConversationId(input.username, input.requestId);
+  }
+  return dependencies.conversationId(input.username);
 }
 
 async function status(

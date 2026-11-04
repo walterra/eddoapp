@@ -10,7 +10,8 @@ Add an assistant sidebar to the main todo application. Share the user's active P
 Keep sandbox/container coding chats independent and unchanged. Reuse their assistant-ui presentation framework, not their execution adapter.
 
 Provide one active assistant conversation per account. Preserve existing Telegram `/new` behavior and conversation mappings.
-Reflect active-conversation changes in the sidebar. Exclude new conversation-management controls from this scope.
+Reflect active-conversation changes in the sidebar. Support exact `/new` messages through the host command path.
+Exclude other conversation-management controls from this scope.
 
 ## Initial inspection findings (before implementation)
 

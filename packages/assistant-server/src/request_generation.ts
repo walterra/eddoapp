@@ -7,6 +7,7 @@ import type {
   SubmissionRecord,
   TaskRuntime,
 } from '@earendil-works/pi-durable';
+import { chatCommandAnswer, requestChatCommand } from './chat_commands.js';
 import type { RequestCheckpoint, RuntimeRequestInput } from './state.js';
 
 export type RequestRuntime = TaskRuntime<RuntimeRequestInput, RequestCheckpoint, string, object>;
@@ -24,6 +25,8 @@ export async function generateAnswer(
   runtime: RequestRuntime,
   context: Context,
 ): Promise<GenerationResult> {
+  const command = requestChatCommand(input);
+  if (command) return { answer: chatCommandAnswer(command) };
   const conversation = await runtime.conversation(runtime.conversationId, context);
   if (!conversation) throw new Error('Durable conversation is missing');
   if (input.report && Date.now() >= input.deadline) return recoveredAnswer(input, runtime, context);
