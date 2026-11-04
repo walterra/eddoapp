@@ -58,6 +58,11 @@ It loads only the selected provider and model; unrelated Pi providers and extens
 Without `EDDO_MODELS_FILE`, built-in provider behavior remains unchanged.
 Web chat, Telegram chat, and scheduled reports use the same configured model collection.
 
+Custom-provider generation and compaction use a dedicated Undici transport, isolated from global MCP HTTP timeouts.
+Header and body inactivity timers are disabled for inference; the SDK request timeout defaults to 30 minutes.
+Explicit request timeouts and cancellation signals remain effective. Compaction thresholds remain unchanged.
+Restart the assistant owner after deploying transport changes.
+
 For GX10, reuse the trusted Pi configuration containing the Qwen endpoint and compatibility settings.
 Alternatively, provision a server-owned configuration:
 

@@ -23,12 +23,15 @@ import { toolField } from '../tool_field.js';
 import { createToolParameters } from '../tool_parameters.js';
 
 import { logMcpAudit, pushAuditIdToTodo } from './audit-helper.js';
+import { prepareUrlSave } from './prepare_url_save.js';
 import { createErrorResponse, createSuccessResponse } from './response-helpers.js';
 import type { CouchServer, GetUserDb, ToolContext } from './types.js';
-import { enrichTodoArgs } from './url_capture_enrichment.js';
 
 /** Tool description for LLM consumption */
 export const createTodoDescription = `Create a new todo item in the authenticated user's database with GTD tag support.
+Read-later links with empty descriptions automatically capture public page Markdown through Jina Reader.
+If extraction fails, the link is saved with web:captureStatus=unavailable; do not claim page content was captured.
+Use fetchUrl and urlCaptureRef to append captured content alongside existing notes.
 
 🧠 MEMORY SYSTEM - HIGHEST PRIORITY:
 When the user asks to remember something, create a todo with:
@@ -215,6 +218,19 @@ function buildTodoDocument(args: CreateTodoArgs, timeZone?: string): Omit<TodoAl
   };
 }
 
+/** Returns creation details and identifies link-only extraction fallbacks. */
+function creationData(todo: Omit<TodoAlpha4, '_rev'>): Record<string, string> {
+  return {
+    id: todo._id,
+    title: todo.title,
+    context: todo.context,
+    due: todo.due,
+    ...(todo.metadata?.['web:captureStatus'] === 'unavailable'
+      ? { warning: 'Page extraction failed; saved the original link without page content' }
+      : {}),
+  };
+}
+
 /**
  * Execute handler for createTodo tool
  */
@@ -233,7 +249,8 @@ export async function executeCreateTodo(
     title: args.title,
   });
 
-  const newTodo = buildTodoDocument(enrichTodoArgs(args, context), context.session?.timezone);
+  const preparedArgs = await prepareUrlSave(args, context);
+  const newTodo = buildTodoDocument(preparedArgs, context.session?.timezone);
 
   try {
     const startTime = Date.now();
@@ -253,12 +270,7 @@ export async function executeCreateTodo(
 
     return createSuccessResponse({
       summary: 'Todo created successfully',
-      data: {
-        id: newTodo._id,
-        title: newTodo.title,
-        context: newTodo.context,
-        due: newTodo.due,
-      },
+      data: creationData(newTodo),
       operation: 'create',
       executionTime,
     });
