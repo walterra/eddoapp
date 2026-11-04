@@ -96,6 +96,35 @@ describe('web admission into the existing assistant owner', () => {
     expect(test.runtime.execute).not.toHaveBeenCalled();
   });
 
+  it('routes /new to a fresh conversation and reuses routing on admission retry', async () => {
+    const test = fixture();
+    const newConversationId = vi.fn().mockResolvedValue('fresh');
+    const operations = createWebHostOperations({ ...test.dependencies, newConversationId });
+    vi.mocked(test.runtime.getRequestStatus)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue({ ...test.receipt, conversationId: 'fresh' });
+    await operations.admit({ ...input, text: ' /new ' });
+    await operations.admit({ ...input, text: ' /new ' });
+    expect(newConversationId).toHaveBeenCalledExactlyOnceWith('alice', input.requestId);
+    expect(test.runtime.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        conversationId: 'fresh',
+        text: ' /new ',
+      }),
+    );
+    expect(test.runtime.execute).not.toHaveBeenCalled();
+    expect(test.dependencies.conversationId).not.toHaveBeenCalled();
+  });
+
+  it('does not treat command-like prose as a new-conversation command', async () => {
+    const test = fixture();
+    const newConversationId = vi.fn();
+    const operations = createWebHostOperations({ ...test.dependencies, newConversationId });
+    await operations.admit({ ...input, text: '/new is the command I meant' });
+    expect(newConversationId).not.toHaveBeenCalled();
+    expect(test.dependencies.conversationId).toHaveBeenCalled();
+  });
+
   it('revalidates authorization on every status query and rejects cross-account identities', async () => {
     const test = fixture();
     await expect(
