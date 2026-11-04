@@ -75,13 +75,14 @@ export function authorizeDurableRequest(
   return resolveDurableUser(username, telegramId, input.report?.type);
 }
 
-/** Checks the persisted input deadline before an external action can start. */
+/** Applies freshness limits only to scheduled reports, never interactive execution. */
 function deadlineExpired(entry: EntryRecord | undefined): boolean {
+  if (!reportType(entry)) return false;
   const data = entry?.data;
   if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
   let deadline = typeof data.deadline === 'number' ? data.deadline : Infinity;
   const placed = entry?.model?.find((message) => message.role === 'user');
-  if (reportType(entry) && placed) deadline = Math.min(deadline, placed.timestamp + 300_000);
+  if (placed) deadline = Math.min(deadline, placed.timestamp + 300_000);
   return Date.now() >= deadline;
 }
 
@@ -114,18 +115,22 @@ export async function consumeToolBudget(
       budget.tools = 0;
     }
     budget.tools += 1;
-    const data = entry?.data;
-    const encoded =
-      data && typeof data === 'object' && !Array.isArray(data) ? data.request : undefined;
-    const request =
-      typeof encoded === 'string' ? parseAssistantRequest(JSON.parse(encoded)) : undefined;
     return {
-      allowed: budget.tools <= 50,
+      allowed: !reportType(entry) || budget.tools <= 50,
       report: reportType(entry),
       callNumber: budget.tools,
-      request,
+      request: requestFromEntry(entry),
     };
   }, context);
+}
+
+/** Decodes persisted account authorization independently of execution limits. */
+function requestFromEntry(entry: EntryRecord | undefined): AssistantRequest | undefined {
+  const data = entry?.data;
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return undefined;
+  return typeof data.request === 'string'
+    ? parseAssistantRequest(JSON.parse(data.request))
+    : undefined;
 }
 
 /** Revalidates channel-neutral tool requests while retaining legacy Telegram recovery checks. */
@@ -152,7 +157,7 @@ function bridgeTool(tool: MCPTool, options: ToolBridgeOptions): ToolRegistration
           output: [
             {
               type: 'text',
-              text: 'Tool execution denied: budget expired or scheduled reports cannot mutate tasks.',
+              text: 'Tool execution denied: scheduled report expired, exceeded its tool limit, or requested a restricted tool.',
             },
           ],
           isError: true,

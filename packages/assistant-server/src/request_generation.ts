@@ -26,7 +26,7 @@ export async function generateAnswer(
 ): Promise<GenerationResult> {
   const conversation = await runtime.conversation(runtime.conversationId, context);
   if (!conversation) throw new Error('Durable conversation is missing');
-  if (Date.now() >= input.deadline) return recoveredAnswer(input, runtime, context);
+  if (input.report && Date.now() >= input.deadline) return recoveredAnswer(input, runtime, context);
   const submission = await conversation.submit(
     {
       type: 'input',
@@ -45,18 +45,21 @@ export async function generateAnswer(
     },
     context,
   );
-  return waitForAnswer(submission, input.deadline, runtime, context);
+  return waitForAnswer(submission, input.report ? input.deadline : undefined, runtime, context);
 }
 
 /** Bounds the wait while preserving shutdown recovery and committed native outcomes. */
 async function waitForAnswer(
   submission: Submission,
-  deadline: number,
+  deadline: number | undefined,
   runtime: RequestRuntime,
   context: Context,
 ): Promise<GenerationResult> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), Math.max(0, deadline - Date.now()));
+  const timer =
+    deadline === undefined
+      ? undefined
+      : setTimeout(() => controller.abort(), Math.max(0, deadline - Date.now()));
   try {
     const signal = AbortSignal.any([controller.signal, runtime.signal]);
     const settled = await submission.wait(withAbortSignal(signal, context));
@@ -127,7 +130,7 @@ async function finishExpiredSubmission(
 function answerText(entry: EntryRecord | undefined): GenerationResult {
   const text = entry?.model
     ?.flatMap((message) => {
-      if (message.role !== 'assistant') return [];
+      if (message.role !== 'assistant' || message.stopReason !== 'stop') return [];
       return message.content.flatMap((block) => (block.type === 'text' ? [block.text] : []));
     })
     .join('\n')

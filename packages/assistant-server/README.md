@@ -23,6 +23,14 @@ The package provides no ownership election, fencing, HTTP listener, scheduler, o
 Its authenticated request handler delegates to host-injected admission, status, and pending-discovery operations; the host owns the listener.
 See the [internal host contract](../../spec/shared_assistant_host.md) for protocol and deployment restrictions.
 
+## Interactive liveness
+
+Interactive requests have no elapsed-time or tool-count cutoff, including queued work and restart recovery.
+Legacy deadline fields remain compatible but do not expire interactive execution or result delivery.
+Explicit cancellation, authorization failures, provider failures, and delivery retry limits remain effective.
+Scheduled reports retain freshness deadlines, read-only restrictions, and bounded retries and tool counts.
+Only normally completed assistant messages qualify as final answers; tool-call progress text does not.
+
 ## Channel adapters
 
 The Telegram package composes MCP extensions, account authorization, reply preparation, and transport delivery around this runtime.
