@@ -55,6 +55,10 @@ The submitted URL remains in `link`; explicit user titles, contexts, tags, and d
 URL-only saves default to `read-later`, `gtd:someday`, and today's date.
 Questions containing URLs do not trigger todo creation.
 Extraction failures fall back to saving the link with a domain/path title.
+`createTodo` also captures read-later links automatically when descriptions and capture references are absent.
+This server-side fallback preserves explicit titles and reuses account-scoped captures.
+Existing descriptions and links in other contexts do not trigger automatic fetching.
+Failed automatic extraction saves the original link, records `web:captureStatus=unavailable`, and returns a warning.
 
 `fetchUrl` also reads captured Markdown using zero-based character `offset` and `limit` parameters.
 The default limit is 2,000 characters; the maximum is 12,000.

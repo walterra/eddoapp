@@ -56,6 +56,33 @@ describe('captured URL todo creation', () => {
     );
   });
 
+  it('persists cached content when the model creates an empty read-later link directly', async () => {
+    const url = 'https://example.com/direct-save';
+    storeCapture('alice', {
+      sourceUrl: url,
+      title: 'Page',
+      markdown: 'Captured post body',
+      metadata: { 'web:provider': 'jina-reader' },
+    });
+    const insert = vi.fn().mockResolvedValue({ ok: true });
+    const db = { insert } as unknown as nano.DocumentScope<TodoAlpha4>;
+    const couch = { db: { get: vi.fn().mockResolvedValue({}) } } as unknown as nano.ServerScope;
+    await executeCreateTodo(
+      createTodoParameters.parse({ title: 'Explicit title', context: 'read-later', link: url }),
+      context(),
+      () => db,
+      couch,
+    );
+    expect(insert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Explicit title',
+        description: 'Captured post body',
+        link: url,
+        metadata: { 'web:provider': 'jina-reader' },
+      }),
+    );
+  });
+
   it('does not insert when a capture is missing after restart or eviction', async () => {
     const insert = vi.fn();
     const db = { insert } as unknown as nano.DocumentScope<TodoAlpha4>;
