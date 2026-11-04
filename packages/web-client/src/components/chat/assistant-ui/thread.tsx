@@ -10,7 +10,7 @@ import {
   MessagePrimitive,
   ThreadPrimitive,
 } from '@assistant-ui/react';
-import { ArrowUpIcon, LoaderCircle, Square } from 'lucide-react';
+import { ArrowUpIcon, Copy, LoaderCircle, Square } from 'lucide-react';
 import type { FC } from 'react';
 import { createContext, useContext } from 'react';
 
@@ -169,7 +169,7 @@ const ImageBlock: FC<{ image: string }> = ({ image }) => {
 /** Assistant message component - full width */
 const AssistantMessage: FC = () => {
   return (
-    <MessagePrimitive.Root className="w-full border-b border-neutral-200 bg-white px-3 py-3 dark:border-neutral-700 dark:bg-neutral-900">
+    <MessagePrimitive.Root className="relative w-full border-b border-neutral-200 bg-white py-3 pr-12 pl-3 dark:border-neutral-700 dark:bg-neutral-900">
       <div className="w-full overflow-hidden text-sm text-neutral-900 dark:text-neutral-100">
         <MessagePrimitive.Content
           components={{
@@ -200,10 +200,15 @@ const ReasoningBlock: FC = () => {
 /** Action bar for assistant messages */
 const AssistantActionBar: FC = () => {
   return (
-    <ActionBarPrimitive.Root className="mt-2 flex gap-1 text-xs text-neutral-500 dark:text-neutral-400">
+    <ActionBarPrimitive.Root className="absolute top-2 right-2 text-neutral-400 dark:text-neutral-500">
       <ActionBarPrimitive.Copy asChild>
-        <button className="rounded px-2 py-1 hover:bg-neutral-100 dark:hover:bg-neutral-800">
-          Copy
+        <button
+          aria-label="Copy message"
+          className="focus-visible:ring-primary-500 flex h-7 w-7 items-center justify-center rounded transition-colors hover:bg-neutral-100 hover:text-neutral-700 focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-neutral-800 dark:hover:text-neutral-200"
+          title="Copy message"
+          type="button"
+        >
+          <Copy aria-hidden="true" className="h-3.5 w-3.5" />
         </button>
       </ActionBarPrimitive.Copy>
     </ActionBarPrimitive.Root>
