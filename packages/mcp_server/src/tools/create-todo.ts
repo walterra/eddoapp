@@ -26,12 +26,15 @@ import { logMcpAudit, pushAuditIdToTodo } from './audit-helper.js';
 import { prepareUrlSave } from './prepare_url_save.js';
 import { createErrorResponse, createSuccessResponse } from './response-helpers.js';
 import type { CouchServer, GetUserDb, ToolContext } from './types.js';
+import { stageUrlCleanup } from './url_cleanup_storage.js';
 
 /** Tool description for LLM consumption */
 export const createTodoDescription = `Create a new todo item in the authenticated user's database with GTD tag support.
 Read-later links with empty descriptions automatically capture public page Markdown through Jina Reader.
+Captured content is archived separately and cleaned in the background before appearing in the description.
+The initial description retains only supplied notes; web:cleanupStatus=pending indicates content is not ready.
 If extraction fails, the link is saved with web:captureStatus=unavailable; do not claim page content was captured.
-Use fetchUrl and urlCaptureRef to append captured content alongside existing notes.
+Use fetchUrl and urlCaptureRef to queue cleaned content alongside existing notes.
 
 🧠 MEMORY SYSTEM - HIGHEST PRIORITY:
 When the user asks to remember something, create a todo with:
@@ -65,7 +68,7 @@ export const createTodoParameters = createToolParameters(
     urlCaptureRef: opt(
       toolField(uuidSchema(), {
         description:
-          'Reference from fetchUrl. Stores captured Markdown verbatim in description after any user notes, original URL in link, and web metadata. References expire after one hour or server restart; fetch again if unavailable.',
+          'Reference from fetchUrl. Archives raw Markdown and queues background cleanup into description after user notes. Preserves the original URL and provenance. References expire after one hour or server restart; fetch again if unavailable.',
       }),
     ),
     title: str({
@@ -225,6 +228,9 @@ function creationData(todo: Omit<TodoAlpha4, '_rev'>): Record<string, string> {
     title: todo.title,
     context: todo.context,
     due: todo.due,
+    ...(typeof todo.metadata?.['web:cleanupStatus'] === 'string'
+      ? { urlCleanupStatus: todo.metadata['web:cleanupStatus'] }
+      : {}),
     ...(todo.metadata?.['web:captureStatus'] === 'unavailable'
       ? { warning: 'Page extraction failed; saved the original link without page content' }
       : {}),
@@ -250,7 +256,10 @@ export async function executeCreateTodo(
   });
 
   const preparedArgs = await prepareUrlSave(args, context);
-  const newTodo = buildTodoDocument(preparedArgs, context.session?.timezone);
+  const newTodo = buildTodoDocument(
+    await stageUrlCleanup(args, preparedArgs, context, getUserDb),
+    context.session?.timezone,
+  );
 
   try {
     const startTime = Date.now();

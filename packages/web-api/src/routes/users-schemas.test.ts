@@ -7,6 +7,12 @@ import {
 } from './users-schemas';
 
 describe('user schema compatibility', () => {
+  it('accepts assistant visibility independently of other sidebar preferences', () => {
+    expect(updatePreferencesSchema.parse({ assistantSidebarOpen: true })).toEqual({
+      assistantSidebarOpen: true,
+    });
+    expect(updatePreferencesSchema.safeParse({ assistantSidebarOpen: 'true' }).success).toBe(false);
+  });
   it('preserves password minimums in UTF-16 units', () => {
     expect(
       changePasswordSchema.parse({ currentPassword: 'current', newPassword: '😀'.repeat(4) })

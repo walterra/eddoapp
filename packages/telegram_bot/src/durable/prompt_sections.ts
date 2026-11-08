@@ -49,7 +49,7 @@ export function getMemoryHandlingSection(): string {
 export function getUrlHandlingSection(): string {
   return `SPECIAL URL HANDLING: If the user's message contains only a URL (or URL with minimal text), automatically:
 1. Call fetchUrl for the public URL, then createTodo with the returned urlCaptureRef.
-2. Use the extracted page title. Store only user notes in description; the server appends the captured Markdown verbatim.
+2. Use the extracted page title. Store only user notes in description; the server archives raw content and queues background cleanup. Report pending cleanup honestly; do not claim the description is ready.
 3. Save the original URL in link, context "read-later", tag "gtd:someday", and today's due date.
 4. Preserve explicit user titles, context, tags, dates, and notes over these defaults.
 5. If fetching fails, create the todo without urlCaptureRef using a domain/path title. Never invent page content.

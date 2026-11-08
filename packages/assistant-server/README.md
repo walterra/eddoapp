@@ -31,6 +31,13 @@ Explicit cancellation, authorization failures, provider failures, and delivery r
 Scheduled reports retain freshness deadlines, read-only restrictions, and bounded retries and tool counts.
 Only normally completed assistant messages qualify as final answers; tool-call progress text does not.
 
+## URL cleanup
+
+An optional account-scoped background task cleans archived URL captures outside the interactive conversation.
+The host injects authenticated job discovery, source loading, and idempotent application callbacks.
+Model output commits before application; restart recovery does not repeat completed cleanup generation.
+See the [URL cleanup contract](../../spec/url_content_cleanup.md) for ownership, statuses, and recovery behavior.
+
 ## Channel adapters
 
 The Telegram package composes MCP extensions, account authorization, reply preparation, and transport delivery around this runtime.

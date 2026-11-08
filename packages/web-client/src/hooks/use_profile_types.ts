@@ -55,6 +55,7 @@ export interface AiProviderKeys {
 }
 
 export interface UserPreferences {
+  assistantSidebarOpen?: boolean;
   dailyBriefing: boolean;
   briefingTime?: string;
   printBriefing?: boolean;
@@ -129,6 +130,7 @@ export interface ChangePasswordData {
 }
 
 export interface UpdatePreferencesData {
+  assistantSidebarOpen?: boolean;
   dailyBriefing?: boolean;
   briefingTime?: string;
   printBriefing?: boolean;
