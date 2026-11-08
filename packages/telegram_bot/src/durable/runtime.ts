@@ -8,6 +8,7 @@ import { prepareReply } from './report_delivery.js';
 import { deliverAnswer } from './request_delivery.js';
 import type { RequestDependencies } from './request_dependencies.js';
 import { createMcpExtension } from './tools.js';
+import { createUrlCleanupAdapter } from './url_cleanup_adapter.js';
 
 /** Composes host-owned MCP discovery and Telegram delivery with shared durable execution. */
 export interface DurableRuntimeOptions
@@ -25,6 +26,7 @@ export function openDurableRuntime(
   return openSharedRuntime({
     ...options,
     prepareReply,
+    urlCleanup: options.urlCleanup ?? createUrlCleanupAdapter(options),
     deliver: (task, runtime, context) => deliverAnswer(task, runtime, context, options),
     extensions: [
       ...(options.extensions ?? []),

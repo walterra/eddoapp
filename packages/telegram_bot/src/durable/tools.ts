@@ -55,7 +55,7 @@ export async function resolveDurableUser(
   return { username, telegramId, mcpApiKey: user.preferences.mcpApiKey };
 }
 
-interface ToolBridgeOptions extends ProgressOptions {
+export interface ToolBridgeOptions extends ProgressOptions {
   username: string;
   telegramId?: number;
   client: MCPClient;
@@ -181,6 +181,11 @@ function bridgeTool(tool: MCPTool, options: ToolBridgeOptions): ToolRegistration
 export function createMcpExtension(options: ToolBridgeOptions): ReturnType<typeof defineExtension> {
   return defineExtension({
     name: 'eddo.mcp',
-    tools: options.client.tools.map((tool) => bridgeTool(tool, options)),
+    tools: options.client.tools
+      .filter(
+        (tool) =>
+          !['listUrlCleanupJobs', 'readUrlCleanupSource', 'completeUrlCleanup'].includes(tool.name),
+      )
+      .map((tool) => bridgeTool(tool, options)),
   });
 }

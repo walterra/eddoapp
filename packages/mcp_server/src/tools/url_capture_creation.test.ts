@@ -11,8 +11,8 @@ vi.mock('./audit-helper.js', () => ({
   pushAuditIdToTodo: vi.fn(),
 }));
 
-function context(): ToolContext {
-  return {
+function fixture() {
+  const context: ToolContext = {
     session: {
       userId: 'alice',
       username: 'alice',
@@ -21,83 +21,93 @@ function context(): ToolContext {
     },
     log: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
   };
+  const insert = vi.fn().mockResolvedValue({ ok: true });
+  const db = {
+    insert,
+    createIndex: vi.fn().mockResolvedValue({}),
+  } as unknown as nano.DocumentScope<TodoAlpha4>;
+  const couch = { db: { get: vi.fn().mockResolvedValue({}) } } as unknown as nano.ServerScope;
+  return { context, insert, db, couch };
 }
 
 describe('captured URL todo creation', () => {
-  it('persists extracted Markdown and provenance in the actual creation handler', async () => {
-    const markdown = '# Page\n\n**Markdown** with [links](https://example.com/a).';
+  it('archives raw Markdown separately and queues cleanup while preserving user notes', async () => {
+    const test = fixture();
+    const markdown = '# Page\n\nRaw page with navigation.';
     const reference = storeCapture('alice', {
       sourceUrl: 'https://example.com',
       title: 'Page',
       markdown,
-      metadata: { 'web:provider': 'jina-reader', 'web:title': 'Page' },
-    });
-    const insert = vi.fn().mockResolvedValue({ ok: true });
-    const db = { insert } as unknown as nano.DocumentScope<TodoAlpha4>;
-    const couch = { db: { get: vi.fn().mockResolvedValue({}) } } as unknown as nano.ServerScope;
-    const result = await executeCreateTodo(
-      createTodoParameters.parse({
-        title: 'Page',
-        urlCaptureRef: reference,
-        context: 'read-later',
-        tags: ['gtd:someday'],
-      }),
-      context(),
-      () => db,
-      couch,
-    );
-    expect(JSON.parse(result).summary).toBe('Todo created successfully');
-    expect(insert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        description: markdown,
-        link: 'https://example.com',
-        metadata: { 'web:provider': 'jina-reader', 'web:title': 'Page' },
-      }),
-    );
-  });
-
-  it('persists cached content when the model creates an empty read-later link directly', async () => {
-    const url = 'https://example.com/direct-save';
-    storeCapture('alice', {
-      sourceUrl: url,
-      title: 'Page',
-      markdown: 'Captured post body',
       metadata: { 'web:provider': 'jina-reader' },
     });
-    const insert = vi.fn().mockResolvedValue({ ok: true });
-    const db = { insert } as unknown as nano.DocumentScope<TodoAlpha4>;
-    const couch = { db: { get: vi.fn().mockResolvedValue({}) } } as unknown as nano.ServerScope;
-    await executeCreateTodo(
-      createTodoParameters.parse({ title: 'Explicit title', context: 'read-later', link: url }),
-      context(),
-      () => db,
-      couch,
+    const result = await executeCreateTodo(
+      createTodoParameters.parse({
+        title: 'Explicit title',
+        description: 'User notes',
+        urlCaptureRef: reference,
+        context: 'read-later',
+      }),
+      test.context,
+      () => test.db,
+      test.couch,
     );
-    expect(insert).toHaveBeenCalledWith(
+    expect(JSON.parse(result).data.urlCleanupStatus).toBe('pending');
+    expect(test.insert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        _id: `url_capture_${reference}`,
+        markdown,
+        version: 'url_capture_alpha1',
+      }),
+    );
+    expect(test.insert).toHaveBeenCalledWith(
       expect.objectContaining({
         title: 'Explicit title',
-        description: 'Captured post body',
-        link: url,
-        metadata: { 'web:provider': 'jina-reader' },
+        description: 'User notes',
+        link: 'https://example.com',
+        metadata: expect.objectContaining({
+          'web:cleanupStatus': 'pending',
+          'web:provider': 'jina-reader',
+        }),
       }),
     );
   });
 
-  it('does not insert when a capture is missing after restart or eviction', async () => {
-    const insert = vi.fn();
-    const db = { insert } as unknown as nano.DocumentScope<TodoAlpha4>;
-    const couch = { db: { get: vi.fn().mockResolvedValue({}) } } as unknown as nano.ServerScope;
+  it('queues cached captures when callers create empty read-later links directly', async () => {
+    const test = fixture();
+    const url = 'https://example.com/direct-save';
+    storeCapture('alice', { sourceUrl: url, title: 'Page', markdown: 'Raw post', metadata: {} });
+    await executeCreateTodo(
+      createTodoParameters.parse({
+        title: 'Post',
+        context: 'read-later',
+        link: url,
+      }),
+      test.context,
+      () => test.db,
+      test.couch,
+    );
+    expect(test.insert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Post',
+        description: '',
+        metadata: expect.objectContaining({ 'web:cleanupStatus': 'pending' }),
+      }),
+    );
+  });
+
+  it('does not insert when an explicit capture is missing', async () => {
+    const test = fixture();
     await expect(
       executeCreateTodo(
         createTodoParameters.parse({
           title: 'Page',
           urlCaptureRef: 'a4eb6e51-20c6-43ea-8a5b-7a205c983339',
         }),
-        context(),
-        () => db,
-        couch,
+        test.context,
+        () => test.db,
+        test.couch,
       ),
     ).rejects.toThrow('fetch the URL again');
-    expect(insert).not.toHaveBeenCalled();
+    expect(test.insert).not.toHaveBeenCalled();
   });
 });
