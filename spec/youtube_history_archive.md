@@ -83,6 +83,17 @@ Preserve existing user-authored todo fields and unrelated metadata; union only i
 New todo IDs use first-watch timestamps with deterministic subsecond disambiguators, not inferred playback precision.
 Archive versions remain separate from todo views and Elasticsearch todo indexing; normal browser replication still includes them.
 
+## Flyout playback
+
+Recognize only a single valid eleven-character `youtube:videoId` string in todo metadata.
+Render the video panel above the description in view mode; do not inject iframe HTML into descriptions.
+Load the player automatically when the flyout opens; do not start playback automatically or fetch a separate thumbnail.
+Use a fixed `youtube-nocookie.com` embed origin, disable autoplay, and offer explicit player unloading.
+Keep an Open on YouTube fallback for videos that cannot play in embedded contexts.
+Reload the player when the selected todo or video changes; closing the flyout unmounts playback.
+Loading the player connects to YouTube; privacy-enhanced embedding does not imply zero third-party data processing.
+This presentation requires no database rewrites or enrichment requests.
+
 ## Enrichment
 
 The selected import mode skips transcripts, Jina, and generated summaries entirely.

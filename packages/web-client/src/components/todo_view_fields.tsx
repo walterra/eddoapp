@@ -17,6 +17,7 @@ import { TagDisplay } from './tag_display';
 import { TimeTrackingView } from './time_tracking_view';
 import { BlockedByView } from './todo_blocked_by_view';
 import { MetadataView } from './todo_metadata_view';
+import { TodoYoutubeVideo } from './todo_youtube_video';
 
 interface TodoViewFieldsProps {
   todo: Todo;
@@ -295,6 +296,7 @@ export const TodoViewFields: FC<TodoViewFieldsProps> = ({ todo }) => (
     <TitleView todo={todo} />
     <ParentView parentId={todo.parentId} />
     <BlockedByView blockedBy={todo.blockedBy} />
+    <TodoYoutubeVideo todo={todo} />
     <DescriptionView description={todo.description} todoId={todo._id} />
 
     <div className="grid grid-cols-2 gap-4">
