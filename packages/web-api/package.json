@@ -22,20 +22,24 @@
     "@eddo/core-server": "workspace:*",
     "@eddo/core-shared": "workspace:*",
     "@elastic/opentelemetry-node": "^1.8.0",
+    "@googleapis/dataportability": "^13.0.1",
     "@hono/node-server": "^1.19.12",
     "@octokit/rest": "^22.0.1",
     "@viz-js/viz": "^3.28.0",
     "bcryptjs": "^3.0.3",
+    "csv-parse": "^7.0.3",
     "dockerode": "^5.0.1",
     "feedsmith": "^2.9.0",
     "google-auth-library": "^11.1.0",
     "hono": "^4.11.9",
+    "htmlparser2": "^12.0.0",
     "imapflow": "^2.2.5",
     "jsonwebtoken": "^9.0.3",
     "nano": "^11.0.4",
     "pino": "^10.3.1",
+    "tsx": "^4.21.0",
     "undici": "^8.4.0",
-    "tsx": "^4.21.0"
+    "yauzl": "^3.4.0"
   },
   "devDependencies": {
     "@elastic/elasticsearch": "^9.5.1",
@@ -45,11 +49,14 @@
     "@types/jsonwebtoken": "^9.0.7",
     "@types/node": "^25.9.3",
     "@types/turndown": "^5.0.6",
+    "@types/yauzl": "^3.4.0",
+    "@types/yazl": "^3.3.1",
     "dotenv": "^18.0.5",
     "html-to-text": "^9.0.5",
     "turndown": "^7.2.4",
     "turndown-plugin-gfm": "^1.0.2",
     "typescript": "~5.9.3",
-    "vitest": "^4.1.9"
+    "vitest": "^4.1.9",
+    "yazl": "^3.3.1"
   }
 }

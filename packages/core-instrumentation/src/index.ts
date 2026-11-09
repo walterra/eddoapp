@@ -30,6 +30,7 @@
  * ```
  */
 
+export { redactActiveHttpUrl } from './http_privacy.js';
 export { createLogger, serializeError } from './logger.js';
 export type { Logger, LoggerConfig } from './logger.js';
 

@@ -60,6 +60,12 @@ const envFields = {
   GOOGLE_CLIENT_SECRET: opt(str()),
   GOOGLE_REDIRECT_URI: str(),
 
+  // Separate OAuth client for YouTube Data Portability
+  YOUTUBE_GOOGLE_CLIENT_ID: opt(str()),
+  YOUTUBE_GOOGLE_CLIENT_SECRET: opt(str()),
+  YOUTUBE_GOOGLE_REDIRECT_URI: opt(str()),
+  YOUTUBE_TOKEN_ENCRYPTION_KEY: opt(str()),
+
   // OpenTelemetry Configuration (for RUM proxy)
   OTEL_EXPORTER_OTLP_ENDPOINT: str(),
   OTEL_API_KEY: opt(str()),

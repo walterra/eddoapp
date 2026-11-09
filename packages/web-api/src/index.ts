@@ -39,8 +39,14 @@ import { rssRoutes } from './routes/rss';
 import { searchRoutes } from './routes/search';
 import { telemetryRoutes } from './routes/telemetry';
 import { userRoutes } from './routes/users';
+import { extractUserFromToken } from './routes/users-helpers';
 import { createRssSyncScheduler } from './rss/sync-scheduler';
 import { logger } from './utils/logger';
+import {
+  createYoutubeCallbackRoutes,
+  createYoutubeConnectionRoutes,
+} from './youtube/connection_routes';
+import { createYoutubeConnectionRuntime } from './youtube/connection_runtime';
 
 const app = new Hono();
 
@@ -52,7 +58,11 @@ const isDevelopment = process.env.NODE_ENV === 'development';
 logger.info({ isDevelopment, publicPath, indexHtmlPath }, 'Server configuration');
 
 // Middleware - use Hono's built-in logger for request logging
-app.use('*', honoLogger());
+app.use('*', async (c, next) => {
+  // OAuth callbacks contain authorization codes; never pass their URLs to the request logger.
+  if (c.req.path === '/api/youtube/oauth/callback') return next();
+  return honoLogger()(c, next);
+});
 app.use(
   '*',
   cors({
@@ -70,6 +80,17 @@ app.route('/auth', authRoutes);
 
 // Email OAuth callback (no JWT required - Google redirects here)
 app.route('/api/email', emailRoutes);
+
+const youtubeEnv = createEnv();
+const youtubeRoutes = {
+  service: createYoutubeConnectionRuntime(youtubeEnv),
+  authorize: async (header: string | undefined): Promise<string | null> => {
+    const identity = await extractUserFromToken(header);
+    return typeof identity?.username === 'string' ? identity.username : null;
+  },
+  secureCookies: youtubeEnv.YOUTUBE_GOOGLE_REDIRECT_URI?.startsWith('https:') ?? false,
+};
+app.route('/api/youtube/oauth', createYoutubeCallbackRoutes(youtubeRoutes));
 
 // Authenticate browser senders before granting access to the collector's shared credential.
 app.use('/api/telemetry/*', jwt({ secret: config.jwtSecret, alg: 'HS256' }));
@@ -94,6 +115,7 @@ app.route('/api/db', dbProxyRoutes);
 app.route('/api/attachments-db', attachmentsDbProxyRoutes);
 app.route('/api/users', userRoutes);
 app.route('/api/rss', rssRoutes);
+app.route('/api/youtube', createYoutubeConnectionRoutes(youtubeRoutes));
 app.route('/api/audit-log', auditLogRoutes);
 app.route('/api/search', searchRoutes);
 app.route('/api/graphviz', graphvizLayoutRoutes);

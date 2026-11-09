@@ -9,6 +9,7 @@ import { EmailSection } from './user_profile_email_section';
 import { GithubSection } from './user_profile_github_section';
 import { RssSection } from './user_profile_rss_section';
 import type { IntegrationsTabProps } from './user_profile_types';
+import { YoutubeSection } from './user_profile_youtube_section';
 
 const IntegrationsHeader: FC = () => (
   <h2 className="text-xl font-semibold text-neutral-900 dark:text-white">External Integrations</h2>
@@ -99,6 +100,7 @@ export function IntegrationsTab(props: IntegrationsTabProps) {
           />
           <GithubSectionWrapper {...props} />
           <RssSectionWrapper {...props} />
+          <YoutubeSection />
           <EmailSectionWrapper {...props} />
           <AiKeysSectionWrapper {...props} />
         </div>

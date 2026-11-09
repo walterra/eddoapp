@@ -154,6 +154,7 @@
     "replicate": "tsx scripts/replicate.ts",
     "replicate:interactive": "tsx scripts/replicate-interactive.ts",
     "couchdb:cleanup": "tsx scripts/cleanup-interactive.ts",
+    "youtube:import": "tsx --env-file=.env packages/web-api/src/youtube/import_cli.ts",
     "populate-mock-data": "tsx scripts/populate-mock-data.ts",
     "populate-mock-data:dry-run": "tsx scripts/populate-mock-data.ts --dry-run",
     "prepare": "husky",

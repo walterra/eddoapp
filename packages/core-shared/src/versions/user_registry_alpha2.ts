@@ -137,7 +137,15 @@ export interface UserPreferences {
   mcpApiKeySetAt?: string; // ISO timestamp when key was set
 }
 
+/** Server-only YouTube authorization, excluded from profile and preference responses. */
+export interface YoutubeHistoryOAuth {
+  encryptedRefreshToken: string;
+  connectedAt: string;
+  consentExpiresAt?: string;
+}
+
 export interface UserRegistryEntryAlpha2 extends Omit<UserRegistryEntryAlpha1, 'version'> {
+  youtubeHistoryOAuth?: YoutubeHistoryOAuth | null;
   preferences: UserPreferences;
   version: 'alpha2';
 }
