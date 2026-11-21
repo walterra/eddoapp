@@ -4,7 +4,21 @@ Connect Google from **Preferences → External Integrations → YouTube History*
 The Google connection provides authorization, renewal, status, and disconnection only.
 Connecting does not import history or generate summaries.
 Use the [Takeout import CLI](youtube-history-import.md) to archive downloaded watch-history metadata.
-UI uploads, scheduled Google exports, and enrichment remain unimplemented.
+UI uploads and scheduled Google exports remain unimplemented.
+
+## Preview a Google export
+
+Run from the repository root with the web API environment in `.env`. Use a new directory outside the repository under a private parent directory.
+
+```sh
+pnpm youtube:export --username walterra --directory "$HOME/eddo-youtube-preview" --start
+pnpm youtube:export --username walterra --directory "$HOME/eddo-youtube-preview" --resume
+```
+
+Repeat `--resume` while the job is pending. The command downloads ZIP parts and reports recognized watch-history entries without extracting them or writing to CouchDB. The directory contains private Google activity data; remove it when finished.
+
+If `--start` fails after creating the directory but before saving a job ID, Google may have accepted the request. Do not immediately start another export. Google requires at least 24 hours between export requests.
+[Optional Jina enrichment](youtube-history-enrichment.md) adds publisher descriptions and chapters through a separately budgeted CLI run.
 
 ## Configure Google Cloud
 

@@ -1,6 +1,7 @@
 import type { Bot } from 'grammy';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BotContext } from '../bot/bot.js';
+import { logger } from '../utils/logger.js';
 
 const fixture = vi.hoisted(() => ({
   open: vi.fn(),
@@ -121,6 +122,47 @@ describe('durable host ownership and supervision', () => {
     vi.stubEnv(name, value);
     await expect(startDurableHost(bot)).rejects.toThrow();
     expect(fixture.open).not.toHaveBeenCalled();
+  });
+
+  it('logs the nested SDK failure without dumping its payload or credentials', async () => {
+    const networkError = Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
+    const cause = new TypeError(
+      'fetch failed for https://admin:db-secret@example.com/db?token=query-secret Authorization: Bearer header-secret',
+      { cause: networkError },
+    );
+    fixture.open.mockRejectedValueOnce(
+      Object.assign(new Error('Era negotiation failed'), {
+        name: 'SdkError',
+        code: 'ERA_NEGOTIATION_FAILED',
+        data: { cause, privatePayload: 'raw-sdk-payload' },
+      }),
+    );
+
+    await startDurableHost(bot);
+
+    expect(logger.error).toHaveBeenCalledWith(
+      'Durable runtime opening failed; recovery will retry',
+      expect.objectContaining({
+        username: 'alice',
+        error: expect.objectContaining({
+          name: 'SdkError',
+          code: 'ERA_NEGOTIATION_FAILED',
+          message: 'Era negotiation failed',
+          cause: expect.objectContaining({
+            name: 'TypeError',
+            message: expect.stringContaining('fetch failed'),
+            stack: expect.stringContaining('host.test.ts:'),
+            cause: expect.objectContaining({
+              code: 'ECONNREFUSED',
+              message: 'connect ECONNREFUSED',
+            }),
+          }),
+        }),
+      }),
+    );
+    expect(JSON.stringify(vi.mocked(logger.error).mock.calls)).not.toMatch(
+      /db-secret|query-secret|header-secret|raw-sdk-payload/,
+    );
   });
 
   it('recovers eligible linked and web-only accounts and uses LLM_MODEL', async () => {

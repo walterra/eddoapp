@@ -102,3 +102,4 @@ No automatic retention or rollback command is provided.
 [Google OAuth setup](youtube-history-setup.md) configures future Data Portability exports.
 Automatic Google export scheduling and UI archive uploads remain unimplemented.
 Transcript retrieval and generated summaries are excluded from the metadata-only import.
+[Optional publisher-metadata enrichment](youtube-history-enrichment.md) adds descriptions and chapter links through a separately budgeted Jina run.

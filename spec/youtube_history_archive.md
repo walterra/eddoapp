@@ -96,11 +96,29 @@ This presentation requires no database rewrites or enrichment requests.
 
 ## Enrichment
 
-The selected import mode skips transcripts, Jina, and generated summaries entirely.
+The metadata-only import skips transcripts, Jina, and generated summaries entirely.
 Titles and creator attribution come from Takeout; do not invent content summaries from titles.
-Optional future description/chapter enrichment requires separate approval and a measured token budget.
+Separately approved `pnpm youtube:enrich` runs add publisher descriptions and chapter links through Jina, never model generation.
+Select by any source watch event in the requested local month and validate each existing todo's source/video binding.
+Target publisher-description DOM only; never fall back to comments, recommendations, transcripts, or full-page content.
+Archive raw extraction separately before applying attributed publisher text.
+Mark output-limit captures as partial instead of claiming complete descriptions.
+
+Persist a lifetime 200,000-token job budget and reserve 4,000 tokens before each potentially billable request.
+Track reported charged tokens separately from output tokens and conservative failed-attempt reservations.
+Reuse already-paid pilot captures and include discarded pilot requests in the initial budget accounting.
+Run one request at a time with a two-second pause, bounded transport time, response bytes, and output tokens.
+Pause on authentication/billing/authorization/rate-limit errors or three consecutive extraction failures.
+Do not automatically retry failed or ambiguous requests; budget pauses never raise the approved ceiling.
+
+Persist scope, reservations, results, and capture-application checkpoints through account-scoped CouchDB job documents.
+A captured checkpoint resumes application without fetching again; these jobs contain no model or agent loop.
+Apply only to untouched import descriptions and preserve user edits or revision conflicts.
+Existing enriched descriptions avoid repeat provider calls; missing todos remain deleted.
+Use the same account maintenance lease and authorization revalidation as manual imports.
 Do not silently queue the content-preserving URL cleanup worker for imported videos.
 Any future generation must reuse Pi Durable checkpoints and concurrent-edit protection rather than introducing another agent loop.
+Usage and recovery: `docs/youtube-history-enrichment.md`.
 
 ## Delivery gates
 

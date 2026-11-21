@@ -22,7 +22,7 @@ function allowedTransport(url: URL, environment: string): boolean {
 }
 
 /** Validates a fixed callback URL without trusting request headers. */
-function googleConfig(env: Env): YoutubeGoogleConfig | undefined {
+export function googleConfig(env: Env): YoutubeGoogleConfig | undefined {
   const {
     YOUTUBE_GOOGLE_CLIENT_ID: clientId,
     YOUTUBE_GOOGLE_CLIENT_SECRET: clientSecret,

@@ -12,6 +12,7 @@ import type { BotContext } from '../bot/bot.js';
 import { logger } from '../utils/logger.js';
 import { createWebHostOperations } from './host_requests.js';
 import { openUserRuntime, validateHostModel } from './host_runtime.js';
+import { describeRuntimeOpenError } from './open_error.js';
 import { resolveDurableUser } from './tools.js';
 
 const runtimes = new Map<string, Promise<DurableRuntime>>();
@@ -36,7 +37,10 @@ function getRuntime(username: string): Promise<DurableRuntime> {
     )
     .catch((error) => {
       if (runtimes.get(username) === pending) runtimes.delete(username);
-      logger.error('Durable runtime opening failed; recovery will retry', { username, error });
+      logger.error('Durable runtime opening failed; recovery will retry', {
+        username,
+        error: describeRuntimeOpenError(error),
+      });
     });
   return pending;
 }
