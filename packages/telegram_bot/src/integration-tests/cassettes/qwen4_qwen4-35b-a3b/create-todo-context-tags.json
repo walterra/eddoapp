@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "testName": "create-todo-context-tags",
+  "createdAt": "2026-12-24T23:37:38.459Z",
+  "frozenTime": "2026-12-24T23:37:38.459Z",
+  "interactions": [
+    {
+      "requestHash": "45bb6d9b4991f3c6",
+      "request": {
+        "model": "qwen4/qwen4-35b-a3b",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:38.488Z\\n\\ncreate work todo for quarterly report due next month with urgent tag\"}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"The user wants a ToDo about work whose deadline is next month, with an urgent tag attached. Current date: December 24, 2026. Next month = January 2027, deadline 2027-01-31.\",\"thinkingSignature\":\"reasoning_content\"},{\"type\":\"toolCall\",\"id\":\"call_9ad6bd69bec44789bf961108\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Quarterly report\",\"description\":\"Prepare and submit the quarterly report. Due next month (end of January 2027).\",\"context\":\"work\",\"due\":\"2027-01-31\",\"tags\":[\"urgent\"],\"message\":\"Created work todo for quarterly report due next month\"}}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"usage\":{\"input\":8030,\"output\":180,\"cacheRead\":0,\"cacheWrite\":0,\"reasoning\":57,\"totalTokens\":8210,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0,\"totalFromProvider\":false}},\"stopReason\":\"toolUse\",\"timestamp\":1798155458499,\"responseId\":\"07f2cd4c27e04da392d842891ffae05c\",\"rawStopReason\":\"tool_calls\",\"durationMs\":5088}}",
+      "metadata": { "recordedAt": "2026-12-24T23:37:43.587Z", "responseTimeMs": 5094 }
+    },
+    {
+      "requestHash": "284a6a3da707211f",
+      "request": {
+        "model": "qwen4/qwen4-35b-a3b",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:38.488Z\\n\\ncreate work todo for quarterly report due next month with urgent tag\"}"
+          },
+          {
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"The user wants a ToDo about work whose deadline is next month, with an urgent tag attached. Current date: December 24, 2026. Next month = January 2027, deadline 2027-01-31.\",\"thinkingSignature\":\"reasoning_content\"},{\"type\":\"toolCall\",\"id\":\"call_9ad6bd69bec44789bf961108\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Quarterly report\",\"description\":\"Prepare and submit the quarterly report. Due next month (end of January 2027).\",\"context\":\"work\",\"due\":\"2027-01-31\",\"tags\":[\"urgent\"],\"message\":\"Created work todo for quarterly report due next month\"}}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"stopReason\":\"toolUse\",\"rawStopReason\":\"tool_calls\",\"thinkingLevel\":\"low\"}"
+          },
+          {
+            "role": "toolResult",
+            "content": "{\"role\":\"toolResult\",\"toolCallId\":\"call_9ad6bd69bec44789bf961108\",\"toolName\":\"createTodo\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:37:43.632Z\\\",\\\"title\\\":\\\"Quarterly report\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2027-01-31\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:43.666Z\\\",\\\"execution_time\\\":\\\"4.00ms\\\"}}\"}],\"isError\":false}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"Confirm concisely.\",\"thinkingSignature\":\"reasoning_content\"},{\"type\":\"text\",\"text\":\"Done! 🎯 \\\"Quarterly report\\\" is saved under work, due Jan 31, 2027, tagged urgent. Consider breaking it into smaller next actions — want me to help plan it?\"}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"usage\":{\"input\":130,\"output\":52,\"cacheRead\":8192,\"cacheWrite\":0,\"reasoning\":6,\"totalTokens\":8374,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0,\"totalFromProvider\":false}},\"stopReason\":\"stop\",\"timestamp\":1798155463678,\"responseId\":\"c09fba5ae663403fb17e8eeb02837cce\",\"rawStopReason\":\"stop\",\"durationMs\":1587}}",
+      "metadata": { "recordedAt": "2026-12-24T23:37:45.265Z", "responseTimeMs": 1593 }
+    }
+  ]
+}
