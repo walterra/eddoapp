@@ -155,6 +155,7 @@
     "replicate:interactive": "tsx scripts/replicate-interactive.ts",
     "couchdb:cleanup": "tsx scripts/cleanup-interactive.ts",
     "youtube:export": "tsx --env-file=.env packages/web-api/src/youtube/export_cli.ts",
+    "youtube:portability-preview": "tsx --env-file=.env packages/web-api/src/youtube/portability_import_cli.ts",
     "youtube:import": "tsx --env-file=.env packages/web-api/src/youtube/import_cli.ts",
     "youtube:enrich": "tsx --env-file=.env packages/web-api/src/youtube/description_cli.ts",
     "populate-mock-data": "tsx scripts/populate-mock-data.ts",

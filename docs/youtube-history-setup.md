@@ -15,7 +15,23 @@ pnpm youtube:export --username walterra --directory "$HOME/eddo-youtube-preview"
 pnpm youtube:export --username walterra --directory "$HOME/eddo-youtube-preview" --resume
 ```
 
-Repeat `--resume` while the job is pending. The command downloads ZIP parts and reports recognized watch-history entries without extracting them or writing to CouchDB. The directory contains private Google activity data; remove it when finished.
+Repeat `--resume` while the job is pending. The command downloads ZIP parts and summarizes watch events in Google’s `MyActivity.json` without writing to CouchDB. Unsupported ZIP parts are labeled separately from a recognized activity file with zero linked watch events.
+
+Preview a downloaded ZIP without calling Google:
+
+````sh
+pnpm youtube:export --preview "$HOME/eddo-youtube-preview/archive-1.zip"
+``` The directory contains private Google activity data; remove it when finished.
+
+For a bounded export with time-based consent, add `--start-time <UTC timestamp>` to `--start` and use a new directory. Resume reports Google's `exportTime` when available. Once imports support these archives, use the last successfully imported `exportTime` minus an overlap window as the next start time. The CLI does not maintain an import checkpoint.
+
+Compare a downloaded activity archive against an Eddo account before importing:
+
+```sh
+pnpm youtube:portability-preview --archive "$HOME/eddo-youtube-preview/archive-1.zip" --username walterra
+```
+
+This read-only check reports exact matches, possible matches with Takeout's whole-second timestamps, and unmatched watch events. It does not verify archive ownership, import records, or call Jina.
 
 If `--start` fails after creating the directory but before saving a job ID, Google may have accepted the request. Do not immediately start another export. Google requires at least 24 hours between export requests.
 [Optional Jina enrichment](youtube-history-enrichment.md) adds publisher descriptions and chapters through a separately budgeted CLI run.
@@ -29,7 +45,7 @@ If `--start` fails after creating the directory but before saving a job ID, Goog
 
    ```text
    https://www.googleapis.com/auth/dataportability.myactivity.youtube
-   ```
+````
 
 5. Create a **Web application** OAuth client in the dedicated YouTube project.
 6. Register the exact callback URI:

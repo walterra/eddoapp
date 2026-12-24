@@ -12,11 +12,15 @@ import { createTokenCipher } from './token_cipher';
 type ArchiveClient = ReturnType<ReturnType<typeof createYoutubeGoogleClient>['archives']>;
 const validJobId = (value: string): boolean => /^[\w-]{1,256}$/.test(value);
 
-async function startExport(client: ArchiveClient, directory: string): Promise<void> {
+async function startExport(
+  client: ArchiveClient,
+  directory: string,
+  startTime?: string,
+): Promise<void> {
   // Reserve the directory before calling Google. Do not retry an ambiguous initiation.
   await mkdir(directory, { mode: 0o700 });
   const { data } = await client.portabilityArchive.initiate(
-    { requestBody: { resources: ['myactivity.youtube'] } },
+    { requestBody: { resources: ['myactivity.youtube'], startTime } },
     { retry: false, timeout: 30_000 },
   );
   if (!data.archiveJobId || !validJobId(data.archiveJobId)) {
@@ -47,7 +51,12 @@ async function resumeExport(client: ArchiveClient, directory: string): Promise<v
     const path = join(directory, `archive-${index + 1}.zip`);
     await downloadGoogleArchive(url, path);
     console.log(
-      JSON.stringify({ status: 'preview', part: index + 1, ...(await previewArchive(path)) }),
+      JSON.stringify({
+        status: 'preview',
+        part: index + 1,
+        exportTime: data.exportTime,
+        ...(await previewArchive(path)),
+      }),
     );
   }
 }
@@ -72,6 +81,17 @@ async function authorizedClient(username: string): Promise<ArchiveClient> {
   return createYoutubeGoogleClient(config).archives(token);
 }
 
+function parseStartTime(value: string | undefined, starting: boolean): string | undefined {
+  if (value === undefined) return;
+  if (!starting) throw new YoutubeImportError('--start-time requires --start');
+  const timestamp = Date.parse(value);
+  const canonical = value.replace(/(\d\d:\d\d:\d\d)Z$/, '$1.000Z');
+  if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString() !== canonical) {
+    throw new YoutubeImportError('Use a UTC start time such as 2026-11-19T00:00:00Z');
+  }
+  return new Date(timestamp).toISOString();
+}
+
 async function main(): Promise<void> {
   const { values } = parseArgs({
     options: {
@@ -79,15 +99,25 @@ async function main(): Promise<void> {
       directory: { type: 'string' },
       start: { type: 'boolean' },
       resume: { type: 'boolean' },
+      preview: { type: 'string' },
+      'start-time': { type: 'string' },
     },
   });
+  const startTime = parseStartTime(values['start-time'], values.start === true);
+  if (values.preview !== undefined) {
+    if (values.username || values.directory || values.start || values.resume) {
+      throw new YoutubeImportError('Use --preview <zip> without export options');
+    }
+    console.log(JSON.stringify({ status: 'preview', ...(await previewArchive(values.preview)) }));
+    return;
+  }
   if (!values.username || !values.directory || Boolean(values.start) === Boolean(values.resume)) {
     throw new YoutubeImportError(
       'Use --username <name> --directory <private path> (--start | --resume)',
     );
   }
   const client = await authorizedClient(values.username);
-  if (values.start) await startExport(client, values.directory);
+  if (values.start) await startExport(client, values.directory, startTime);
   else await resumeExport(client, values.directory);
 }
 
