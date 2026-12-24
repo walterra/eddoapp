@@ -77,7 +77,11 @@ Set `EDDO_MODELS_FILE` to an explicitly trusted Pi `models.json` file.
 The VCR harness loads only the provider selected by `LLM_MODEL=provider/model`.
 Custom loading currently supports `openai-completions`; it does not load Pi extensions or OAuth credentials.
 Production Durable chat uses the same provider loader; see [owner configuration](../../../../docs/shared-assistant-operations.md#custom-models-on-the-assistant-owner).
-Recording-reviewer model loading remains unchanged.
+The recording reviewer resolves `--model` through the same custom-provider loader, so a free local reviewer works:
+
+```bash
+pnpm eval:recordings --model qwen4/qwen4-35b-a3b
+```
 
 Run from the repository root with Docker available:
 
