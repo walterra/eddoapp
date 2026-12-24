@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Eddo teaser</title>
+    <style>
+      @font-face {
+        font-family: Pixel;
+        src: url(runtime/press-start.ttf);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #080808;
+        color: white;
+        font-family: 'Courier New', monospace;
+        overflow: hidden;
+      }
+      #stage {
+        position: relative;
+        width: 1280px;
+        height: 720px;
+        background: linear-gradient(135deg, #080808, #121212 60%, #0a0a0a);
+        overflow: hidden;
+      }
+      #ascii {
+        position: absolute;
+        inset: 0;
+        color: #ffffff0c;
+        font-size: 15px;
+        line-height: 18px;
+        white-space: pre;
+        pointer-events: none;
+      }
+      #brand {
+        position: absolute;
+        top: 34px;
+        left: 52px;
+        font-family: Pixel;
+        font-size: 18px;
+        letter-spacing: 2px;
+      }
+      #index {
+        position: absolute;
+        right: 52px;
+        top: 36px;
+        color: #9ca3af;
+        font-size: 15px;
+      }
+      #caption {
+        position: absolute;
+        left: 52px;
+        top: 95px;
+        font-size: 36px;
+        letter-spacing: -1.5px;
+        line-height: 1.2;
+        z-index: 3;
+      }
+      #sub {
+        position: absolute;
+        left: 54px;
+        top: 151px;
+        font-size: 16px;
+        color: #9ca3af;
+        z-index: 3;
+      }
+      #screen {
+        position: absolute;
+        overflow: hidden;
+        border: 1px solid #ffffff29;
+        border-radius: 16px;
+        background: #262626;
+        box-shadow: 0 30px 70px #0009;
+        transform-origin: 50% 50%;
+      }
+      #screen img {
+        position: absolute;
+        max-width: none;
+      }
+      #tag {
+        position: absolute;
+        left: 56px;
+        bottom: 28px;
+        color: #9ca3af;
+        font-size: 13px;
+      }
+      #line {
+        position: absolute;
+        height: 2px;
+        background: #8b5cf6;
+        bottom: 0;
+        left: 0;
+      }
+      #end {
+        position: absolute;
+        inset: 0;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+      }
+      #end h1 {
+        font-family: Pixel;
+        font-size: 88px;
+        font-weight: 400;
+        letter-spacing: 8px;
+        margin: 0 0 38px;
+      }
+      #end p {
+        font-size: 25px;
+        color: #9ca3af;
+        margin: 0 0 48px;
+      }
+      #end strong {
+        font-size: 25px;
+        font-weight: 400;
+        border-bottom: 1px solid #ffffff70;
+        padding: 0 0 10px;
+      }
+      #end small {
+        margin-top: 32px;
+        color: #9ca3af;
+        font-size: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="stage">
+      <div id="ascii"></div>
+      <div id="brand">eddo</div>
+      <div id="index"></div>
+      <div id="caption"></div>
+      <div id="sub"></div>
+      <div id="screen"><img id="shot" alt="Authentic Eddo demo screenshot" /></div>
+      <div id="tag">real app · invented demo work</div>
+      <div id="line"></div>
+      <section id="end">
+        <h1>eddo</h1>
+        <p>todos. humans. agents. that's it.</p>
+        <strong>explore → eddoapp.com</strong
+        ><small>open source · local-first · built for developers</small>
+      </section>
+    </main>
+    <script src="motion.js"></script>
+  </body>
+</html>
