@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "testName": "persistent-chat-history",
+  "createdAt": "2026-12-24T23:37:58.635Z",
+  "frozenTime": "2026-12-24T23:37:58.635Z",
+  "interactions": [
+    {
+      "requestHash": "fcdd5293b821122c",
+      "request": {
+        "model": "qwen4/qwen4-35b-a3b",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:58.666Z\\n\\nMy planning keyword for this test is deep-work.\"}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"The user says \\\"My planning keyword for this test is deep-work.\\\" This is ambiguous. Is this a memory request? They're not explicitly saying \\\"remember it.\\\" Hmm. It says \\\"for this test,\\\" so it seems like they're just telling me the keyword. It's hard to call it a ToDo request. Probably I should just acknowledge it and maybe suggest a save. But \\\"always convert...\\\"—no ToDo needed. However, since the system says to create memory todos for memory requests, and the user isn't asking to remember, I should just ask if they want me to save it.\\n\\nI'll go with briefly acknowledging it and suggesting they capture it.\",\"thinkingSignature\":\"reasoning_content\"},{\"type\":\"text\",\"text\":\"Got it — \\\"deep-work\\\" is noted as your planning keyword! 🔑\\n\\nWant me to save it as a memory in your system, or are you ready to put it to work on a task? Let's make it count! 💪\"}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"usage\":{\"input\":28,\"output\":187,\"cacheRead\":8000,\"cacheWrite\":0,\"reasoning\":136,\"totalTokens\":8215,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0,\"totalFromProvider\":false}},\"stopReason\":\"stop\",\"timestamp\":1798155478676,\"responseId\":\"4a276a32e8c34efab9ffc4df900c63a2\",\"rawStopReason\":\"stop\",\"durationMs\":4690}}",
+      "metadata": { "recordedAt": "2026-12-24T23:38:03.366Z", "responseTimeMs": 4696 }
+    },
+    {
+      "requestHash": "27e5fc752eed5c2b",
+      "request": {
+        "model": "qwen4/qwen4-35b-a3b",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:58.666Z\\n\\nMy planning keyword for this test is deep-work.\"}"
+          },
+          {
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"The user says \\\"My planning keyword for this test is deep-work.\\\" This is ambiguous. Is this a memory request? They're not explicitly saying \\\"remember it.\\\" Hmm. It says \\\"for this test,\\\" so it seems like they're just telling me the keyword. It's hard to call it a ToDo request. Probably I should just acknowledge it and maybe suggest a save. But \\\"always convert...\\\"—no ToDo needed. However, since the system says to create memory todos for memory requests, and the user isn't asking to remember, I should just ask if they want me to save it.\\n\\nI'll go with briefly acknowledging it and suggesting they capture it.\",\"thinkingSignature\":\"reasoning_content\"},{\"type\":\"text\",\"text\":\"Got it — \\\"deep-work\\\" is noted as your planning keyword! 🔑\\n\\nWant me to save it as a memory in your system, or are you ready to put it to work on a task? Let's make it count! 💪\"}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"stopReason\":\"stop\",\"rawStopReason\":\"stop\",\"thinkingLevel\":\"low\"}"
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:38:03.421Z\\n\\nWhat planning keyword did I mention?\"}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"The user is asking for a recall of the planning keyword from earlier in the conversation: \\\"deep-work\\\".\",\"thinkingSignature\":\"reasoning_content\"},{\"type\":\"text\",\"text\":\"You mentioned **deep-work** as your planning keyword! 🔑 Ready to use it? 💪\"}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"usage\":{\"input\":71,\"output\":43,\"cacheRead\":8192,\"cacheWrite\":0,\"reasoning\":22,\"totalTokens\":8306,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0,\"totalFromProvider\":false}},\"stopReason\":\"stop\",\"timestamp\":1798155483436,\"responseId\":\"263cf52825184da198c238707d1f79ca\",\"rawStopReason\":\"stop\",\"durationMs\":1036}}",
+      "metadata": { "recordedAt": "2026-12-24T23:38:04.473Z", "responseTimeMs": 1045 }
+    }
+  ]
+}

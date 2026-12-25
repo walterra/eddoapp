@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "testName": "status-message-pattern",
+  "createdAt": "2026-12-24T23:38:05.911Z",
+  "frozenTime": "2026-12-24T23:38:05.911Z",
+  "interactions": [
+    {
+      "requestHash": "6ea0a3b1ffd2ad78",
+      "request": {
+        "model": "qwen4/qwen4-35b-a3b",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:38:05.938Z\\n\\ncreate a work todo called \\\"Test task for recap\\\"\"}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"The user wants to create a work TODO named \\\"Test task for recap.\\\" A due date is needed—default is today's date. Use 2026-12-24T23:59:59.999Z? This tool takes due in YYYY-MM-DD format. Use 2026-12-24.\",\"thinkingSignature\":\"reasoning_content\"},{\"type\":\"toolCall\",\"id\":\"call_2e4863224c954b35981e7e99\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Test task for recap\",\"context\":\"work\",\"due\":\"2026-12-24\",\"tags\":[\"gtd:next\"],\"message\":\"Create test task for recap\"}}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"usage\":{\"input\":29,\"output\":170,\"cacheRead\":8000,\"cacheWrite\":0,\"reasoning\":78,\"totalTokens\":8199,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0,\"totalFromProvider\":false}},\"stopReason\":\"toolUse\",\"timestamp\":1798155485948,\"responseId\":\"bf0437c3beff4f7c91e497c14262dd1e\",\"rawStopReason\":\"tool_calls\",\"durationMs\":2989}}",
+      "metadata": { "recordedAt": "2026-12-24T23:38:08.937Z", "responseTimeMs": 2995 }
+    },
+    {
+      "requestHash": "909e2db91fceb92d",
+      "request": {
+        "model": "qwen4/qwen4-35b-a3b",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:38:05.938Z\\n\\ncreate a work todo called \\\"Test task for recap\\\"\"}"
+          },
+          {
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"The user wants to create a work TODO named \\\"Test task for recap.\\\" A due date is needed—default is today's date. Use 2026-12-24T23:59:59.999Z? This tool takes due in YYYY-MM-DD format. Use 2026-12-24.\",\"thinkingSignature\":\"reasoning_content\"},{\"type\":\"toolCall\",\"id\":\"call_2e4863224c954b35981e7e99\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Test task for recap\",\"context\":\"work\",\"due\":\"2026-12-24\",\"tags\":[\"gtd:next\"],\"message\":\"Create test task for recap\"}}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"stopReason\":\"toolUse\",\"rawStopReason\":\"tool_calls\",\"thinkingLevel\":\"low\"}"
+          },
+          {
+            "role": "toolResult",
+            "content": "{\"role\":\"toolResult\",\"toolCallId\":\"call_2e4863224c954b35981e7e99\",\"toolName\":\"createTodo\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:38:08.981Z\\\",\\\"title\\\":\\\"Test task for recap\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-12-24\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:38:09.013Z\\\",\\\"execution_time\\\":\\\"4.00ms\\\"}}\"}],\"isError\":false}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Done! ✅ \\\"Test task for recap\\\" is in your work context, due today, tagged gtd:next — ready to complete when you are.\"}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"usage\":{\"input\":120,\"output\":33,\"cacheRead\":8192,\"cacheWrite\":0,\"reasoning\":1,\"totalTokens\":8345,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0,\"totalFromProvider\":false}},\"stopReason\":\"stop\",\"timestamp\":1798155489025,\"responseId\":\"bd1c14407e274812b13fe94c5b32c9a1\",\"rawStopReason\":\"stop\",\"durationMs\":884}}",
+      "metadata": { "recordedAt": "2026-12-24T23:38:09.909Z", "responseTimeMs": 890 }
+    },
+    {
+      "requestHash": "d763e9a670ba20ad",
+      "request": {
+        "model": "qwen4/qwen4-35b-a3b",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:38:09.978Z\\n\\nshow me what I completed today\"}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"The user is asking for a retrospective for today, December 24, 2026.\",\"thinkingSignature\":\"reasoning_content\"},{\"type\":\"toolCall\",\"id\":\"call_586a22aa56334d359e1b30fd\",\"name\":\"getRecapData\",\"arguments\":{}}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"usage\":{\"input\":24,\"output\":38,\"cacheRead\":8000,\"cacheWrite\":0,\"reasoning\":22,\"totalTokens\":8062,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0,\"totalFromProvider\":false}},\"stopReason\":\"toolUse\",\"timestamp\":1798155489992,\"responseId\":\"1a3402d4f2ac44529378d00a610c0ea0\",\"rawStopReason\":\"tool_calls\",\"durationMs\":842}}",
+      "metadata": { "recordedAt": "2026-12-24T23:38:10.835Z", "responseTimeMs": 849 }
+    },
+    {
+      "requestHash": "5ac4cc96ac74ac7f",
+      "request": {
+        "model": "qwen4/qwen4-35b-a3b",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:38:09.978Z\\n\\nshow me what I completed today\"}"
+          },
+          {
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"The user is asking for a retrospective for today, December 24, 2026.\",\"thinkingSignature\":\"reasoning_content\"},{\"type\":\"toolCall\",\"id\":\"call_586a22aa56334d359e1b30fd\",\"name\":\"getRecapData\",\"arguments\":{}}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"stopReason\":\"toolUse\",\"rawStopReason\":\"tool_calls\",\"thinkingLevel\":\"low\"}"
+          },
+          {
+            "role": "toolResult",
+            "content": "{\"role\":\"toolResult\",\"toolCallId\":\"call_586a22aa56334d359e1b30fd\",\"toolName\":\"getRecapData\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"recap data for 2026-12-24\\\",\\\"data\\\":{\\\"completedToday\\\":[],\\\"upcomingNextActions\\\":[{\\\"_id\\\":\\\"2026-12-24T23:38:08.981Z\\\",\\\"link\\\":null,\\\"parentId\\\":null,\\\"id\\\":\\\"2026-12-24T23:38:08.981Z\\\",\\\"title\\\":\\\"Test task for recap\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-12-24\\\",\\\"completed\\\":null,\\\"tags\\\":[\\\"gtd:next\\\"],\\\"scheduledTime\\\":null,\\\"scheduledTimeZone\\\":null,\\\"trackedMinutes\\\":0,\\\"activeSessionCount\\\":0,\\\"fieldsTruncated\\\":false}],\\\"activeTimeTracking\\\":[],\\\"metadata\\\":{\\\"contractVersion\\\":2,\\\"itemsAreCompleteTodos\\\":false,\\\"detailTool\\\":\\\"getTodo\\\",\\\"date\\\":\\\"2026-12-24\\\",\\\"weekday\\\":\\\"Thursday\\\",\\\"timeZone\\\":\\\"UTC\\\",\\\"dateStart\\\":\\\"2026-12-24\\\",\\\"dateEnd\\\":\\\"2026-12-24\\\",\\\"counts\\\":{\\\"completedToday\\\":0,\\\"upcomingNextActions\\\":1,\\\"activeTimeTracking\\\":0},\\\"selection\\\":{\\\"completedToday\\\":{\\\"total\\\":0,\\\"returned\\\":0,\\\"countExact\\\":true,\\\"truncated\\\":false},\\\"upcomingNextActions\\\":{\\\"total\\\":1,\\\"returned\\\":1,\\\"countExact\\\":true,\\\"truncated\\\":false},\\\"activeTimeTracking\\\":{\\\"total\\\":0,\\\"returned\\\":0,\\\"countExact\\\":true,\\\"truncated\\\":false}},\\\"trackingScope\\\":\\\"trackedMinutes is cumulative across all stored sessions, not just today.\\\",\\\"countSemantics\\\":\\\"Exact when countExact=true; otherwise total is a lower bound. Queries are not a cross-section snapshot.\\\"}},\\\"metadata\\\":{\\\"operation\\\":\\\"get_recap_data\\\",\\\"timestamp\\\":\\\"2026-12-24T23:38:10.882Z\\\",\\\"execution_time\\\":\\\"18.00ms\\\"}}\"}],\"isError\":false}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"Nothing has been completed today.\",\"thinkingSignature\":\"reasoning_content\"},{\"type\":\"text\",\"text\":\"Nothing completed today yet 💪 But you've got one next action ready: **Test task for recap** (work context). Christmas Eve — knock it out or rest guilt-free, both are wins! 🎄\"}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"usage\":{\"input\":482,\"output\":51,\"cacheRead\":8000,\"cacheWrite\":0,\"reasoning\":7,\"totalTokens\":8533,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0,\"totalFromProvider\":false}},\"stopReason\":\"stop\",\"timestamp\":1798155490892,\"responseId\":\"fbc4a9f7ff8f4ca7befd03694ad40402\",\"rawStopReason\":\"stop\",\"durationMs\":23133}}",
+      "metadata": { "recordedAt": "2026-12-24T23:38:34.025Z", "responseTimeMs": 23139 }
+    }
+  ]
+}

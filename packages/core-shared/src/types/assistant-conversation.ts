@@ -71,7 +71,7 @@ export interface AssistantConversationOperations {
   ensureDatabase(): Promise<void>;
   setupDesignDocuments(): Promise<void>;
   getOrCreateActive(): Promise<AssistantConversation>;
-  startNewConversation(): Promise<AssistantConversation>;
+  startNewConversation(conversationId?: string): Promise<AssistantConversation>;
   getMessages(conversationId: string): Promise<AssistantConversationMessageDoc[]>;
   appendMessage(
     conversationId: string,

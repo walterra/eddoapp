@@ -23,6 +23,9 @@ import { createRequestTask, type RequestDependencies } from './request_task.js';
 import { waitForRequestResult } from './request_wait.js';
 import { createRuntimeAdmission } from './runtime_admission.js';
 import { RequestCancellations, type RuntimeRequestInput } from './state.js';
+import { createUrlCleanupTask } from './url_cleanup_task.js';
+import type { UrlCleanupDependencies } from './url_cleanup_types.js';
+import { startUrlCleanupWorker } from './url_cleanup_worker.js';
 
 export interface DurableRuntimeOptions extends RequestDependencies {
   storage: Storage;
@@ -36,6 +39,7 @@ export interface DurableRuntimeOptions extends RequestDependencies {
   memoryContext?: () => Promise<string>;
   progress?: (text: string) => Promise<unknown>;
   legacyHistory?: (conversationId: string) => Promise<string>;
+  urlCleanup?: UrlCleanupDependencies;
   onReport: (error: unknown) => void;
 }
 
@@ -69,7 +73,11 @@ function createRuntimeRegistry(options: DurableRuntimeOptions): ReturnType<typeo
   registry.install(
     defineExtension({
       name: 'eddo.telegram',
-      tasks: [requestTask, createProjectionTask(options)],
+      tasks: [
+        requestTask,
+        createProjectionTask(options),
+        ...(options.urlCleanup ? [createUrlCleanupTask(options.urlCleanup)] : []),
+      ],
       sections: [
         section('eddo', () => options.instructions, { tag: false }),
         ...(options.memoryContext
@@ -110,6 +118,7 @@ async function createHarness(options: ResolvedRuntimeOptions): Promise<Harness> 
     await configureConversationModels(harness, options.model, options.thinkingLevel);
     await initializePendingRequests(harness);
     await prepareCancellations(harness);
+    await startUrlCleanupWorker(harness, options);
     return harness;
   } catch (error) {
     await harness.close(context);

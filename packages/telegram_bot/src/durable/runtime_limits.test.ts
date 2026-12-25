@@ -41,31 +41,35 @@ describe('durable execution limits and recovery', () => {
     );
     expect(fixture.options.send).not.toHaveBeenCalled();
   });
-  it('never starts an expired request after recovery', async () => {
+  it('executes interactive requests beyond their legacy deadline', async () => {
     const fixture = await createRuntimeFixture();
+    fixture.provider.setResponses([fauxAssistantMessage('Completed without expiry')]);
     const runtime = await open(fixture.options);
-    await expect(runtime.execute(createTestInput({ deadline: Date.now() - 1 }))).rejects.toThrow(
-      'expired',
+    expect(await runtime.execute(createTestInput({ deadline: Date.now() - 1 }))).toBe(
+      'Completed without expiry',
     );
     expect(fixture.options.send).toHaveBeenCalledOnce();
-    expect(fixture.provider.state.callCount).toBe(0);
+    expect(fixture.provider.state.callCount).toBe(1);
   });
 
-  it('bounds tool executions and sends a bounded terminal answer', async () => {
+  it('allows interactive work beyond the legacy tool count limit', async () => {
     const fixture = await createRuntimeFixture();
     fixture.options.client.tools = [
       { name: 'getTodo', description: 'Get todo', inputSchema: { type: 'object', properties: {} } },
     ];
     fixture.options.client.invoke = vi.fn().mockResolvedValue('todo');
-    fixture.provider.setResponses(
-      Array.from({ length: 51 }, () =>
+    fixture.provider.setResponses([
+      ...Array.from({ length: 51 }, () =>
         fauxAssistantMessage(fauxToolCall('getTodo', {}), { stopReason: 'toolUse' }),
       ),
-    );
+      fauxAssistantMessage('All work completed'),
+    ]);
     const runtime = await open(fixture.options);
-    await expect(runtime.execute(createTestInput())).rejects.toThrow('no final answer');
-    expect(fixture.options.client.invoke).toHaveBeenCalledTimes(50);
-    expect(fixture.provider.state.callCount).toBe(51);
+    expect(await runtime.execute(createTestInput({ deadline: Date.now() - 1 }))).toBe(
+      'All work completed',
+    );
+    expect(fixture.options.client.invoke).toHaveBeenCalledTimes(51);
+    expect(fixture.provider.state.callCount).toBe(52);
     expect(fixture.options.send).toHaveBeenCalledOnce();
   });
 

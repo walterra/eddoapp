@@ -52,7 +52,7 @@ export function createAssistantConversationDatabase(
     ensureDatabase: () => ensureDatabase(context),
     setupDesignDocuments: () => setupDesignDocuments(context),
     getOrCreateActive: () => getOrCreateActiveConversation(context),
-    startNewConversation: () => startNewConversation(context),
+    startNewConversation: (conversationId) => startNewConversation(context, conversationId),
     getMessages: (conversationId) => getMessages(context, conversationId),
     appendMessage: (conversationId, request) => appendMessage(context, conversationId, request),
   };
@@ -138,8 +138,12 @@ async function saveState(
 
 async function createActiveConversation(
   context: AssistantConversationContext,
+  conversationId?: string,
 ): Promise<AssistantConversation> {
-  const conversation = createConversation(context.username, true);
+  const conversation = {
+    ...createConversation(context.username, true),
+    ...(conversationId ? { _id: conversationId } : {}),
+  };
   const result = await context.db.insert(conversation);
   await saveState(context, conversation._id);
   return { ...conversation, _rev: result.rev };
@@ -188,13 +192,21 @@ async function getExistingActiveConversation(
 
 async function startNewConversation(
   context: AssistantConversationContext,
+  conversationId?: string,
 ): Promise<AssistantConversation> {
+  if (conversationId) {
+    const existing = await getConversation(context, conversationId);
+    if (existing) {
+      if (existing.active) await saveState(context, existing._id);
+      return existing;
+    }
+  }
   const current = await getExistingActiveConversation(context);
   if (current) {
     await context.db.insert({ ...current, active: false, updatedAt: new Date().toISOString() });
   }
 
-  return createActiveConversation(context);
+  return createActiveConversation(context, conversationId);
 }
 
 function applyStatsDelta(

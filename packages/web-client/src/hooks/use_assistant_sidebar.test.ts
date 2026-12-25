@@ -4,6 +4,12 @@ import { useAssistantSidebar } from './use_assistant_sidebar';
 
 const fixture = vi.hoisted(() => ({ username: 'alice' as string | undefined }));
 vi.mock('./use_auth', () => ({ useAuth: () => ({ username: fixture.username }) }));
+vi.mock('./use_profile', () => ({
+  useProfile: () => ({
+    profile: { username: fixture.username, preferences: {} },
+    updatePreferences: vi.fn().mockResolvedValue({ success: true }),
+  }),
+}));
 
 describe('independent assistant visibility', () => {
   it('starts closed and resets visibility across account changes', () => {

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "testName": "ambiguous-input",
+  "createdAt": "2026-12-24T23:38:04.673Z",
+  "frozenTime": "2026-12-24T23:38:04.673Z",
+  "interactions": [
+    {
+      "requestHash": "382bab3ddc8c0a58",
+      "request": {
+        "model": "qwen4/qwen4-35b-a3b",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:38:04.702Z\\n\\nadd todo\"}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"The user just says \\\"add todo\\\" without any details. Should ask what they want to add.\\n\\nKeep it brief.\",\"thinkingSignature\":\"reasoning_content\"},{\"type\":\"text\",\"text\":\"What's the task? Give me the title (and any due date, context, or notes) and I'll add it! 🚀\"}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"usage\":{\"input\":20,\"output\":56,\"cacheRead\":8000,\"cacheWrite\":0,\"reasoning\":26,\"totalTokens\":8076,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0,\"totalFromProvider\":false}},\"stopReason\":\"stop\",\"timestamp\":1798155484711,\"responseId\":\"6457e7f9207e4bc1b73292905ac58307\",\"rawStopReason\":\"stop\",\"durationMs\":1048}}",
+      "metadata": { "recordedAt": "2026-12-24T23:38:05.759Z", "responseTimeMs": 1054 }
+    }
+  ]
+}
