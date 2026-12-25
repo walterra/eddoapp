@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "testName": "create-todo-natural-language",
+  "createdAt": "2026-12-24T23:37:29.535Z",
+  "frozenTime": "2026-12-24T23:37:29.535Z",
+  "interactions": [
+    {
+      "requestHash": "40edd127cffb360d",
+      "request": {
+        "model": "qwen4/qwen4-35b-a3b",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:29.571Z\\n\\nadd todo next friday to go shopping\"}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"Current: 2026-12-24 (Thursday). \\\"This Friday\\\" → 2026-12-25. \\\"Next Friday\\\" → per instructions: Friday after this coming Friday → 2027-01-01. Hmm, ambiguous, but the rule says \\\"next Friday\\\" → the Friday after this coming Friday. This Friday is Dec 25, so next Friday = Jan 1, 2027.\\n\\nCreate todo, context shopping, due 2027-01-01T23:59:59.999Z, tag gtd:next? Probably fine.\",\"thinkingSignature\":\"reasoning_content\"},{\"type\":\"toolCall\",\"id\":\"call_b05ad716cfec4ce7bbdaf09e\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Go shopping\",\"due\":\"2027-01-01\",\"context\":\"errands\",\"tags\":[\"gtd:next\"],\"message\":\"User requested shopping todo for next Friday\"}}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"usage\":{\"input\":8025,\"output\":238,\"cacheRead\":0,\"cacheWrite\":0,\"reasoning\":145,\"totalTokens\":8263,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0,\"totalFromProvider\":false}},\"stopReason\":\"toolUse\",\"timestamp\":1798155449588,\"responseId\":\"458cae0a89c44026bfae9b7da6eeb38b\",\"rawStopReason\":\"tool_calls\",\"durationMs\":6152}}",
+      "metadata": { "recordedAt": "2026-12-24T23:37:35.741Z", "responseTimeMs": 6160 }
+    },
+    {
+      "requestHash": "b4032ce644668361",
+      "request": {
+        "model": "qwen4/qwen4-35b-a3b",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:29.571Z\\n\\nadd todo next friday to go shopping\"}"
+          },
+          {
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"Current: 2026-12-24 (Thursday). \\\"This Friday\\\" → 2026-12-25. \\\"Next Friday\\\" → per instructions: Friday after this coming Friday → 2027-01-01. Hmm, ambiguous, but the rule says \\\"next Friday\\\" → the Friday after this coming Friday. This Friday is Dec 25, so next Friday = Jan 1, 2027.\\n\\nCreate todo, context shopping, due 2027-01-01T23:59:59.999Z, tag gtd:next? Probably fine.\",\"thinkingSignature\":\"reasoning_content\"},{\"type\":\"toolCall\",\"id\":\"call_b05ad716cfec4ce7bbdaf09e\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Go shopping\",\"due\":\"2027-01-01\",\"context\":\"errands\",\"tags\":[\"gtd:next\"],\"message\":\"User requested shopping todo for next Friday\"}}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"stopReason\":\"toolUse\",\"rawStopReason\":\"tool_calls\",\"thinkingLevel\":\"low\"}"
+          },
+          {
+            "role": "toolResult",
+            "content": "{\"role\":\"toolResult\",\"toolCallId\":\"call_b05ad716cfec4ce7bbdaf09e\",\"toolName\":\"createTodo\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:37:35.788Z\\\",\\\"title\\\":\\\"Go shopping\\\",\\\"context\\\":\\\"errands\\\",\\\"due\\\":\\\"2027-01-01\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:35.823Z\\\",\\\"execution_time\\\":\\\"4.00ms\\\"}}\"}],\"isError\":false}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"Note: Next Friday from Dec 24 (Thursday) — \\\"this Friday\\\" would be Dec 25... actually Dec 24, 2026 is a Thursday, so Friday is Dec 25. \\\"Next Friday\\\" = Jan 1, 2027. Due date set to Jan 1. OK.\",\"thinkingSignature\":\"reasoning_content\"},{\"type\":\"text\",\"text\":\"Done! 🛒 \\\"Go shopping\\\" is on your list for Friday, Jan 1, 2027, tagged as a next action in your errands context. Happy shopping!\"}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"usage\":{\"input\":183,\"output\":114,\"cacheRead\":8192,\"cacheWrite\":0,\"reasoning\":73,\"totalTokens\":8489,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0,\"totalFromProvider\":false}},\"stopReason\":\"stop\",\"timestamp\":1798155455842,\"responseId\":\"88e68406983e410cb8fea8b971bc48d6\",\"rawStopReason\":\"stop\",\"durationMs\":2362}}",
+      "metadata": { "recordedAt": "2026-12-24T23:37:38.204Z", "responseTimeMs": 2369 }
+    }
+  ]
+}

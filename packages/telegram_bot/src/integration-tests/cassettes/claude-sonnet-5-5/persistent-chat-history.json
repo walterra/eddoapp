@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "testName": "persistent-chat-history",
+  "createdAt": "2026-12-24T23:37:12.426Z",
+  "frozenTime": "2026-12-24T23:37:12.426Z",
+  "interactions": [
+    {
+      "requestHash": "c376cdc6dde875c7",
+      "request": {
+        "model": "anthropic/claude-sonnet-5-5",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:12.457Z\\n\\nMy planning keyword for this test is deep-work.\"}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Got it. Your planning keyword is **deep-work**.\\n\\nDo you want me to save it to memory, or use it to plan something? For example, I could create a deep-work block or tag tasks with it.\"}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"usage\":{\"input\":4,\"output\":63,\"cacheRead\":11012,\"cacheWrite\":114,\"totalTokens\":11193,\"cost\":{\"input\":0.000008,\"output\":0.00063,\"cacheRead\":0.0011012,\"cacheWrite\":0.000456,\"total\":0.0021952000000000004,\"totalFromProvider\":false},\"cacheWrite1h\":114,\"reasoning\":0},\"stopReason\":\"stop\",\"timestamp\":1798155432461,\"providerThinkingLevel\":\"low\",\"responseId\":\"msg_011CiMRuAJh5rQSF6gd8foNF\",\"rawStopReason\":\"end_turn\",\"durationMs\":1126}}",
+      "metadata": { "recordedAt": "2026-12-24T23:37:13.587Z", "responseTimeMs": 1126 }
+    },
+    {
+      "requestHash": "fcb861fd9e71b3c5",
+      "request": {
+        "model": "anthropic/claude-sonnet-5-5",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:12.457Z\\n\\nMy planning keyword for this test is deep-work.\"}"
+          },
+          {
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Got it. Your planning keyword is **deep-work**.\\n\\nDo you want me to save it to memory, or use it to plan something? For example, I could create a deep-work block or tag tasks with it.\"}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"stopReason\":\"stop\",\"providerThinkingLevel\":\"low\",\"rawStopReason\":\"end_turn\",\"thinkingLevel\":\"low\"}"
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:13.646Z\\n\\nWhat planning keyword did I mention?\"}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"The planning keyword you mentioned is **deep-work**.\"}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"usage\":{\"input\":4,\"output\":21,\"cacheRead\":11126,\"cacheWrite\":103,\"totalTokens\":11254,\"cost\":{\"input\":0.000008,\"output\":0.00021,\"cacheRead\":0.0011126,\"cacheWrite\":0.000412,\"total\":0.0017426000000000002,\"totalFromProvider\":false},\"cacheWrite1h\":103,\"reasoning\":0},\"stopReason\":\"stop\",\"timestamp\":1798155433653,\"providerThinkingLevel\":\"low\",\"responseId\":\"msg_011CiMRuFL4mDc78j7FLRyCy\",\"rawStopReason\":\"end_turn\",\"durationMs\":736}}",
+      "metadata": { "recordedAt": "2026-12-24T23:37:14.389Z", "responseTimeMs": 736 }
+    }
+  ]
+}

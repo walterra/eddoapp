@@ -1,5 +1,4 @@
 import type { Model } from '@earendil-works/pi-ai';
-import { stream, streamSimple } from '@earendil-works/pi-ai/api/openai-completions';
 import { createProvider, type Models, type Provider } from '@earendil-works/pi-ai/models';
 import { builtinModels } from '@earendil-works/pi-ai/providers/all';
 import { createProjectedParser } from '@eddo/core-shared/validation/projected_parser';
@@ -8,6 +7,7 @@ import { readFileSync } from 'node:fs';
 
 import { resolveCustomApiKey } from './custom_model_auth.js';
 import { customProviderSchema, type CustomProviderConfig } from './custom_model_schema.js';
+import { inferenceStream, inferenceStreamSimple } from './inference_transport.js';
 
 export interface ConfiguredModelsOptions {
   modelName: string;
@@ -76,7 +76,7 @@ export function createCustomProvider(provider: string, config: CustomProviderCon
         resolve: async () => ({ auth: { apiKey: await resolveCustomApiKey(config.apiKey) } }),
       },
     },
-    api: { stream, streamSimple },
+    api: { stream: inferenceStream, streamSimple: inferenceStreamSimple },
   });
 }
 

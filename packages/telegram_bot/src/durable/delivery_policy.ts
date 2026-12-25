@@ -2,16 +2,15 @@ import type { RuntimeRequestInput } from '@eddo/assistant-server/state';
 
 export const MAX_DELIVERY_FAILURES = 5;
 const RETRY_DELAY_MS = 30_000;
-const INTERACTIVE_DELIVERY_GRACE_MS = 3_600_000;
 
 export interface DeliveryRetry {
   retryAt?: number;
   failure?: string;
 }
 
-/** Bounds report delivery to its local day and interactive delivery to one additional hour. */
+/** Bounds scheduled report freshness without expiring interactive results. */
 export function deliveryDeadline(input: RuntimeRequestInput): number {
-  return input.deadline + (input.report ? 0 : INTERACTIVE_DELIVERY_GRACE_MS);
+  return input.report ? input.deadline : Infinity;
 }
 
 /** Reads Telegram response fields without retaining response bodies or recipient details. */

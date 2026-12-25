@@ -69,6 +69,13 @@ The UUID identifies one logical submission; transport retries reuse it.
 Changing message content under an accepted identifier returns `409`.
 Retries return the original conversation identity, including after `/new`.
 
+Exact `/new` web submissions are host commands, not model prompts. Surrounding whitespace is ignored.
+The host selects a fresh shared active conversation before admitting the command's confirmation task.
+A submission-derived conversation ID prevents admission retries from creating additional conversations.
+The task projects `Started a new conversation.` without invoking a model or tools.
+Earlier history and pending work remain in their original conversations. Telegram and scheduled inputs follow the new active conversation.
+Other text, including unsupported slash commands, retains ordinary assistant-message behavior.
+
 Admission returns `202` after durable acceptance, without waiting for generation or delivery:
 
 ```json

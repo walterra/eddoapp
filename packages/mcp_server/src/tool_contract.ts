@@ -67,6 +67,8 @@ function normalizeMetadata(value: unknown): unknown {
 
 const readTools = new Set([
   'fetchUrl',
+  'listUrlCleanupJobs',
+  'readUrlCleanupSource',
   'listTodos',
   'getTodo',
   'getActiveTimeTracking',

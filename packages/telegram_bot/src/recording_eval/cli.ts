@@ -1,10 +1,10 @@
-import { builtinModels } from '@earendil-works/pi-ai/providers/all';
 import { dotenvLoad } from 'dotenv-mono';
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { configuredModels } from '../ai/custom_models.js';
 import { resolveConfiguredModel } from '../ai/llm-model-resolution.js';
 import { loadRecordings } from './files.js';
 import { renderReport, type ReviewResult } from './report.js';
@@ -14,7 +14,10 @@ import { REVIEW_JSON_SCHEMA, type Recording } from './schema.js';
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 
 async function runReviews(modelName: string, recordings: Recording[]): Promise<ReviewResult[]> {
-  const models = builtinModels();
+  const models = configuredModels({
+    modelName,
+    configPath: process.env.EDDO_MODELS_FILE,
+  });
   const reference = resolveConfiguredModel(modelName, models);
   const model = models.getModel(reference.provider, reference.modelId);
   if (!model) throw new Error(`Unknown reviewer model: ${modelName}`);

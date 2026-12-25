@@ -92,7 +92,7 @@ Do not assume restoring chat history restores native execution state.
 | Relinked Telegram identity rejected | Keep execution blocked pending an approved ownership migration                                                    |
 
 Delivery backoff persists across restarts and honors Telegram rate-limit delays, with a minimum of 30 seconds.
-Scheduled delivery expires at the occurrence's local day boundary. Interactive delivery expires one hour after its generation deadline.
+Scheduled delivery expires at the occurrence's local day boundary. Interactive results do not expire because generation runs slowly.
 Delivery expiry and permanent failures skip printing. Ambiguous sends can still duplicate chunks within the retry budget.
 
 After six minutes, the Telegram handler stops waiting without cancelling admitted work.
@@ -133,13 +133,16 @@ Pre-migration reservation receipts remain read-only duplicate safeguards. New re
 
 | Limit                     | Behavior                                                                                           |
 | ------------------------- | -------------------------------------------------------------------------------------------------- |
-| Interactive input         | Five-minute admission budget; expired queued inputs withdraw without aborting another request      |
+| Interactive input         | No elapsed-time expiry for queued, running, or recovered work; explicit cancellation remains available |
 | Scheduled input           | Queues until the end of its local day; new tool calls stop five minutes after placement            |
-| Tool calls                | At most 50 executions per input, including archive retrieval                                       |
+| Tool calls                | Scheduled reports allow at most 50 executions; interactive calls have no count cutoff                |
 | Scheduled model errors    | At most two additional read-only attempts, with persisted 30-second backoff and stable attempt IDs |
 | Other generation failures | No automatic retries for interactive failures, empty answers, or guardrail stops                   |
 
-In-flight external actions can finish after the deadline. Active runs do not abort other queued inputs.
+Interactive work continues until completion, explicit cancellation, or failure, including after restart.
+Legacy interactive deadline fields remain readable but do not constrain execution or delivery.
+Scheduled report freshness limits remain enforced. Active runs do not abort other queued inputs.
+Only assistant messages with a normal stop qualify as final answers; intermediate tool-call text does not.
 Scheduled tools remain read-only. Report preferences, identity, and MCP credentials revalidate before resumed actions.
 Revoked or unlinked users cannot invoke tools. Runtime failures never select a fallback execution implementation.
 
@@ -170,7 +173,8 @@ Imports exclude Durable projections and contain reference data, not executable t
 Loading failures block admission until a retry succeeds.
 
 The authenticated, read-only `readLegacyHistory` tool searches and pages the full original conversation, including long message tails.
-Retrieval follows the native conversation mapping, revalidates identity, and shares request deadlines and tool budgets.
+Retrieval follows the native conversation mapping and revalidates identity.
+Scheduled retrieval shares report deadlines and tool budgets; interactive retrieval has no elapsed-time or call-count cutoff.
 Existing journals gain archive access after restart without reimporting their previews.
 
 ### Model context and feedback
