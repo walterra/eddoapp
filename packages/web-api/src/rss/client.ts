@@ -3,6 +3,7 @@
  */
 import type { TodoAlpha4 } from '@eddo/core-shared';
 import { createHash } from 'crypto';
+import type { AnyFeed } from 'feedsmith';
 import { parseFeed } from 'feedsmith';
 import { convert } from 'html-to-text';
 
@@ -117,6 +118,9 @@ export function mapItemToTodo(item: RssItem, tags: string[]): Omit<TodoAlpha4, '
 
 type FeedItem = Record<string, unknown>;
 
+/** Parsed feed result of any supported format (RSS, Atom, RDF, JSON Feed) */
+type ParsedFeed = AnyFeed;
+
 /**
  * Extracts string value from various field formats
  */
@@ -202,10 +206,7 @@ function convertToRssItem(rawItem: unknown, feedUrl: string, feedTitle?: string)
 /**
  * Gets items array from parsed feed based on format
  */
-function getRawItems(
-  feed: ReturnType<typeof parseFeed>['feed'],
-  format: ReturnType<typeof parseFeed>['format'],
-): unknown[] {
+function getRawItems(feed: ParsedFeed['feed'], format: ParsedFeed['format']): unknown[] {
   if ((format === 'rss' || format === 'rdf' || format === 'json') && 'items' in feed) {
     return (feed.items as unknown[]) || [];
   }
@@ -219,8 +220,8 @@ function getRawItems(
  * Extracts items from parsed feed
  */
 function extractItems(
-  feed: ReturnType<typeof parseFeed>['feed'],
-  format: ReturnType<typeof parseFeed>['format'],
+  feed: ParsedFeed['feed'],
+  format: ParsedFeed['format'],
   feedUrl: string,
   feedTitle?: string,
 ): RssItem[] {
@@ -238,7 +239,7 @@ function extractItems(
 /**
  * Extracts feed title from parsed feed
  */
-function extractFeedTitle(feed: ReturnType<typeof parseFeed>['feed']): string | undefined {
+function extractFeedTitle(feed: ParsedFeed['feed']): string | undefined {
   if ('title' in feed) {
     if (typeof feed.title === 'string') return feed.title;
     const titleObj = feed.title as Record<string, unknown> | undefined;
