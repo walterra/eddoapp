@@ -68,6 +68,7 @@ export const updatePreferencesSchema = createProjectedParser(
     viewMode: opt(oneOf(['kanban', 'table', 'graph'])),
     tableColumns: opt(arr(str())),
     activitySidebarOpen: opt(bool()),
+    assistantSidebarOpen: opt(bool()),
     selectedTags: opt(arr(str())),
     selectedContexts: opt(arr(str())),
     selectedStatus: opt(status),

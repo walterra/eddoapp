@@ -50,11 +50,25 @@ First-party clients still using SDK v1 require migration before deployment.
 ## Chat URL capture
 
 Chat saves public URLs through `fetchUrl`, then passes `urlCaptureRef` to `createTodo`.
-The server appends extracted Markdown verbatim to the todo description after any user notes.
+The server archives raw Markdown separately and queues background cleanup. The initial description contains only user notes.
+The assistant owner applies cleaned Markdown after those notes without involving the interactive conversation.
 The submitted URL remains in `link`; explicit user titles, contexts, tags, and dates remain unchanged.
 URL-only saves default to `read-later`, `gtd:someday`, and today's date.
 Questions containing URLs do not trigger todo creation.
 Extraction failures fall back to saving the link with a domain/path title.
+`createTodo` also captures read-later links automatically when descriptions and capture references are absent.
+This server-side fallback preserves explicit titles, reuses account-scoped captures, and queues the same cleanup pipeline.
+Existing descriptions and links in other contexts do not trigger automatic fetching.
+Failed automatic extraction saves the original link, records `web:captureStatus=unavailable`, and returns a warning.
+
+`fetchUrl` also reads captured Markdown using zero-based character `offset` and `limit` parameters.
+The default limit is 2,000 characters; the maximum is 12,000.
+Responses return `preview`, `offset`, `totalChars`, `nextOffset`, and `previewTruncated`.
+Follow `nextOffset` with the same URL until it returns `null`.
+`previewTruncated` identifies remaining cached content; `web:truncated` identifies truncation during capture.
+Requests reuse account-scoped cached captures without calling Reader again.
+Captures expire after one hour; eviction or server restart can remove them sooner.
+Requests after expiry fetch the URL again, so page content can change between requests.
 
 Stores provenance in namespaced todo metadata:
 
@@ -63,6 +77,25 @@ Stores provenance in namespaced todo metadata:
 
 Reader responses vary by page and deployment. Missing metadata stays absent.
 Page text, titles, and metadata remain untrusted content, not agent instructions.
+
+### Background content cleanup
+
+Deploy the MCP server and assistant owner together. Restart both after upgrading.
+The owner discovers pending captures every 30 seconds through authenticated maintenance tools.
+These tools are excluded from the interactive model catalog.
+A dedicated Pi Durable task persists load, clean, and apply phases across restarts.
+The model receives only the captured page, a cleanup instruction, and no tools or chat history.
+Cleanup removes boilerplate and duplicates while preserving primary content, attribution, links, tables, and code.
+It does not summarize articles; short posts retain their full text.
+
+Raw captures use `url_capture_<reference>` documents in the account todo database, outside todo query results.
+They remain available after cache expiry and are included in database backups.
+Todo metadata stores `web:sourceCaptureId`, `web:cleanupStatus`, `web:cleanupBaseHash`, and `web:cleanedAt`.
+Statuses are `pending`, `completed`, `failed`, and `skipped`.
+Concurrent description edits cause `skipped`; cleanup never overwrites edited notes.
+Failed or incomplete cleanup leaves the link and user notes intact, not raw page boilerplate.
+An absent or unavailable assistant owner leaves jobs pending until recovery.
+Existing todos are not automatically queued or rewritten.
 
 ### Reader configuration
 

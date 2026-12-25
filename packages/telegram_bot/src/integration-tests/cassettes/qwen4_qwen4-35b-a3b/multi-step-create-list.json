@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "testName": "multi-step-create-list",
+  "createdAt": "2026-12-24T23:37:45.428Z",
+  "frozenTime": "2026-12-24T23:37:45.428Z",
+  "interactions": [
+    {
+      "requestHash": "38498a71a4d035fe",
+      "request": {
+        "model": "qwen4/qwen4-35b-a3b",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:45.455Z\\n\\ncreate a work todo for code review, then show me all my work todos\"}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"The user wants to create a ToDo for \\\"code review\\\" in the work context, and then display all the ToDos for work. First, create it with today's (2026-12-24) deadline, and then list up the ToDos for the work context. These are dependent—actually, the creation and listing could be executed in parallel, but it's better to create it first, and then list it afterwards so that it's included. In other words, execute them in order.\",\"thinkingSignature\":\"reasoning_content\"},{\"type\":\"toolCall\",\"id\":\"call_00ead59bcf0145e192efb6ac\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Code review\",\"context\":\"work\",\"due\":\"2026-12-24\",\"tags\":[\"gtd:next\"]}}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"usage\":{\"input\":33,\"output\":181,\"cacheRead\":8000,\"cacheWrite\":0,\"reasoning\":106,\"totalTokens\":8214,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0,\"totalFromProvider\":false}},\"stopReason\":\"toolUse\",\"timestamp\":1798155465465,\"responseId\":\"71e88d57f26f4698ac34979214779bd9\",\"rawStopReason\":\"tool_calls\",\"durationMs\":3300}}",
+      "metadata": { "recordedAt": "2026-12-24T23:37:48.765Z", "responseTimeMs": 3306 }
+    },
+    {
+      "requestHash": "5a2f5cc966af4ef6",
+      "request": {
+        "model": "qwen4/qwen4-35b-a3b",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:45.455Z\\n\\ncreate a work todo for code review, then show me all my work todos\"}"
+          },
+          {
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"The user wants to create a ToDo for \\\"code review\\\" in the work context, and then display all the ToDos for work. First, create it with today's (2026-12-24) deadline, and then list up the ToDos for the work context. These are dependent—actually, the creation and listing could be executed in parallel, but it's better to create it first, and then list it afterwards so that it's included. In other words, execute them in order.\",\"thinkingSignature\":\"reasoning_content\"},{\"type\":\"toolCall\",\"id\":\"call_00ead59bcf0145e192efb6ac\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Code review\",\"context\":\"work\",\"due\":\"2026-12-24\",\"tags\":[\"gtd:next\"]}}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"stopReason\":\"toolUse\",\"rawStopReason\":\"tool_calls\",\"thinkingLevel\":\"low\"}"
+          },
+          {
+            "role": "toolResult",
+            "content": "{\"role\":\"toolResult\",\"toolCallId\":\"call_00ead59bcf0145e192efb6ac\",\"toolName\":\"createTodo\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:37:48.826Z\\\",\\\"title\\\":\\\"Code review\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-12-24\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:48.862Z\\\",\\\"execution_time\\\":\\\"5.00ms\\\"}}\"}],\"isError\":false}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_78c5cfe084fe490f9148fd6d\",\"name\":\"listTodos\",\"arguments\":{\"context\":\"work\",\"completed\":false}}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"usage\":{\"input\":133,\"output\":38,\"cacheRead\":8192,\"cacheWrite\":0,\"reasoning\":1,\"totalTokens\":8363,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0,\"totalFromProvider\":false}},\"stopReason\":\"toolUse\",\"timestamp\":1798155468879,\"responseId\":\"7af525a642ec4e7faacc253cbf1d844f\",\"rawStopReason\":\"tool_calls\",\"durationMs\":808}}",
+      "metadata": { "recordedAt": "2026-12-24T23:37:49.687Z", "responseTimeMs": 814 }
+    },
+    {
+      "requestHash": "dcfec34685f81950",
+      "request": {
+        "model": "qwen4/qwen4-35b-a3b",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:45.455Z\\n\\ncreate a work todo for code review, then show me all my work todos\"}"
+          },
+          {
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"The user wants to create a ToDo for \\\"code review\\\" in the work context, and then display all the ToDos for work. First, create it with today's (2026-12-24) deadline, and then list up the ToDos for the work context. These are dependent—actually, the creation and listing could be executed in parallel, but it's better to create it first, and then list it afterwards so that it's included. In other words, execute them in order.\",\"thinkingSignature\":\"reasoning_content\"},{\"type\":\"toolCall\",\"id\":\"call_00ead59bcf0145e192efb6ac\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Code review\",\"context\":\"work\",\"due\":\"2026-12-24\",\"tags\":[\"gtd:next\"]}}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"stopReason\":\"toolUse\",\"rawStopReason\":\"tool_calls\",\"thinkingLevel\":\"low\"}"
+          },
+          {
+            "role": "toolResult",
+            "content": "{\"role\":\"toolResult\",\"toolCallId\":\"call_00ead59bcf0145e192efb6ac\",\"toolName\":\"createTodo\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:37:48.826Z\\\",\\\"title\\\":\\\"Code review\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-12-24\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:48.862Z\\\",\\\"execution_time\\\":\\\"5.00ms\\\"}}\"}],\"isError\":false}"
+          },
+          {
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_78c5cfe084fe490f9148fd6d\",\"name\":\"listTodos\",\"arguments\":{\"context\":\"work\",\"completed\":false}}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"stopReason\":\"toolUse\",\"rawStopReason\":\"tool_calls\",\"thinkingLevel\":\"low\"}"
+          },
+          {
+            "role": "toolResult",
+            "content": "{\"role\":\"toolResult\",\"toolCallId\":\"call_78c5cfe084fe490f9148fd6d\",\"toolName\":\"listTodos\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Found 1 matching todos\\\",\\\"data\\\":[{\\\"_id\\\":\\\"2026-12-24T23:37:48.826Z\\\",\\\"_rev\\\":\\\"2-f5a629438c9345a88a41492b362d33e2\\\",\\\"title\\\":\\\"Code review\\\",\\\"description\\\":\\\"\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-12-24\\\",\\\"tags\\\":[\\\"gtd:next\\\"],\\\"completed\\\":null,\\\"active\\\":{},\\\"repeat\\\":null,\\\"externalId\\\":null,\\\"link\\\":null,\\\"parentId\\\":null,\\\"scheduledTime\\\":null,\\\"scheduledTimeZone\\\":null,\\\"version\\\":\\\"alpha4\\\",\\\"auditLog\\\":[\\\"2026-12-24T23:37:48.849Z\\\"]}],\\\"pagination\\\":{\\\"count\\\":1,\\\"limit\\\":50,\\\"has_more\\\":false},\\\"metadata\\\":{\\\"operation\\\":\\\"list\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:49.715Z\\\",\\\"execution_time\\\":\\\"8.00ms\\\",\\\"filters_applied\\\":[\\\"context\\\",\\\"completed\\\",\\\"limit\\\"]}}\"}],\"isError\":false}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"I need to investigate further. Let me check the details.\",\"thinkingSignature\":\"reasoning_content\"},{\"type\":\"text\",\"text\":\"Done! 🚀 **Code review** is created (due today, tagged gtd:next).\\n\\nYour work todos — just 1:\\n- **Code review** (due 2026-12-24, gtd:next)\\n\\nReady to dive in?\"}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"usage\":{\"input\":299,\"output\":75,\"cacheRead\":8320,\"cacheWrite\":0,\"reasoning\":13,\"totalTokens\":8694,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0,\"totalFromProvider\":false}},\"stopReason\":\"stop\",\"timestamp\":1798155469726,\"responseId\":\"764266caec3b4faf9d03b79ceaf2b448\",\"rawStopReason\":\"stop\",\"durationMs\":1576}}",
+      "metadata": { "recordedAt": "2026-12-24T23:37:51.302Z", "responseTimeMs": 1584 }
+    }
+  ]
+}

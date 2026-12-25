@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "testName": "status-message-pattern",
+  "createdAt": "2026-12-24T23:37:15.669Z",
+  "frozenTime": "2026-12-24T23:37:15.669Z",
+  "interactions": [
+    {
+      "requestHash": "d5ac33185f69ecdc",
+      "request": {
+        "model": "anthropic/claude-sonnet-5-5",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:15.702Z\\n\\ncreate a work todo called \\\"Test task for recap\\\"\"}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"toolu_01M2LJ9R2yW9cJMouMUBPqR2\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Test task for recap\",\"context\":\"work\",\"due\":\"2026-12-24\",\"tags\":[\"gtd:next\"]}}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"usage\":{\"input\":4,\"output\":129,\"cacheRead\":11012,\"cacheWrite\":113,\"totalTokens\":11258,\"cost\":{\"input\":0.000008,\"output\":0.0012900000000000001,\"cacheRead\":0.0011012,\"cacheWrite\":0.000452,\"total\":0.0028512000000000003,\"totalFromProvider\":false},\"cacheWrite1h\":113,\"reasoning\":0},\"stopReason\":\"toolUse\",\"timestamp\":1798155435707,\"providerThinkingLevel\":\"low\",\"responseId\":\"msg_011CiMRuQ996cDdUSq3QXnBq\",\"rawStopReason\":\"tool_use\",\"durationMs\":1123}}",
+      "metadata": { "recordedAt": "2026-12-24T23:37:16.831Z", "responseTimeMs": 1124 }
+    },
+    {
+      "requestHash": "972a26f9f4b64d92",
+      "request": {
+        "model": "anthropic/claude-sonnet-5-5",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:15.702Z\\n\\ncreate a work todo called \\\"Test task for recap\\\"\"}"
+          },
+          {
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"toolu_01M2LJ9R2yW9cJMouMUBPqR2\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Test task for recap\",\"context\":\"work\",\"due\":\"2026-12-24\",\"tags\":[\"gtd:next\"]}}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"stopReason\":\"toolUse\",\"providerThinkingLevel\":\"low\",\"rawStopReason\":\"tool_use\",\"thinkingLevel\":\"low\"}"
+          },
+          {
+            "role": "toolResult",
+            "content": "{\"role\":\"toolResult\",\"toolCallId\":\"toolu_01M2LJ9R2yW9cJMouMUBPqR2\",\"toolName\":\"createTodo\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:37:16.878Z\\\",\\\"title\\\":\\\"Test task for recap\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-12-24\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:16.911Z\\\",\\\"execution_time\\\":\\\"5.00ms\\\"}}\"}],\"isError\":false}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"I created \\\"Test task for recap\\\" in the work context. It's tagged `gtd:next` and due today, 2026-12-24.\"}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"usage\":{\"input\":2,\"output\":41,\"cacheRead\":11125,\"cacheWrite\":250,\"totalTokens\":11418,\"cost\":{\"input\":0.000004,\"output\":0.00041000000000000005,\"cacheRead\":0.0011125,\"cacheWrite\":0.001,\"total\":0.0025265,\"totalFromProvider\":false},\"cacheWrite1h\":250,\"reasoning\":0},\"stopReason\":\"stop\",\"timestamp\":1798155436918,\"providerThinkingLevel\":\"low\",\"responseId\":\"msg_011CiMRuVUNF1bDkEZWuZUWT\",\"rawStopReason\":\"end_turn\",\"durationMs\":887}}",
+      "metadata": { "recordedAt": "2026-12-24T23:37:17.805Z", "responseTimeMs": 887 }
+    },
+    {
+      "requestHash": "67efbf39db9a6a8a",
+      "request": {
+        "model": "anthropic/claude-sonnet-5-5",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:17.883Z\\n\\nshow me what I completed today\"}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"toolu_01Tv6GyT1DeC7N6Cb8p9EoR1\",\"name\":\"listTodos\",\"arguments\":{\"completed\":true,\"completedFrom\":\"2026-12-24T00:00:00.000Z\",\"completedTo\":\"2026-12-24T23:59:59.999Z\"}}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"usage\":{\"input\":4,\"output\":128,\"cacheRead\":11012,\"cacheWrite\":106,\"totalTokens\":11250,\"cost\":{\"input\":0.000008,\"output\":0.00128,\"cacheRead\":0.0011012,\"cacheWrite\":0.000424,\"total\":0.0028132,\"totalFromProvider\":false},\"cacheWrite1h\":106,\"reasoning\":0},\"stopReason\":\"toolUse\",\"timestamp\":1798155437891,\"providerThinkingLevel\":\"low\",\"responseId\":\"msg_011CiMRuZTyUmb5Bc5KecDgj\",\"rawStopReason\":\"tool_use\",\"durationMs\":1157}}",
+      "metadata": { "recordedAt": "2026-12-24T23:37:19.048Z", "responseTimeMs": 1157 }
+    },
+    {
+      "requestHash": "39a24b3e13e1a855",
+      "request": {
+        "model": "anthropic/claude-sonnet-5-5",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:17.883Z\\n\\nshow me what I completed today\"}"
+          },
+          {
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"toolu_01Tv6GyT1DeC7N6Cb8p9EoR1\",\"name\":\"listTodos\",\"arguments\":{\"completed\":true,\"completedFrom\":\"2026-12-24T00:00:00.000Z\",\"completedTo\":\"2026-12-24T23:59:59.999Z\"}}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"stopReason\":\"toolUse\",\"providerThinkingLevel\":\"low\",\"rawStopReason\":\"tool_use\",\"thinkingLevel\":\"low\"}"
+          },
+          {
+            "role": "toolResult",
+            "content": "{\"role\":\"toolResult\",\"toolCallId\":\"toolu_01Tv6GyT1DeC7N6Cb8p9EoR1\",\"toolName\":\"listTodos\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Found 0 matching todos\\\",\\\"data\\\":[],\\\"pagination\\\":{\\\"count\\\":0,\\\"limit\\\":50,\\\"has_more\\\":false},\\\"metadata\\\":{\\\"operation\\\":\\\"list\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:19.086Z\\\",\\\"execution_time\\\":\\\"11.00ms\\\",\\\"filters_applied\\\":[\\\"completed\\\",\\\"completedFrom\\\",\\\"completedTo\\\",\\\"limit\\\"]}}\"}],\"isError\":false}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"You haven't completed anything today (Dec 24). That's what the system shows.\\n\\nWant me to pick one quick next action so you can finish the day with a win?\"}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"usage\":{\"input\":2,\"output\":49,\"cacheRead\":11118,\"cacheWrite\":254,\"totalTokens\":11423,\"cost\":{\"input\":0.000004,\"output\":0.0004900000000000001,\"cacheRead\":0.0011118,\"cacheWrite\":0.001016,\"total\":0.0026218,\"totalFromProvider\":false},\"cacheWrite1h\":254,\"reasoning\":0},\"stopReason\":\"stop\",\"timestamp\":1798155439090,\"providerThinkingLevel\":\"low\",\"responseId\":\"msg_011CiMRuedXVYpcoSBGk6kQM\",\"rawStopReason\":\"end_turn\",\"durationMs\":1014}}",
+      "metadata": { "recordedAt": "2026-12-24T23:37:20.104Z", "responseTimeMs": 1014 }
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from './use_auth';
+import { useProfile } from './use_profile';
 
 interface AssistantVisibility {
   username?: string;
@@ -11,19 +12,26 @@ export interface AssistantSidebarState {
   close: () => void;
 }
 
-/** Keeps assistant visibility independent from activity and sandbox preferences and resets on account changes. */
+/** Restores account-scoped assistant visibility with optimistic preference updates. */
 export function useAssistantSidebar(): AssistantSidebarState {
   const { username } = useAuth();
-  const [state, setState] = useState<AssistantVisibility>({ open: false });
-  useEffect(() => setState({ username, open: false }), [username]);
-  const toggle = useCallback(
-    () =>
-      setState((previous) => ({
-        username,
-        open: previous.username !== username || !previous.open,
-      })),
-    [username],
+  const { profile, updatePreferences } = useProfile();
+  const savedOpen =
+    profile?.username === username && Boolean(profile?.preferences.assistantSidebarOpen);
+  const [state, setState] = useState<AssistantVisibility>({ username, open: savedOpen });
+  useEffect(() => setState({ username, open: savedOpen }), [username, savedOpen]);
+  const isOpen = Boolean(username && state.username === username && state.open);
+  const setOpen = useCallback(
+    (open: boolean) => {
+      if (!username) return;
+      setState({ username, open });
+      void updatePreferences({ assistantSidebarOpen: open });
+    },
+    [username, updatePreferences],
   );
-  const close = useCallback(() => setState({ username, open: false }), [username]);
-  return { isOpen: Boolean(username && state.username === username && state.open), toggle, close };
+  return {
+    isOpen,
+    toggle: useCallback(() => setOpen(!isOpen), [isOpen, setOpen]),
+    close: useCallback(() => setOpen(false), [setOpen]),
+  };
 }
