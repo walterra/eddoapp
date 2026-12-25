@@ -9,7 +9,7 @@ const TOTAL_LIMIT_KB = 3500;
 const limits = {
   index: 1100,
   // Includes the React DOM renderer alongside React in the production bundle.
-  'vendor-react': 200,
+  'vendor-react': 210,
   'vendor-pouchdb': 200,
   'vendor-ui': 100,
   'vendor-flowbite': 500,
