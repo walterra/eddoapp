@@ -588,8 +588,8 @@ importers:
         specifier: ^1.8.0
         version: 1.20.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0)
       '@hono/node-server':
-        specifier: ^1.19.12
-        version: 1.19.17(hono@4.13.16)
+        specifier: ^2.1.5
+        version: 2.2.0(hono@4.13.16)
       '@modelcontextprotocol/hono':
         specifier: ^2.0.2
         version: 2.0.2(@modelcontextprotocol/server@2.4.0)(hono@4.13.16)
@@ -796,8 +796,8 @@ importers:
         specifier: ^1.8.0
         version: 1.20.0(@opentelemetry/api@1.9.1)(supports-color@7.2.0)
       '@hono/node-server':
-        specifier: ^1.19.12
-        version: 1.19.17(hono@4.13.16)
+        specifier: ^2.1.5
+        version: 2.2.0(hono@4.13.16)
       '@octokit/rest':
         specifier: ^22.0.1
         version: 22.0.1
@@ -1906,11 +1906,11 @@ packages:
     engines: {node: '>=6'}
     hasBin: true
 
-  '@hono/node-server@1.19.17':
-    resolution: {integrity: sha512-dSneS5qhiauZWGDCeK4o695Xd9nUNjviSZCMQrj10eetr8Uln1ucn6bbphOM6UynAMMtNIzZNSpL9vnASJwrPQ==}
-    engines: {node: '>=18.14.1'}
+  '@hono/node-server@2.2.0':
+    resolution: {integrity: sha512-eRiJ2DMgLE5RPSUmU/MApJpXf5TqK3RnGdqXldPExzX/90FdXN4o92r4TDSXowMSEJ6HSNJB6XfBiuiGsqdP4g==}
+    engines: {node: '>=22.12.0'}
     peerDependencies:
-      hono: ^4
+      hono: ^4 || ^5.0.0-0
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -10637,7 +10637,7 @@ snapshots:
       protobufjs: 7.6.6
       yargs: 17.7.3
 
-  '@hono/node-server@1.19.17(hono@4.13.16)':
+  '@hono/node-server@2.2.0(hono@4.13.16)':
     dependencies:
       hono: 4.13.16
 
