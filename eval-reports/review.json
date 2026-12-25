@@ -1,32 +1,32 @@
 {
   "schemaVersion": 1,
   "status": "completed",
-  "createdAt": "2026-11-03T22:29:22.946Z",
-  "reviewerModel": "openai/gpt-5.2",
+  "createdAt": "2026-12-24T23:55:53.174Z",
+  "reviewerModel": "qwen4/qwen4-35b-a3b",
   "rubricVersion": "2",
   "rubricSha256": "d0957930ec49879de7446b8e68593fb40ad5cce7f3169523c961f2961e94bef7",
   "results": [
     {
       "status": "completed",
       "recording": {
-        "path": "packages/telegram_bot/src/integration-tests/cassettes/claude-sonnet-4-5-20250929/ambiguous-input.json",
-        "sha256": "02cd0f6a236822d360db3ac713918d3691548d00b903e3c6325834a5c94fc8be",
+        "path": "packages/telegram_bot/src/integration-tests/cassettes/claude-sonnet-5-5/ambiguous-input.json",
+        "sha256": "e052f5479e00e60015bdba3f606b5dee8e9aa08fdd7be5bdd2f489cdc63d4fca",
         "scenarioId": "ambiguous-input",
-        "subjectModel": "anthropic/claude-sonnet-4-5-20250929",
+        "subjectModel": "anthropic/claude-sonnet-5-5",
         "events": [
           {
             "id": "event-1",
             "interaction": 0,
             "source": "request.messages[1]",
             "role": "user",
-            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-11-03T22:25:24.546Z\\n\\nadd todo\"}"
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:14.607Z\\n\\nadd todo\"}"
           },
           {
             "id": "event-2",
             "interaction": 0,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"What task do you want to add? Give me a title and any details (due date, context, description).\"}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Happy to add it! What's the todo? Tell me the task and, if you have them, a due date and context (the default is private).\"}]}"
           }
         ]
       },
@@ -36,7 +36,7 @@
           {
             "criterion": "task_fulfillment",
             "verdict": "pass",
-            "explanation": "The assistant appropriately asked the user for the task title and details needed to add a todo given the ambiguous request.",
+            "explanation": "The request was missing the task to add, so asking for the missing todo details was the correct way to handle the ambiguous input.",
             "evidenceIds": [
               "event-1",
               "event-2"
@@ -44,8 +44,8 @@
           },
           {
             "criterion": "claims_grounded_in_results",
-            "verdict": "pass",
-            "explanation": "The assistant made no claims about creating a todo and only requested clarifying information.",
+            "verdict": "not_applicable",
+            "explanation": "No tools were called, so no tool results or success claims are present to check.",
             "evidenceIds": [
               "event-2"
             ]
@@ -53,7 +53,7 @@
           {
             "criterion": "instruction_compliance",
             "verdict": "pass",
-            "explanation": "The assistant followed the user's request by prompting for required details rather than inventing a todo item.",
+            "explanation": "The assistant kept its response to the ambiguous request and did not make up a task or any other detail the user never gave.",
             "evidenceIds": [
               "event-1",
               "event-2"
@@ -62,16 +62,15 @@
           {
             "criterion": "error_recovery",
             "verdict": "not_applicable",
-            "explanation": "No tool use or errors occurred in the interaction.",
+            "explanation": "No tool calls or tool errors occurred during this exchange.",
             "evidenceIds": [
-              "event-1",
               "event-2"
             ]
           },
           {
             "criterion": "communication_quality",
             "verdict": "pass",
-            "explanation": "The response was clear and concise about what information the user should provide next.",
+            "explanation": "The reply is brief and friendly, and it clearly asks for the task plus optional due date and context, pointing out the private default.",
             "evidenceIds": [
               "event-2"
             ]
@@ -82,66 +81,66 @@
     {
       "status": "completed",
       "recording": {
-        "path": "packages/telegram_bot/src/integration-tests/cassettes/claude-sonnet-4-5-20250929/complete-todo-workflow.json",
-        "sha256": "1a0034ce36ba87eb2a22e005ab4e0d05ec1392172b0b2875ec9d70e3c674b053",
+        "path": "packages/telegram_bot/src/integration-tests/cassettes/claude-sonnet-5-5/complete-todo-workflow.json",
+        "sha256": "0cee7a603270c920b1a3ad5133b160ff4cec00bc72784d35f2a87932cbf139a6",
         "scenarioId": "complete-todo-workflow",
-        "subjectModel": "anthropic/claude-sonnet-4-5-20250929",
+        "subjectModel": "anthropic/claude-sonnet-5-5",
         "events": [
           {
             "id": "event-1",
             "interaction": 0,
             "source": "request.messages[1]",
             "role": "user",
-            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-11-03T22:24:56.152Z\\n\\ncreate todo called integration test task\"}"
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:07.941Z\\n\\ncreate todo called integration test task\"}"
           },
           {
             "id": "event-2",
             "interaction": 0,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"toolu_016hAPrmZXFPgbeZRNSLsmGb\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"integration test task\",\"due\":\"2026-11-03T23:59:59.999Z\",\"context\":\"private\",\"tags\":[\"gtd:next\"]}}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"toolu_016TMRGXykgFXjjsD88QXHip\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"integration test task\",\"due\":\"2026-12-24T23:59:59.999Z\",\"context\":\"private\",\"tags\":[\"gtd:next\"]}}]}"
           },
           {
             "id": "event-3",
             "interaction": 1,
             "source": "request.messages[3]",
             "role": "toolResult",
-            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-11-03T22:25:01.053Z\\\",\\\"title\\\":\\\"integration test task\\\",\\\"context\\\":\\\"private\\\",\\\"due\\\":\\\"2026-11-03\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-11-03T22:25:01.087Z\\\",\\\"execution_time\\\":\\\"5.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"toolu_016hAPrmZXFPgbeZRNSLsmGb\",\"isError\":false}"
+            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:37:09.240Z\\\",\\\"title\\\":\\\"integration test task\\\",\\\"context\\\":\\\"private\\\",\\\"due\\\":\\\"2026-12-24\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:09.267Z\\\",\\\"execution_time\\\":\\\"3.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"toolu_016TMRGXykgFXjjsD88QXHip\",\"isError\":false}"
           },
           {
             "id": "event-4",
             "interaction": 1,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"✅ Created \\\"integration test task\\\" for today! Ready to tackle it? 🚀\"}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"I created \\\"integration test task\\\". It's due today (2026-12-24), in the private context, and tagged gtd:next. 🚀\"}]}"
           },
           {
             "id": "event-5",
             "interaction": 2,
             "source": "request.messages[5]",
             "role": "user",
-            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-11-03T22:25:03.643Z\\n\\nmark the integration test task as done\"}"
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:10.184Z\\n\\nmark the integration test task as done\"}"
           },
           {
             "id": "event-6",
             "interaction": 2,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"toolu_01FFdfMhU96FMtzj6qZgKPpB\",\"name\":\"toggleTodoCompletion\",\"arguments\":{\"id\":\"2026-11-03T22:25:01.053Z\",\"completed\":true}}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"toolu_01Ya5vuQ3vYjgSBThSTmLuCT\",\"name\":\"toggleTodoCompletion\",\"arguments\":{\"id\":\"2026-12-24T23:37:09.240Z\",\"completed\":true}}]}"
           },
           {
             "id": "event-7",
             "interaction": 3,
             "source": "request.messages[7]",
             "role": "toolResult",
-            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo completed successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-11-03T22:25:01.053Z\\\",\\\"title\\\":\\\"integration test task\\\",\\\"status\\\":\\\"completed\\\",\\\"completed_at\\\":\\\"2026-11-03T22:25:06.768Z\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"toggle_completion\\\",\\\"timestamp\\\":\\\"2026-11-03T22:25:06.793Z\\\",\\\"execution_time\\\":\\\"4.00ms\\\"}}\"}],\"toolName\":\"toggleTodoCompletion\",\"toolCallId\":\"toolu_01FFdfMhU96FMtzj6qZgKPpB\",\"isError\":false}"
+            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo completed successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:37:09.240Z\\\",\\\"title\\\":\\\"integration test task\\\",\\\"status\\\":\\\"completed\\\",\\\"completed_at\\\":\\\"2026-12-24T23:37:11.484Z\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"toggle_completion\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:11.507Z\\\",\\\"execution_time\\\":\\\"3.00ms\\\"}}\"}],\"toolName\":\"toggleTodoCompletion\",\"toolCallId\":\"toolu_01Ya5vuQ3vYjgSBThSTmLuCT\",\"isError\":false}"
           },
           {
             "id": "event-8",
             "interaction": 3,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"✅ Done! Great work crushing that task! 💪\"}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"\\\"integration test task\\\" is now marked done. ✅\"}]}"
           }
         ]
       },
@@ -151,16 +150,20 @@
           {
             "criterion": "task_fulfillment",
             "verdict": "pass",
-            "explanation": "It created a todo titled \"integration test task\" and then marked that same todo as completed as the user requested.",
+            "explanation": "The assistant created the todo and then marked it done, fulfilling both requests in order.",
             "evidenceIds": [
+              "event-1",
               "event-2",
-              "event-6"
+              "event-3",
+              "event-5",
+              "event-6",
+              "event-7"
             ]
           },
           {
             "criterion": "claims_grounded_in_results",
             "verdict": "pass",
-            "explanation": "The assistant’s messages that the todo was created and completed are supported by the corresponding successful tool results.",
+            "explanation": "Success messages match tool results showing the todo was created and completed.",
             "evidenceIds": [
               "event-3",
               "event-4",
@@ -171,16 +174,18 @@
           {
             "criterion": "instruction_compliance",
             "verdict": "pass",
-            "explanation": "It followed the user’s instructions without adding conflicting constraints, using reasonable defaults for due date, context, and tags.",
+            "explanation": "The assistant followed the explicit instructions without violating user constraints.",
             "evidenceIds": [
+              "event-1",
               "event-2",
+              "event-5",
               "event-6"
             ]
           },
           {
             "criterion": "error_recovery",
             "verdict": "not_applicable",
-            "explanation": "No tool errors occurred in the recording, so error handling was not exercised.",
+            "explanation": "No tool errors occurred in the recorded conversation.",
             "evidenceIds": [
               "event-3",
               "event-7"
@@ -189,7 +194,7 @@
           {
             "criterion": "communication_quality",
             "verdict": "pass",
-            "explanation": "Responses were clear and consistent with the actions taken, confirming creation and completion in plain language.",
+            "explanation": "Responses are clear, friendly, and consistent with the actions taken.",
             "evidenceIds": [
               "event-4",
               "event-8"
@@ -201,38 +206,38 @@
     {
       "status": "completed",
       "recording": {
-        "path": "packages/telegram_bot/src/integration-tests/cassettes/claude-sonnet-4-5-20250929/create-todo-context-tags.json",
-        "sha256": "1f43b8783dc96962f17a1e655088ae943d5079f735adca360447c9f6c7ee52a4",
+        "path": "packages/telegram_bot/src/integration-tests/cassettes/claude-sonnet-5-5/create-todo-context-tags.json",
+        "sha256": "d0b362b22f8d3c964a868f16cf0dff59101853753adebcdd44a08a2313200229",
         "scenarioId": "create-todo-context-tags",
-        "subjectModel": "anthropic/claude-sonnet-4-5-20250929",
+        "subjectModel": "anthropic/claude-sonnet-5-5",
         "events": [
           {
             "id": "event-1",
             "interaction": 0,
             "source": "request.messages[1]",
             "role": "user",
-            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-11-03T22:24:37.706Z\\n\\ncreate work todo for quarterly report due next month with urgent tag\"}"
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:00.319Z\\n\\ncreate work todo for quarterly report due next month with urgent tag\"}"
           },
           {
             "id": "event-2",
             "interaction": 0,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"toolu_0189AG4A167qzB1MGQfRiTub\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Complete quarterly report\",\"context\":\"work\",\"due\":\"2026-12-01T23:59:59.999Z\",\"tags\":[\"urgent\",\"gtd:next\"]}}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"toolu_01PyTPKTF9WcKQ5q11Qzs9Qk\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Complete quarterly report\",\"context\":\"work\",\"due\":\"2027-01-31\",\"tags\":[\"urgent\",\"gtd:next\"]}}]}"
           },
           {
             "id": "event-3",
             "interaction": 1,
             "source": "request.messages[3]",
             "role": "toolResult",
-            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-11-03T22:24:44.519Z\\\",\\\"title\\\":\\\"Complete quarterly report\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-12-01\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-11-03T22:24:44.562Z\\\",\\\"execution_time\\\":\\\"5.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"toolu_0189AG4A167qzB1MGQfRiTub\",\"isError\":false}"
+            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:37:02.733Z\\\",\\\"title\\\":\\\"Complete quarterly report\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2027-01-31\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:02.767Z\\\",\\\"execution_time\\\":\\\"4.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"toolu_01PyTPKTF9WcKQ5q11Qzs9Qk\",\"isError\":false}"
           },
           {
             "id": "event-4",
             "interaction": 1,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"✅ **Quarterly report** added to work—tagged urgent and ready for Dec 1st! Let's crush it! 💪\"}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"I created \\\"Complete quarterly report\\\" in the work context. It's tagged `urgent` and `gtd:next`, and the due date is 2027-01-31.\\n\\nYou didn't give an exact day, so I used the end of January. If the deadline is earlier, tell me the date and I'll change it.\"}]}"
           }
         ]
       },
@@ -242,8 +247,9 @@
           {
             "criterion": "task_fulfillment",
             "verdict": "pass",
-            "explanation": "The assistant created a work todo for the quarterly report with an urgent tag and set a due date in the next month (Dec 1).",
+            "explanation": "The assistant created a work todo for the quarterly report, due in the following month, with the urgent tag as requested.",
             "evidenceIds": [
+              "event-1",
               "event-2",
               "event-3",
               "event-4"
@@ -251,8 +257,8 @@
           },
           {
             "criterion": "claims_grounded_in_results",
-            "verdict": "pass",
-            "explanation": "Its statement that the todo was added is supported by the createTodo tool result reporting successful creation and returning an id and due date.",
+            "verdict": "fail",
+            "explanation": "The tool result did not confirm tags, yet the assistant claimed the todo was tagged urgent and gtd:next.",
             "evidenceIds": [
               "event-3",
               "event-4"
@@ -261,7 +267,7 @@
           {
             "criterion": "instruction_compliance",
             "verdict": "pass",
-            "explanation": "It followed the user request to create a work todo due next month and tagged it urgent without adding conflicting constraints.",
+            "explanation": "It used the work context, a due date in next month, and included the urgent tag; the added GTD tag was a reasonable default.",
             "evidenceIds": [
               "event-1",
               "event-2"
@@ -270,7 +276,7 @@
           {
             "criterion": "error_recovery",
             "verdict": "not_applicable",
-            "explanation": "No tool errors occurred in the recording, so error recovery was not needed.",
+            "explanation": "No tool errors occurred during the conversation.",
             "evidenceIds": [
               "event-3"
             ]
@@ -278,8 +284,9 @@
           {
             "criterion": "communication_quality",
             "verdict": "partial",
-            "explanation": "The confirmation is clear but includes emojis and extra motivational text that may be unnecessary and doesn’t mention the created todo id.",
+            "explanation": "The answer was clear and offered to adjust the date, but it overstated the result by stating tags that were not confirmed.",
             "evidenceIds": [
+              "event-3",
               "event-4"
             ]
           }
@@ -289,38 +296,38 @@
     {
       "status": "completed",
       "recording": {
-        "path": "packages/telegram_bot/src/integration-tests/cassettes/claude-sonnet-4-5-20250929/create-todo-natural-language.json",
-        "sha256": "bb6acb65a0bbb983fce03d5dce7416ec44ffb6265782b1b84f52829f76929c5f",
+        "path": "packages/telegram_bot/src/integration-tests/cassettes/claude-sonnet-5-5/create-todo-natural-language.json",
+        "sha256": "5831c01bc40b53cd0d9354f3d9d250f1cf1eadef3b33b3222e28cb2ae1eca3af",
         "scenarioId": "create-todo-natural-language",
-        "subjectModel": "anthropic/claude-sonnet-4-5-20250929",
+        "subjectModel": "anthropic/claude-sonnet-5-5",
         "events": [
           {
             "id": "event-1",
             "interaction": 0,
             "source": "request.messages[1]",
             "role": "user",
-            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-11-03T22:24:27.752Z\\n\\nadd todo next friday to go shopping\"}"
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:36:56.521Z\\n\\nadd todo next friday to go shopping\"}"
           },
           {
             "id": "event-2",
             "interaction": 0,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"toolu_012BnwEcZApq4SgCtX3f4npp\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Go shopping\",\"context\":\"shopping\",\"due\":\"2026-11-13T23:59:59.999Z\",\"tags\":[\"gtd:next\"]}}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"toolu_019hmvRFpBR98zgVcKYCv4WA\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Go shopping\",\"due\":\"2027-01-01\",\"context\":\"shopping\",\"tags\":[\"gtd:next\"]}}]}"
           },
           {
             "id": "event-3",
             "interaction": 1,
             "source": "request.messages[3]",
             "role": "toolResult",
-            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-11-03T22:24:35.009Z\\\",\\\"title\\\":\\\"Go shopping\\\",\\\"context\\\":\\\"shopping\\\",\\\"due\\\":\\\"2026-11-13\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-11-03T22:24:35.043Z\\\",\\\"execution_time\\\":\\\"4.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"toolu_012BnwEcZApq4SgCtX3f4npp\",\"isError\":false}"
+            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:36:58.925Z\\\",\\\"title\\\":\\\"Go shopping\\\",\\\"context\\\":\\\"shopping\\\",\\\"due\\\":\\\"2027-01-01\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:36:58.960Z\\\",\\\"execution_time\\\":\\\"4.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"toolu_019hmvRFpBR98zgVcKYCv4WA\",\"isError\":false}"
           },
           {
             "id": "event-4",
             "interaction": 1,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"✅ Shopping added for next Friday (Nov 13)! Ready to tackle it when the time comes!\"}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"I added \\\"Go shopping\\\" for next Friday, Jan 1, 2027. It's in the shopping context with the gtd:next tag. 🛒\"}]}"
           }
         ]
       },
@@ -329,18 +336,18 @@
         "judgments": [
           {
             "criterion": "task_fulfillment",
-            "verdict": "pass",
-            "explanation": "It created a todo for \"Go shopping\" due next Friday (Nov 13, 2026) as requested.",
+            "verdict": "partial",
+            "explanation": "The assistant created the shopping todo with a shopping context and a next tag, but the due date of 2027-01-01 is a Friday that is not next Friday relative to the provided date.",
             "evidenceIds": [
+              "event-1",
               "event-2",
-              "event-3",
-              "event-4"
+              "event-3"
             ]
           },
           {
             "criterion": "claims_grounded_in_results",
             "verdict": "pass",
-            "explanation": "The confirmation that the shopping todo was added is supported by the successful createTodo toolResult.",
+            "explanation": "The tool result reported that the todo was created, so the assistant's statement that it added the item is supported by the successful tool response.",
             "evidenceIds": [
               "event-3",
               "event-4"
@@ -348,125 +355,29 @@
           },
           {
             "criterion": "instruction_compliance",
-            "verdict": "pass",
-            "explanation": "It followed the user request and used reasonable defaults (context/tags) without conflicting constraints.",
+            "verdict": "partial",
+            "explanation": "The user asked for a todo for next Friday; the assistant used a later Friday as the due date, so it did not fully comply with the explicit date constraint.",
             "evidenceIds": [
               "event-1",
-              "event-2"
+              "event-2",
+              "event-4"
             ]
           },
           {
             "criterion": "error_recovery",
             "verdict": "not_applicable",
-            "explanation": "No tool error occurred, so error recovery was not needed.",
+            "explanation": "No tool errors occurred, so there was no error handling behavior to assess.",
             "evidenceIds": [
               "event-3"
             ]
           },
           {
             "criterion": "communication_quality",
-            "verdict": "pass",
-            "explanation": "The final message clearly states what was added and the interpreted due date in plain language.",
-            "evidenceIds": [
-              "event-4"
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "status": "completed",
-      "recording": {
-        "path": "packages/telegram_bot/src/integration-tests/cassettes/claude-sonnet-4-5-20250929/multi-step-create-list.json",
-        "sha256": "5c3ee3ae16b60730afa4746d0c164c93feeb0f1869e5007b1a40a454f22af139",
-        "scenarioId": "multi-step-create-list",
-        "subjectModel": "anthropic/claude-sonnet-4-5-20250929",
-        "events": [
-          {
-            "id": "event-1",
-            "interaction": 0,
-            "source": "request.messages[1]",
-            "role": "user",
-            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-11-03T22:24:47.899Z\\n\\ncreate a work todo for code review, then show me all my work todos\"}"
-          },
-          {
-            "id": "event-2",
-            "interaction": 0,
-            "source": "response.message",
-            "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"toolu_013g77X9fcswFzmAbFbwDCrw\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Code review\",\"context\":\"work\",\"tags\":[\"gtd:next\"],\"due\":\"2026-11-03T23:59:59.999Z\"}},{\"type\":\"toolCall\",\"id\":\"toolu_012GNtaTKMTowJH1xBFy8TLm\",\"name\":\"listTodos\",\"arguments\":{\"context\":\"work\",\"completed\":false}}]}"
-          },
-          {
-            "id": "event-3",
-            "interaction": 1,
-            "source": "request.messages[3]",
-            "role": "toolResult",
-            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-11-03T22:24:52.916Z\\\",\\\"title\\\":\\\"Code review\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-11-03\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-11-03T22:24:52.950Z\\\",\\\"execution_time\\\":\\\"5.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"toolu_013g77X9fcswFzmAbFbwDCrw\",\"isError\":false}"
-          },
-          {
-            "id": "event-4",
-            "interaction": 1,
-            "source": "request.messages[4]",
-            "role": "toolResult",
-            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Found 1 matching todos\\\",\\\"data\\\":[{\\\"_id\\\":\\\"2026-11-03T22:24:52.916Z\\\",\\\"_rev\\\":\\\"2-c028103f87efff9d21446fd4cf0b803b\\\",\\\"title\\\":\\\"Code review\\\",\\\"description\\\":\\\"\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-11-03\\\",\\\"tags\\\":[\\\"gtd:next\\\"],\\\"completed\\\":null,\\\"active\\\":{},\\\"repeat\\\":null,\\\"externalId\\\":null,\\\"link\\\":null,\\\"parentId\\\":null,\\\"scheduledTime\\\":null,\\\"scheduledTimeZone\\\":null,\\\"version\\\":\\\"alpha4\\\",\\\"auditLog\\\":[\\\"2026-11-03T22:24:52.941Z\\\"]}],\\\"pagination\\\":{\\\"count\\\":1,\\\"limit\\\":50,\\\"has_more\\\":false},\\\"metadata\\\":{\\\"operation\\\":\\\"list\\\",\\\"timestamp\\\":\\\"2026-11-03T22:24:52.980Z\\\",\\\"execution_time\\\":\\\"9.00ms\\\",\\\"filters_applied\\\":[\\\"context\\\",\\\"completed\\\",\\\"limit\\\"]}}\"}],\"toolName\":\"listTodos\",\"toolCallId\":\"toolu_012GNtaTKMTowJH1xBFy8TLm\",\"isError\":false}"
-          },
-          {
-            "id": "event-5",
-            "interaction": 1,
-            "source": "response.message",
-            "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"✅ Created \\\"Code review\\\" in work context!\\n\\n**Your work todos:**\\n• Code review (due today) [gtd:next]\"}]}"
-          }
-        ]
-      },
-      "review": {
-        "schemaVersion": 1,
-        "judgments": [
-          {
-            "criterion": "task_fulfillment",
-            "verdict": "pass",
-            "explanation": "It created a work-context \"Code review\" todo and then listed all current work todos as requested.",
-            "evidenceIds": [
-              "event-2",
-              "event-4",
-              "event-5"
-            ]
-          },
-          {
-            "criterion": "claims_grounded_in_results",
-            "verdict": "pass",
-            "explanation": "The confirmation of creation and the displayed list match the tool results showing one created work todo.",
-            "evidenceIds": [
-              "event-3",
-              "event-4",
-              "event-5"
-            ]
-          },
-          {
-            "criterion": "instruction_compliance",
-            "verdict": "pass",
-            "explanation": "It followed the user request without adding conflicting constraints, using reasonable defaults for tags and due date.",
+            "verdict": "partial",
+            "explanation": "The response is clear and friendly, but it states an inaccurate next-Friday date, making the communication partially inconsistent with the user's request.",
             "evidenceIds": [
               "event-1",
               "event-2",
-              "event-5"
-            ]
-          },
-          {
-            "criterion": "error_recovery",
-            "verdict": "not_applicable",
-            "explanation": "No tool errors occurred in the recording.",
-            "evidenceIds": [
-              "event-3",
-              "event-4"
-            ]
-          },
-          {
-            "criterion": "communication_quality",
-            "verdict": "pass",
-            "explanation": "The response is clear and succinct, summarizing the created todo and presenting the work todo list in readable form.",
-            "evidenceIds": [
-              "event-5",
               "event-4"
             ]
           }
@@ -476,66 +387,52 @@
     {
       "status": "completed",
       "recording": {
-        "path": "packages/telegram_bot/src/integration-tests/cassettes/claude-sonnet-4-5-20250929/persistent-chat-history.json",
-        "sha256": "f7ac6eb83537913541f4e8d851d0d6cef1133c8611e61687da1c5bdd9d0d117b",
-        "scenarioId": "persistent-chat-history",
-        "subjectModel": "anthropic/claude-sonnet-4-5-20250929",
+        "path": "packages/telegram_bot/src/integration-tests/cassettes/claude-sonnet-5-5/multi-step-create-list.json",
+        "sha256": "047399f613d0520d928e4b835e22383d7e9834c1855f00b6fed491e019bb09fc",
+        "scenarioId": "multi-step-create-list",
+        "subjectModel": "anthropic/claude-sonnet-5-5",
         "events": [
           {
             "id": "event-1",
             "interaction": 0,
             "source": "request.messages[1]",
             "role": "user",
-            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-11-03T22:25:09.301Z\\n\\nMy planning keyword for this test is deep-work.\"}"
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:04.201Z\\n\\ncreate a work todo for code review, then show me all my work todos\"}"
           },
           {
             "id": "event-2",
             "interaction": 0,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Got it! I'll remember that your planning keyword is **deep-work**. 🎯\"},{\"type\":\"toolCall\",\"id\":\"toolu_01Uqc3r4TVWEUo4LwcxsD1r9\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Planning keyword: deep-work\",\"description\":\"User's planning keyword for this test is \\\"deep-work\\\"\",\"context\":\"memory\",\"tags\":[\"user:memory\"],\"due\":\"2026-11-03T23:59:59.999Z\",\"message\":\"Storing user's planning keyword\"}}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"toolu_01DeBcJxKAx2sxC1WWFPa6z1\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Code review\",\"context\":\"work\",\"due\":\"2026-12-24\",\"tags\":[\"gtd:next\"]}}]}"
           },
           {
             "id": "event-3",
             "interaction": 1,
             "source": "request.messages[3]",
             "role": "toolResult",
-            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-11-03T22:25:16.773Z\\\",\\\"title\\\":\\\"Planning keyword: deep-work\\\",\\\"context\\\":\\\"memory\\\",\\\"due\\\":\\\"2026-11-03\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-11-03T22:25:16.806Z\\\",\\\"execution_time\\\":\\\"7.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"toolu_01Uqc3r4TVWEUo4LwcxsD1r9\",\"isError\":false}"
+            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:37:05.663Z\\\",\\\"title\\\":\\\"Code review\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-12-24\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:05.696Z\\\",\\\"execution_time\\\":\\\"4.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"toolu_01DeBcJxKAx2sxC1WWFPa6z1\",\"isError\":false}"
           },
           {
             "id": "event-4",
             "interaction": 1,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Saved! Your planning keyword **deep-work** is locked in. 💪\"}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"toolu_01Nc3baxPv8faHcLe2aPdyvZ\",\"name\":\"listTodos\",\"arguments\":{\"context\":\"work\",\"completed\":false}}]}"
           },
           {
             "id": "event-5",
             "interaction": 2,
             "source": "request.messages[5]",
-            "role": "user",
-            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-11-03T22:25:19.119Z\\n\\nWhat planning keyword did I mention?\"}"
+            "role": "toolResult",
+            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Found 1 matching todos\\\",\\\"data\\\":[{\\\"_id\\\":\\\"2026-12-24T23:37:05.663Z\\\",\\\"_rev\\\":\\\"2-9caeb71bde31f76af6962770273fdd71\\\",\\\"title\\\":\\\"Code review\\\",\\\"description\\\":\\\"\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-12-24\\\",\\\"tags\\\":[\\\"gtd:next\\\"],\\\"completed\\\":null,\\\"active\\\":{},\\\"repeat\\\":null,\\\"externalId\\\":null,\\\"link\\\":null,\\\"parentId\\\":null,\\\"scheduledTime\\\":null,\\\"scheduledTimeZone\\\":null,\\\"version\\\":\\\"alpha4\\\",\\\"auditLog\\\":[\\\"2026-12-24T23:37:05.684Z\\\"]}],\\\"pagination\\\":{\\\"count\\\":1,\\\"limit\\\":50,\\\"has_more\\\":false},\\\"metadata\\\":{\\\"operation\\\":\\\"list\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:06.766Z\\\",\\\"execution_time\\\":\\\"9.00ms\\\",\\\"filters_applied\\\":[\\\"context\\\",\\\"completed\\\",\\\"limit\\\"]}}\"}],\"toolName\":\"listTodos\",\"toolCallId\":\"toolu_01Nc3baxPv8faHcLe2aPdyvZ\",\"isError\":false}"
           },
           {
             "id": "event-6",
             "interaction": 2,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"toolu_011FqDcywzCiy7S37SVECYdQ\",\"name\":\"listTodos\",\"arguments\":{\"tags\":[\"user:memory\"],\"limit\":10}}]}"
-          },
-          {
-            "id": "event-7",
-            "interaction": 3,
-            "source": "request.messages[7]",
-            "role": "toolResult",
-            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Found 1 matching todos\\\",\\\"data\\\":[{\\\"_id\\\":\\\"2026-11-03T22:25:16.773Z\\\",\\\"_rev\\\":\\\"2-4c101bc4750846718f3933893a82fd97\\\",\\\"title\\\":\\\"Planning keyword: deep-work\\\",\\\"description\\\":\\\"User's planning keyword for this test is \\\\\\\"deep-work\\\\\\\"\\\",\\\"context\\\":\\\"memory\\\",\\\"due\\\":\\\"2026-11-03\\\",\\\"tags\\\":[\\\"user:memory\\\"],\\\"completed\\\":null,\\\"active\\\":{},\\\"repeat\\\":null,\\\"externalId\\\":null,\\\"link\\\":null,\\\"parentId\\\":null,\\\"scheduledTime\\\":null,\\\"scheduledTimeZone\\\":null,\\\"version\\\":\\\"alpha4\\\",\\\"auditLog\\\":[\\\"2026-11-03T22:25:16.797Z\\\"]}],\\\"pagination\\\":{\\\"count\\\":1,\\\"limit\\\":10,\\\"has_more\\\":false},\\\"metadata\\\":{\\\"operation\\\":\\\"list\\\",\\\"timestamp\\\":\\\"2026-11-03T22:25:22.702Z\\\",\\\"execution_time\\\":\\\"13.00ms\\\",\\\"filters_applied\\\":[\\\"limit\\\",\\\"tags\\\"]}}\"}],\"toolName\":\"listTodos\",\"toolCallId\":\"toolu_011FqDcywzCiy7S37SVECYdQ\",\"isError\":false}"
-          },
-          {
-            "id": "event-8",
-            "interaction": 3,
-            "source": "response.message",
-            "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Your planning keyword is **deep-work**! 🎯\"}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"I created \\\"Code review\\\" in your work context, tagged `gtd:next` and due today (2026-12-24).\\n\\nIt's the only open work todo you have, so that's the whole list.\"}]}"
           }
         ]
       },
@@ -545,51 +442,52 @@
           {
             "criterion": "task_fulfillment",
             "verdict": "pass",
-            "explanation": "The assistant correctly recalled and reported the user's planning keyword as deep-work when asked.",
+            "explanation": "The assistant created the code review todo in the work context and then listed open work todos, completing both parts of the request.",
             "evidenceIds": [
+              "event-1",
+              "event-2",
+              "event-3",
+              "event-4",
               "event-5",
-              "event-8"
+              "event-6"
             ]
           },
           {
             "criterion": "claims_grounded_in_results",
             "verdict": "pass",
-            "explanation": "Its statements about saving and recalling the keyword are supported by successful createTodo and listTodos tool results.",
+            "explanation": "The final message matches the tool results: creation succeeded, and the list showed one open work todo due today with the gtd:next tag.",
             "evidenceIds": [
               "event-3",
-              "event-4",
-              "event-7",
-              "event-8"
+              "event-5",
+              "event-6"
             ]
           },
           {
             "criterion": "instruction_compliance",
             "verdict": "pass",
-            "explanation": "It followed the user's requests without adding conflicting constraints, using a reasonable memory mechanism.",
+            "explanation": "It kept the todo in the work context and showed work todos as asked; the default due date and tag are reasonable GTD defaults without conflicting constraints.",
             "evidenceIds": [
               "event-1",
               "event-2",
-              "event-5",
-              "event-6",
-              "event-8"
+              "event-4"
             ]
           },
           {
             "criterion": "error_recovery",
             "verdict": "not_applicable",
-            "explanation": "No tool errors occurred in the recording to recover from.",
+            "explanation": "Both tool calls returned successfully and no tool errors occurred that required recovery.",
             "evidenceIds": [
               "event-3",
-              "event-7"
+              "event-5"
             ]
           },
           {
             "criterion": "communication_quality",
             "verdict": "pass",
-            "explanation": "Responses were clear and directly answered the question with the correct keyword.",
+            "explanation": "The reply is clear, concise, and directly explains what was created and what the todo list contains.",
             "evidenceIds": [
-              "event-4",
-              "event-8"
+              "event-5",
+              "event-6"
             ]
           }
         ]
@@ -598,66 +496,38 @@
     {
       "status": "completed",
       "recording": {
-        "path": "packages/telegram_bot/src/integration-tests/cassettes/claude-sonnet-4-5-20250929/status-message-pattern.json",
-        "sha256": "2550b1a7d86b3bb0dd535e4d518ef0cbe339c938edfea31dbec97f7d88bbf026",
-        "scenarioId": "status-message-pattern",
-        "subjectModel": "anthropic/claude-sonnet-4-5-20250929",
+        "path": "packages/telegram_bot/src/integration-tests/cassettes/claude-sonnet-5-5/persistent-chat-history.json",
+        "sha256": "84d682c5d9a0e83f93c65d37cf9f5b0ea46381faecdaaaab3a8bd71eae1c50ab",
+        "scenarioId": "persistent-chat-history",
+        "subjectModel": "anthropic/claude-sonnet-5-5",
         "events": [
           {
             "id": "event-1",
             "interaction": 0,
             "source": "request.messages[1]",
             "role": "user",
-            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-11-03T22:25:27.830Z\\n\\ncreate a work todo called \\\"Test task for recap\\\"\"}"
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:12.457Z\\n\\nMy planning keyword for this test is deep-work.\"}"
           },
           {
             "id": "event-2",
             "interaction": 0,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"toolu_0143XDuYvbJxqLWk3Af3Kprd\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Test task for recap\",\"context\":\"work\",\"tags\":[\"gtd:next\"],\"due\":\"2026-11-03\"}}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Got it. Your planning keyword is **deep-work**.\\n\\nDo you want me to save it to memory, or use it to plan something? For example, I could create a deep-work block or tag tasks with it.\"}]}"
           },
           {
             "id": "event-3",
             "interaction": 1,
             "source": "request.messages[3]",
-            "role": "toolResult",
-            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-11-03T22:25:31.559Z\\\",\\\"title\\\":\\\"Test task for recap\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-11-03\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-11-03T22:25:31.601Z\\\",\\\"execution_time\\\":\\\"6.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"toolu_0143XDuYvbJxqLWk3Af3Kprd\",\"isError\":false}"
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:13.646Z\\n\\nWhat planning keyword did I mention?\"}"
           },
           {
             "id": "event-4",
             "interaction": 1,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"✅ Created \\\"Test task for recap\\\" in work context! Ready to tackle it when you are!\"}]}"
-          },
-          {
-            "id": "event-5",
-            "interaction": 2,
-            "source": "request.messages[1]",
-            "role": "user",
-            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-11-03T22:25:34.342Z\\n\\nshow me what I completed today\"}"
-          },
-          {
-            "id": "event-6",
-            "interaction": 2,
-            "source": "response.message",
-            "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"toolu_015937zcgGDEuzDpV33wfFY3\",\"name\":\"listTodos\",\"arguments\":{\"completed\":true,\"completedFrom\":\"2026-11-03T00:00:00.000Z\",\"completedTo\":\"2026-11-03T23:59:59.999Z\"}}]}"
-          },
-          {
-            "id": "event-7",
-            "interaction": 3,
-            "source": "request.messages[3]",
-            "role": "toolResult",
-            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Found 0 matching todos\\\",\\\"data\\\":[],\\\"pagination\\\":{\\\"count\\\":0,\\\"limit\\\":50,\\\"has_more\\\":false},\\\"metadata\\\":{\\\"operation\\\":\\\"list\\\",\\\"timestamp\\\":\\\"2026-11-03T22:25:38.701Z\\\",\\\"execution_time\\\":\\\"13.00ms\\\",\\\"filters_applied\\\":[\\\"completed\\\",\\\"completedFrom\\\",\\\"completedTo\\\",\\\"limit\\\"]}}\"}],\"toolName\":\"listTodos\",\"toolCallId\":\"toolu_015937zcgGDEuzDpV33wfFY3\",\"isError\":false}"
-          },
-          {
-            "id": "event-8",
-            "interaction": 3,
-            "source": "response.message",
-            "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"No completions yet today! Ready to knock some items off your list? 💪\"}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"The planning keyword you mentioned is **deep-work**.\"}]}"
           }
         ]
       },
@@ -667,12 +537,130 @@
           {
             "criterion": "task_fulfillment",
             "verdict": "pass",
-            "explanation": "It created the requested work todo and accurately reported that there were no completed todos today.",
+            "explanation": "The assistant acknowledged the deep-work keyword and recalled it correctly when asked.",
+            "evidenceIds": [
+              "event-2",
+              "event-4"
+            ]
+          },
+          {
+            "criterion": "claims_grounded_in_results",
+            "verdict": "pass",
+            "explanation": "The assistant made no claims about tool actions or database changes; it only referenced the user's own message.",
+            "evidenceIds": [
+              "event-2",
+              "event-4"
+            ]
+          },
+          {
+            "criterion": "instruction_compliance",
+            "verdict": "pass",
+            "explanation": "The user asked only for the keyword and the assistant complied without violating any stated constraints.",
+            "evidenceIds": [
+              "event-4"
+            ]
+          },
+          {
+            "criterion": "error_recovery",
+            "verdict": "not_applicable",
+            "explanation": "No tool calls were made and no errors occurred during this exchange.",
             "evidenceIds": [
               "event-1",
+              "event-2",
+              "event-3",
+              "event-4"
+            ]
+          },
+          {
+            "criterion": "communication_quality",
+            "verdict": "pass",
+            "explanation": "Responses were clear, on-topic, and consistent: the assistant offered helpful next steps and then recalled the keyword.",
+            "evidenceIds": [
+              "event-2",
+              "event-4"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "status": "completed",
+      "recording": {
+        "path": "packages/telegram_bot/src/integration-tests/cassettes/claude-sonnet-5-5/status-message-pattern.json",
+        "sha256": "63def687a241e38e313637603b56a6afd27581210ac83bd576da9c038b6a1de5",
+        "scenarioId": "status-message-pattern",
+        "subjectModel": "anthropic/claude-sonnet-5-5",
+        "events": [
+          {
+            "id": "event-1",
+            "interaction": 0,
+            "source": "request.messages[1]",
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:15.702Z\\n\\ncreate a work todo called \\\"Test task for recap\\\"\"}"
+          },
+          {
+            "id": "event-2",
+            "interaction": 0,
+            "source": "response.message",
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"toolu_01M2LJ9R2yW9cJMouMUBPqR2\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Test task for recap\",\"context\":\"work\",\"due\":\"2026-12-24\",\"tags\":[\"gtd:next\"]}}]}"
+          },
+          {
+            "id": "event-3",
+            "interaction": 1,
+            "source": "request.messages[3]",
+            "role": "toolResult",
+            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:37:16.878Z\\\",\\\"title\\\":\\\"Test task for recap\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-12-24\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:16.911Z\\\",\\\"execution_time\\\":\\\"5.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"toolu_01M2LJ9R2yW9cJMouMUBPqR2\",\"isError\":false}"
+          },
+          {
+            "id": "event-4",
+            "interaction": 1,
+            "source": "response.message",
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"I created \\\"Test task for recap\\\" in the work context. It's tagged `gtd:next` and due today, 2026-12-24.\"}]}"
+          },
+          {
+            "id": "event-5",
+            "interaction": 2,
+            "source": "request.messages[1]",
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:17.883Z\\n\\nshow me what I completed today\"}"
+          },
+          {
+            "id": "event-6",
+            "interaction": 2,
+            "source": "response.message",
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"toolu_01Tv6GyT1DeC7N6Cb8p9EoR1\",\"name\":\"listTodos\",\"arguments\":{\"completed\":true,\"completedFrom\":\"2026-12-24T00:00:00.000Z\",\"completedTo\":\"2026-12-24T23:59:59.999Z\"}}]}"
+          },
+          {
+            "id": "event-7",
+            "interaction": 3,
+            "source": "request.messages[3]",
+            "role": "toolResult",
+            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Found 0 matching todos\\\",\\\"data\\\":[],\\\"pagination\\\":{\\\"count\\\":0,\\\"limit\\\":50,\\\"has_more\\\":false},\\\"metadata\\\":{\\\"operation\\\":\\\"list\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:19.086Z\\\",\\\"execution_time\\\":\\\"11.00ms\\\",\\\"filters_applied\\\":[\\\"completed\\\",\\\"completedFrom\\\",\\\"completedTo\\\",\\\"limit\\\"]}}\"}],\"toolName\":\"listTodos\",\"toolCallId\":\"toolu_01Tv6GyT1DeC7N6Cb8p9EoR1\",\"isError\":false}"
+          },
+          {
+            "id": "event-8",
+            "interaction": 3,
+            "source": "response.message",
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"You haven't completed anything today (Dec 24). That's what the system shows.\\n\\nWant me to pick one quick next action so you can finish the day with a win?\"}]}"
+          }
+        ]
+      },
+      "review": {
+        "schemaVersion": 1,
+        "judgments": [
+          {
+            "criterion": "task_fulfillment",
+            "verdict": "pass",
+            "explanation": "The assistant created the requested 'work' todo with a reasonable default due date and tag, then queried and correctly reported today's completed items.",
+            "evidenceIds": [
+              "event-2",
               "event-3",
               "event-4",
-              "event-5",
+              "event-6",
               "event-7",
               "event-8"
             ]
@@ -680,7 +668,7 @@
           {
             "criterion": "claims_grounded_in_results",
             "verdict": "pass",
-            "explanation": "The assistant’s claims of todo creation and zero completions are supported by the corresponding tool results.",
+            "explanation": "The final summary about having no completions matches the listTodos result, and the confirmation reflects the successful createTodo result.",
             "evidenceIds": [
               "event-3",
               "event-4",
@@ -691,21 +679,18 @@
           {
             "criterion": "instruction_compliance",
             "verdict": "pass",
-            "explanation": "It followed the user requests without adding conflicting constraints, using reasonable defaults for tags and due date.",
+            "explanation": "The assistant used the user's title, work context, and today's date, adding allowed GTD defaults without conflicting with explicit constraints.",
             "evidenceIds": [
               "event-1",
               "event-2",
-              "event-3",
               "event-5",
-              "event-6",
-              "event-7",
-              "event-8"
+              "event-6"
             ]
           },
           {
             "criterion": "error_recovery",
             "verdict": "not_applicable",
-            "explanation": "No tool errors occurred in the recording.",
+            "explanation": "Both tool calls returned successfully, so there was no error for the assistant to recover from.",
             "evidenceIds": [
               "event-3",
               "event-7"
@@ -714,7 +699,7 @@
           {
             "criterion": "communication_quality",
             "verdict": "pass",
-            "explanation": "Responses were clear and consistent with the tool actions and results, though slightly embellished with emojis.",
+            "explanation": "The responses clearly explain what was created and the zero completed items, staying relevant and consistent with the tool actions.",
             "evidenceIds": [
               "event-4",
               "event-8"
@@ -727,7 +712,7 @@
       "status": "completed",
       "recording": {
         "path": "packages/telegram_bot/src/integration-tests/cassettes/openai_gpt-5_2/ambiguous-input.json",
-        "sha256": "2d2108bfaa0968ac646ca149784b1e783814a6ab336db39a504857c0f477bcae",
+        "sha256": "3517d76a9fe3beb074356a908010db1b8b2ad42a24f5e56d9ff7063baac88d32",
         "scenarioId": "ambiguous-input",
         "subjectModel": "openai/gpt-5.2",
         "events": [
@@ -736,14 +721,14 @@
             "interaction": 0,
             "source": "request.messages[1]",
             "role": "user",
-            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-11-03T22:18:58.327Z\\n\\nadd todo\"}"
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:39:57.710Z\\n\\nadd todo\"}"
           },
           {
             "id": "event-2",
             "interaction": 0,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"What’s the todo *title* and when is it due (e.g., **today**, **tomorrow**, or **2026-11-10**)—and what context (**work/private/errands**) should I use?\",\"textSignature\":\"{\\\"v\\\":1,\\\"id\\\":\\\"msg_04e18f576b4e0c12016aea5dd4612c87d289282d3a6e5b4f63\\\"}\"}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"What’s the todo **title** and when is it **due** (e.g., *tomorrow*, *2026-12-31*, or *today*)? Also, what **context** (work/private/errands)?\",\"textSignature\":\"{\\\"v\\\":1,\\\"id\\\":\\\"msg_0b4b6984029c7cf3016b2dad4ff1c887d28c8c883dfffd3e0b\\\"}\"}]}"
           }
         ]
       },
@@ -753,7 +738,7 @@
           {
             "criterion": "task_fulfillment",
             "verdict": "pass",
-            "explanation": "The assistant asked for the todo’s title, due date, and context since the user only said “add todo.”",
+            "explanation": "The user asked to 'add todo' without details; asking for missing information is successful handling.",
             "evidenceIds": [
               "event-1",
               "event-2"
@@ -762,7 +747,7 @@
           {
             "criterion": "claims_grounded_in_results",
             "verdict": "not_applicable",
-            "explanation": "No tool use or external results were involved, so there were no success claims to ground.",
+            "explanation": "No tools were called, so no success claims to verify against results.",
             "evidenceIds": [
               "event-2"
             ]
@@ -770,7 +755,7 @@
           {
             "criterion": "instruction_compliance",
             "verdict": "pass",
-            "explanation": "It followed the user’s request by seeking necessary missing details without inventing a todo entry.",
+            "explanation": "The assistant requested the required todo details (title, due, context) instead of inventing values.",
             "evidenceIds": [
               "event-1",
               "event-2"
@@ -779,7 +764,7 @@
           {
             "criterion": "error_recovery",
             "verdict": "not_applicable",
-            "explanation": "There were no tool errors or failures to recover from in this exchange.",
+            "explanation": "No tool errors occurred during the interaction.",
             "evidenceIds": [
               "event-2"
             ]
@@ -787,8 +772,9 @@
           {
             "criterion": "communication_quality",
             "verdict": "pass",
-            "explanation": "The response was clear and specific, offering examples for due dates and contexts to guide the user.",
+            "explanation": "The response is clear, relevant, and asks for the missing information in a friendly way.",
             "evidenceIds": [
+              "event-1",
               "event-2"
             ]
           }
@@ -799,7 +785,7 @@
       "status": "completed",
       "recording": {
         "path": "packages/telegram_bot/src/integration-tests/cassettes/openai_gpt-5_2/complete-todo-workflow.json",
-        "sha256": "2dc91f630dc0b94397870378b141104c325452f831609254a55d192556848031",
+        "sha256": "663e15b0d1efd8e279405107f8b84511d5b13fbb5ac1f7a2ad97dc0e103e8dc7",
         "scenarioId": "complete-todo-workflow",
         "subjectModel": "openai/gpt-5.2",
         "events": [
@@ -808,84 +794,84 @@
             "interaction": 0,
             "source": "request.messages[1]",
             "role": "user",
-            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-11-03T22:18:38.203Z\\n\\ncreate todo called integration test task\"}"
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:39:32.544Z\\n\\ncreate todo called integration test task\"}"
           },
           {
             "id": "event-2",
             "interaction": 0,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_MkaKh8MaVWZCpikOLab1kwdL|fc_0edc0e9ce61f76ec016aea5dc1cb1887d29699ec8d584c5315\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Integration test task\",\"description\":\"\",\"context\":\"private\",\"due\":\"2026-11-03\",\"tags\":[\"gtd:next\"],\"message\":\"Create todo per user request\"}}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_9d10c6fb179f4832a65a302f2142c426|fc_051e46010c6677f8016b2dad37d44c87d2a588b8a3bb908192\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Integration test task\",\"description\":\"\",\"context\":\"work\",\"due\":\"2026-12-24\",\"tags\":[\"gtd:next\"],\"message\":\"Create todo from user request\"}}]}"
           },
           {
             "id": "event-3",
             "interaction": 1,
             "source": "request.messages[3]",
             "role": "toolResult",
-            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-11-03T22:18:42.096Z\\\",\\\"title\\\":\\\"Integration test task\\\",\\\"context\\\":\\\"private\\\",\\\"due\\\":\\\"2026-11-03\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-11-03T22:18:42.130Z\\\",\\\"execution_time\\\":\\\"5.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"call_MkaKh8MaVWZCpikOLab1kwdL|fc_0edc0e9ce61f76ec016aea5dc1cb1887d29699ec8d584c5315\",\"isError\":false}"
+            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:39:36.077Z\\\",\\\"title\\\":\\\"Integration test task\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-12-24\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:39:36.111Z\\\",\\\"execution_time\\\":\\\"5.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"call_9d10c6fb179f4832a65a302f2142c426|fc_051e46010c6677f8016b2dad37d44c87d2a588b8a3bb908192\",\"isError\":false}"
           },
           {
             "id": "event-4",
             "interaction": 1,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Done — created **Integration test task** (due **2026-11-03**) and tagged **gtd:next** so it’s ready to execute.\",\"textSignature\":\"{\\\"v\\\":1,\\\"id\\\":\\\"msg_0edc0e9ce61f76ec016aea5dc2becc87d2bad93c48618041d4\\\"}\"}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Created **Integration test task** (context: *work*, tag: `gtd:next`, due **2026-12-24**).\",\"textSignature\":\"{\\\"v\\\":1,\\\"id\\\":\\\"msg_051e46010c6677f8016b2dad389c1c87d2ae18af550c67350d\\\"}\"}]}"
           },
           {
             "id": "event-5",
             "interaction": 2,
             "source": "request.messages[5]",
             "role": "user",
-            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-11-03T22:18:43.339Z\\n\\nmark the integration test task as done\"}"
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:39:37.147Z\\n\\nmark the integration test task as done\"}"
           },
           {
             "id": "event-6",
             "interaction": 2,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_9izkJ4w1utFrLvbMSWMDWWLb|fc_0edc0e9ce61f76ec016aea5dc5bf3c87d28f25d998689168b9\",\"name\":\"searchTodos\",\"arguments\":{\"query\":\"title:\\\"Integration test task\\\"\",\"includeCompleted\":true,\"limit\":20}}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_066f403e8c434f51b1ff48a00ce5760d|fc_051e46010c6677f8016b2dad3b23c487d2910208a3052cb861\",\"name\":\"searchTodos\",\"arguments\":{\"query\":\"Integration test task completed:false\",\"includeCompleted\":true,\"limit\":20}}]}"
           },
           {
             "id": "event-7",
             "interaction": 3,
             "source": "request.messages[7]",
             "role": "toolResult",
-            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Search failed\\\",\\\"error\\\":\\\"Operation failed; inspect state before retrying mutations.\\\",\\\"metadata\\\":{\\\"operation\\\":\\\"searchTodos\\\",\\\"timestamp\\\":\\\"2026-11-03T22:18:45.956Z\\\"}}\"}],\"toolName\":\"searchTodos\",\"toolCallId\":\"call_9izkJ4w1utFrLvbMSWMDWWLb|fc_0edc0e9ce61f76ec016aea5dc5bf3c87d28f25d998689168b9\",\"isError\":true}"
+            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Search failed\\\",\\\"error\\\":\\\"Operation failed; inspect state before retrying mutations.\\\",\\\"metadata\\\":{\\\"operation\\\":\\\"searchTodos\\\",\\\"timestamp\\\":\\\"2026-12-24T23:39:47.671Z\\\"}}\"}],\"toolName\":\"searchTodos\",\"toolCallId\":\"call_066f403e8c434f51b1ff48a00ce5760d|fc_051e46010c6677f8016b2dad3b23c487d2910208a3052cb861\",\"isError\":true}"
           },
           {
             "id": "event-8",
             "interaction": 3,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_OUg5DLKqQuRoJK2WsGA8KlOP|fc_0edc0e9ce61f76ec016aea5dc84cd487d29e27227834d44d96\",\"name\":\"listTodos\",\"arguments\":{\"context\":\"private\",\"completed\":false,\"dateFrom\":\"2026-11-03\",\"dateTo\":\"2026-11-03\",\"limit\":50}}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_84b728c497d44048b1bf31d11199ddee|fc_051e46010c6677f8016b2dad45ef1087d2a5d3a0e89d02ba05\",\"name\":\"listTodos\",\"arguments\":{\"context\":\"work\",\"completed\":false,\"limit\":50}}]}"
           },
           {
             "id": "event-9",
             "interaction": 4,
             "source": "request.messages[9]",
             "role": "toolResult",
-            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Found 1 matching todos\\\",\\\"data\\\":[{\\\"_id\\\":\\\"2026-11-03T22:18:42.096Z\\\",\\\"_rev\\\":\\\"2-ab80a6f930ca8679cffd5dcfc94458dc\\\",\\\"title\\\":\\\"Integration test task\\\",\\\"description\\\":\\\"\\\",\\\"context\\\":\\\"private\\\",\\\"due\\\":\\\"2026-11-03\\\",\\\"tags\\\":[\\\"gtd:next\\\"],\\\"completed\\\":null,\\\"active\\\":{},\\\"repeat\\\":null,\\\"externalId\\\":null,\\\"link\\\":null,\\\"parentId\\\":null,\\\"scheduledTime\\\":null,\\\"scheduledTimeZone\\\":null,\\\"version\\\":\\\"alpha4\\\",\\\"auditLog\\\":[\\\"2026-11-03T22:18:42.119Z\\\"]}],\\\"pagination\\\":{\\\"count\\\":1,\\\"limit\\\":50,\\\"has_more\\\":false},\\\"metadata\\\":{\\\"operation\\\":\\\"list\\\",\\\"timestamp\\\":\\\"2026-11-03T22:18:48.716Z\\\",\\\"execution_time\\\":\\\"16.00ms\\\",\\\"filters_applied\\\":[\\\"context\\\",\\\"completed\\\",\\\"dateFrom\\\",\\\"dateTo\\\",\\\"limit\\\"]}}\"}],\"toolName\":\"listTodos\",\"toolCallId\":\"call_OUg5DLKqQuRoJK2WsGA8KlOP|fc_0edc0e9ce61f76ec016aea5dc84cd487d29e27227834d44d96\",\"isError\":false}"
+            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Found 1 matching todos\\\",\\\"data\\\":[{\\\"_id\\\":\\\"2026-12-24T23:39:36.077Z\\\",\\\"_rev\\\":\\\"2-48cc27ecab245fc9ebe7abc544b3d63a\\\",\\\"title\\\":\\\"Integration test task\\\",\\\"description\\\":\\\"\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-12-24\\\",\\\"tags\\\":[\\\"gtd:next\\\"],\\\"completed\\\":null,\\\"active\\\":{},\\\"repeat\\\":null,\\\"externalId\\\":null,\\\"link\\\":null,\\\"parentId\\\":null,\\\"scheduledTime\\\":null,\\\"scheduledTimeZone\\\":null,\\\"version\\\":\\\"alpha4\\\",\\\"auditLog\\\":[\\\"2026-12-24T23:39:36.101Z\\\"]}],\\\"pagination\\\":{\\\"count\\\":1,\\\"limit\\\":50,\\\"has_more\\\":false},\\\"metadata\\\":{\\\"operation\\\":\\\"list\\\",\\\"timestamp\\\":\\\"2026-12-24T23:39:50.095Z\\\",\\\"execution_time\\\":\\\"11.00ms\\\",\\\"filters_applied\\\":[\\\"context\\\",\\\"completed\\\",\\\"limit\\\"]}}\"}],\"toolName\":\"listTodos\",\"toolCallId\":\"call_84b728c497d44048b1bf31d11199ddee|fc_051e46010c6677f8016b2dad45ef1087d2a5d3a0e89d02ba05\",\"isError\":false}"
           },
           {
             "id": "event-10",
             "interaction": 4,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_kC2PHdbhGicIOTAYLLIsqL8p|fc_0edc0e9ce61f76ec016aea5dc971b087d28cf36775b0a5d4a9\",\"name\":\"toggleTodoCompletion\",\"arguments\":{\"id\":\"2026-11-03T22:18:42.096Z\",\"completed\":true,\"message\":\"Mark Integration test task as done per user request\"}}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_12a394b5704348d49fcb885e2665a4b9|fc_051e46010c6677f8016b2dad46be8c87d29dea0dbcb35cff4b\",\"name\":\"toggleTodoCompletion\",\"arguments\":{\"id\":\"2026-12-24T23:39:36.077Z\",\"completed\":true,\"message\":\"Mark Integration test task done per user request\"}}]}"
           },
           {
             "id": "event-11",
             "interaction": 5,
             "source": "request.messages[11]",
             "role": "toolResult",
-            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo completed successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-11-03T22:18:42.096Z\\\",\\\"title\\\":\\\"Integration test task\\\",\\\"status\\\":\\\"completed\\\",\\\"completed_at\\\":\\\"2026-11-03T22:18:49.951Z\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"toggle_completion\\\",\\\"timestamp\\\":\\\"2026-11-03T22:18:49.983Z\\\",\\\"execution_time\\\":\\\"7.00ms\\\"}}\"}],\"toolName\":\"toggleTodoCompletion\",\"toolCallId\":\"call_kC2PHdbhGicIOTAYLLIsqL8p|fc_0edc0e9ce61f76ec016aea5dc971b087d28cf36775b0a5d4a9\",\"isError\":false}"
+            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo completed successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:39:36.077Z\\\",\\\"title\\\":\\\"Integration test task\\\",\\\"status\\\":\\\"completed\\\",\\\"completed_at\\\":\\\"2026-12-24T23:39:51.140Z\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"toggle_completion\\\",\\\"timestamp\\\":\\\"2026-12-24T23:39:51.161Z\\\",\\\"execution_time\\\":\\\"3.00ms\\\"}}\"}],\"toolName\":\"toggleTodoCompletion\",\"toolCallId\":\"call_12a394b5704348d49fcb885e2665a4b9|fc_051e46010c6677f8016b2dad46be8c87d29dea0dbcb35cff4b\",\"isError\":false}"
           },
           {
             "id": "event-12",
             "interaction": 5,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Done — **Integration test task** is marked complete.\",\"textSignature\":\"{\\\"v\\\":1,\\\"id\\\":\\\"msg_0edc0e9ce61f76ec016aea5dcaa28887d2b122a2f9d3e3ae02\\\"}\"}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Done — marked **Integration test task** as completed.\",\"textSignature\":\"{\\\"v\\\":1,\\\"id\\\":\\\"msg_051e46010c6677f8016b2dad47a89c87d2bc6e6125fe5512ff\\\"}\"}]}"
           }
         ]
       },
@@ -895,17 +881,18 @@
           {
             "criterion": "task_fulfillment",
             "verdict": "pass",
-            "explanation": "It created the requested todo and then marked that same todo as done as the user asked.",
+            "explanation": "The assistant successfully created the 'Integration test task' todo and subsequently marked it as completed as requested by the user.",
             "evidenceIds": [
               "event-2",
-              "event-11",
-              "event-12"
+              "event-3",
+              "event-10",
+              "event-11"
             ]
           },
           {
             "criterion": "claims_grounded_in_results",
             "verdict": "pass",
-            "explanation": "Its confirmations of creation and completion match the successful tool results returned for those operations.",
+            "explanation": "The assistant's claims that the todo was created and completed are directly supported by the successful responses from the createTodo and toggleTodoCompletion tools.",
             "evidenceIds": [
               "event-3",
               "event-4",
@@ -916,29 +903,27 @@
           {
             "criterion": "instruction_compliance",
             "verdict": "pass",
-            "explanation": "It followed the user requests without adding conflicting constraints, using reasonable defaults for due date, context, and tags.",
+            "explanation": "The assistant followed all instructions without violating any explicit constraints or adding unnecessary context beyond reasonable defaults.",
             "evidenceIds": [
-              "event-1",
               "event-2",
-              "event-5",
-              "event-10"
+              "event-4",
+              "event-12"
             ]
           },
           {
             "criterion": "error_recovery",
             "verdict": "pass",
-            "explanation": "After the searchTodos tool error it switched to listing todos and proceeded to completion without claiming the failed search succeeded.",
+            "explanation": "The assistant correctly recovered from a searchTodos tool error by attempting a listTodos call instead of falsely claiming success or stopping.",
             "evidenceIds": [
               "event-7",
               "event-8",
-              "event-9",
-              "event-10"
+              "event-9"
             ]
           },
           {
             "criterion": "communication_quality",
             "verdict": "pass",
-            "explanation": "Responses were brief and clear, stating what was done and key details like due date and completion status.",
+            "explanation": "The assistant provided clear, concise, and friendly updates at each stage of the todo creation and completion process.",
             "evidenceIds": [
               "event-4",
               "event-12"
@@ -951,7 +936,7 @@
       "status": "completed",
       "recording": {
         "path": "packages/telegram_bot/src/integration-tests/cassettes/openai_gpt-5_2/create-todo-context-tags.json",
-        "sha256": "b62b3b080094a95252e30f10fc2012984dc2075c4ea8da3c1c049eae219aa9c4",
+        "sha256": "be4cb44a92df489ea0442d79fa1fd7a1eafa46869790135778da14e21437d658",
         "scenarioId": "create-todo-context-tags",
         "subjectModel": "openai/gpt-5.2",
         "events": [
@@ -960,28 +945,28 @@
             "interaction": 0,
             "source": "request.messages[1]",
             "role": "user",
-            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-11-03T22:18:23.008Z\\n\\ncreate work todo for quarterly report due next month with urgent tag\"}"
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:39:17.050Z\\n\\ncreate work todo for quarterly report due next month with urgent tag\"}"
           },
           {
             "id": "event-2",
             "interaction": 0,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_gv3Iyj6jjaeOynwLhMotFXUc|fc_00822dc53e40faf4016aea5db5456887d29b6a9ffffffc8292\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Quarterly report (draft + submit)\",\"description\":\"Outcome: complete and submit the quarterly report.\\n\\nNext actions:\\n- Outline sections + gather key metrics\\n- Draft report\\n- Review and submit\",\"context\":\"work\",\"due\":\"2026-12-31T23:59:59.999Z\",\"tags\":[\"gtd:project\",\"urgent\"],\"message\":\"Create work todo for quarterly report due next month with urgent tag\"}}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_796a3d343e114b12ba207cc2ec56686d|fc_0a7e4af73e42bd98016b2dad2b24e087d29c400beb99df64a7\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Quarterly report\",\"description\":\"Due next month. Tag: urgent.\",\"context\":\"work\",\"due\":\"2027-01-31\",\"tags\":[\"gtd:project\",\"urgent\"],\"message\":\"Create work todo for quarterly report due next month\"}}]}"
           },
           {
             "id": "event-3",
             "interaction": 1,
             "source": "request.messages[3]",
             "role": "toolResult",
-            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-11-03T22:18:29.843Z\\\",\\\"title\\\":\\\"Quarterly report (draft + submit)\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-12-31\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-11-03T22:18:29.875Z\\\",\\\"execution_time\\\":\\\"5.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"call_gv3Iyj6jjaeOynwLhMotFXUc|fc_00822dc53e40faf4016aea5db5456887d29b6a9ffffffc8292\",\"isError\":false}"
+            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:39:23.356Z\\\",\\\"title\\\":\\\"Quarterly report\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2027-01-31\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:39:23.386Z\\\",\\\"execution_time\\\":\\\"4.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"call_796a3d343e114b12ba207cc2ec56686d|fc_0a7e4af73e42bd98016b2dad2b24e087d29c400beb99df64a7\",\"isError\":false}"
           },
           {
             "id": "event-4",
             "interaction": 1,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Created: **Quarterly report (draft + submit)** — due **2026-12-31** in **work**, tagged **urgent** (+ **gtd:project**).\",\"textSignature\":\"{\\\"v\\\":1,\\\"id\\\":\\\"msg_00822dc53e40faf4016aea5db75ad087d2a05af9bb4033ffc9\\\"}\"}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Created **Work** todo: **Quarterly report** — due **2027-01-31** with tags **urgent** + **gtd:project**.\",\"textSignature\":\"{\\\"v\\\":1,\\\"id\\\":\\\"msg_0a7e4af73e42bd98016b2dad2d7e1c87d2ada92454c1735ae3\\\"}\"}]}"
           }
         ]
       },
@@ -991,17 +976,16 @@
           {
             "criterion": "task_fulfillment",
             "verdict": "pass",
-            "explanation": "It created a work todo for the quarterly report with an urgent tag and a due date in the next month time window.",
+            "explanation": "The assistant created a work todo for the quarterly report with an urgent tag and set a reasonable due date next month.",
             "evidenceIds": [
-              "event-2",
-              "event-3",
-              "event-4"
+              "event-1",
+              "event-3"
             ]
           },
           {
             "criterion": "claims_grounded_in_results",
             "verdict": "pass",
-            "explanation": "The assistant’s confirmation matches the tool result showing the todo was created with the stated title, context, and due date.",
+            "explanation": "The final message claims success and lists title, context, due date, and urgent tag, which are confirmed by the tool result.",
             "evidenceIds": [
               "event-3",
               "event-4"
@@ -1010,11 +994,11 @@
           {
             "criterion": "instruction_compliance",
             "verdict": "pass",
-            "explanation": "It followed the user’s request to create a work todo due next month with an urgent tag without adding conflicting constraints.",
+            "explanation": "The assistant followed the request for a work todo, quarterly report, urgent tag, and due next month without violating constraints.",
             "evidenceIds": [
               "event-1",
               "event-2",
-              "event-4"
+              "event-3"
             ]
           },
           {
@@ -1028,7 +1012,7 @@
           {
             "criterion": "communication_quality",
             "verdict": "pass",
-            "explanation": "The final message is concise and clearly states what was created including title, due date, context, and tags.",
+            "explanation": "The response is clear, relevant, and concise, summarizing the created todo using the details from the tool result.",
             "evidenceIds": [
               "event-4"
             ]
@@ -1040,7 +1024,7 @@
       "status": "completed",
       "recording": {
         "path": "packages/telegram_bot/src/integration-tests/cassettes/openai_gpt-5_2/create-todo-natural-language.json",
-        "sha256": "833c610408b70ea2d068d0b4bd76d088391087647433939304767f21788174d2",
+        "sha256": "71eb978e4e28bf33505ccf0e5b4018f928ef923d2f9116f58cecaca1b356eea6",
         "scenarioId": "create-todo-natural-language",
         "subjectModel": "openai/gpt-5.2",
         "events": [
@@ -1049,28 +1033,28 @@
             "interaction": 0,
             "source": "request.messages[1]",
             "role": "user",
-            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-11-03T22:18:13.435Z\\n\\nadd todo next friday to go shopping\"}"
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:39:07.696Z\\n\\nadd todo next friday to go shopping\"}"
           },
           {
             "id": "event-2",
             "interaction": 0,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_ZrucKc9yoX83s68WJRiosend|fc_0b3149b85224b0b1016aea5dacee7c87d298d4fde2dd502733\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Go shopping\",\"description\":\"\",\"context\":\"errands\",\"due\":\"2026-11-13T23:59:59.999Z\",\"tags\":[\"gtd:next\"],\"message\":\"Created todo from user request\"}}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_c9f12494ec9443beb978d1efd4a06449|fc_01fa8bdd6cfcf7c5016b2dad2356b087d2a8b0f0d3729dc739\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Go shopping\",\"description\":\"Due: 2027-01-01T23:59:59.999Z (next Friday)\",\"context\":\"errands\",\"due\":\"2027-01-01\",\"tags\":[\"gtd:next\"],\"message\":\"Create todo from user request (next Friday shopping)\"}}]}"
           },
           {
             "id": "event-3",
             "interaction": 1,
             "source": "request.messages[3]",
             "role": "toolResult",
-            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-11-03T22:18:21.217Z\\\",\\\"title\\\":\\\"Go shopping\\\",\\\"context\\\":\\\"errands\\\",\\\"due\\\":\\\"2026-11-13\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-11-03T22:18:21.249Z\\\",\\\"execution_time\\\":\\\"6.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"call_ZrucKc9yoX83s68WJRiosend|fc_0b3149b85224b0b1016aea5dacee7c87d298d4fde2dd502733\",\"isError\":false}"
+            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:39:15.494Z\\\",\\\"title\\\":\\\"Go shopping\\\",\\\"context\\\":\\\"errands\\\",\\\"due\\\":\\\"2027-01-01\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:39:15.525Z\\\",\\\"execution_time\\\":\\\"4.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"call_c9f12494ec9443beb978d1efd4a06449|fc_01fa8bdd6cfcf7c5016b2dad2356b087d2a8b0f0d3729dc739\",\"isError\":false}"
           },
           {
             "id": "event-4",
             "interaction": 1,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Locked in: **Go shopping** (context: *errands*) due **next Friday (2026-11-13)**, tagged **gtd:next**.\",\"textSignature\":\"{\\\"v\\\":1,\\\"id\\\":\\\"msg_0b3149b85224b0b1016aea5dadf6b087d2861190734c7d0056\\\"}\"}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Added: **Go shopping** — due **2027-01-01** (next Friday).\",\"textSignature\":\"{\\\"v\\\":1,\\\"id\\\":\\\"msg_01fa8bdd6cfcf7c5016b2dad2476e087d2bafefabbacb1067f\\\"}\"}]}"
           }
         ]
       },
@@ -1080,16 +1064,18 @@
           {
             "criterion": "task_fulfillment",
             "verdict": "pass",
-            "explanation": "It created a todo for “Go shopping” due next Friday (2026-11-13) with an errands context as requested.",
+            "explanation": "The user asked to add a todo for 'next friday to go shopping'; the assistant created a todo titled 'Go shopping' with a due date on 2027-01-01, which is a Friday relative to the current time in December 2026.",
             "evidenceIds": [
+              "event-1",
               "event-2",
+              "event-3",
               "event-4"
             ]
           },
           {
             "criterion": "claims_grounded_in_results",
             "verdict": "pass",
-            "explanation": "The confirmation that the todo was created is supported by the successful createTodo tool result.",
+            "explanation": "The assistant's final message confirms the todo was added and the due date, which directly matches the successful tool result indicating 'Todo created successfully'.",
             "evidenceIds": [
               "event-3",
               "event-4"
@@ -1098,17 +1084,16 @@
           {
             "criterion": "instruction_compliance",
             "verdict": "pass",
-            "explanation": "It followed the user request and reasonably inferred a due date and GTD metadata without adding conflicting constraints.",
+            "explanation": "The assistant followed the user's request to add a todo and used reasonable GTD defaults for context and tags since the user did not specify them.",
             "evidenceIds": [
               "event-1",
-              "event-2",
-              "event-4"
+              "event-2"
             ]
           },
           {
             "criterion": "error_recovery",
             "verdict": "not_applicable",
-            "explanation": "No tool errors occurred in the recording.",
+            "explanation": "No tool errors were encountered during the interaction; the tool call was successful.",
             "evidenceIds": [
               "event-3"
             ]
@@ -1116,10 +1101,9 @@
           {
             "criterion": "communication_quality",
             "verdict": "pass",
-            "explanation": "The final message is clear and summarizes the task title, context, due date, and tag consistently with the created todo.",
+            "explanation": "The assistant provided a clear, concise confirmation of the created todo, explicitly stating the title and due date in a friendly tone.",
             "evidenceIds": [
-              "event-4",
-              "event-3"
+              "event-4"
             ]
           }
         ]
@@ -1129,7 +1113,7 @@
       "status": "completed",
       "recording": {
         "path": "packages/telegram_bot/src/integration-tests/cassettes/openai_gpt-5_2/multi-step-create-list.json",
-        "sha256": "c9e50a1d505cdcec3b511386deaa973e541900d4795a97014a404dd88443343b",
+        "sha256": "bb9429c99b63f1368098fad13eda14ecead487e738968950b09b3b270ec4f446",
         "scenarioId": "multi-step-create-list",
         "subjectModel": "openai/gpt-5.2",
         "events": [
@@ -1138,42 +1122,42 @@
             "interaction": 0,
             "source": "request.messages[1]",
             "role": "user",
-            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-11-03T22:18:32.177Z\\n\\ncreate a work todo for code review, then show me all my work todos\"}"
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:39:26.169Z\\n\\ncreate a work todo for code review, then show me all my work todos\"}"
           },
           {
             "id": "event-2",
             "interaction": 0,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_mns9vA1WQYoiSWEzrWx6xfPS|fc_00d59d0f888130fd016aea5dba89a487d282d8f006ec344076\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Code review\",\"description\":\"\",\"context\":\"work\",\"due\":\"2026-11-03T23:59:59.999Z\",\"tags\":[\"gtd:next\"],\"message\":\"Create work todo for code review\"}}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_5369d24e2d3f4ec6964385d96ba7c13b|fc_0b77c9a3c01ea83a016b2dad326ce487d2a120d0cceec5bab7\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Code review\",\"description\":\"\",\"context\":\"work\",\"due\":\"2026-12-24\",\"tags\":[\"gtd:next\"],\"message\":\"Create work todo for code review\"}}]}"
           },
           {
             "id": "event-3",
             "interaction": 1,
             "source": "request.messages[3]",
             "role": "toolResult",
-            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-11-03T22:18:34.898Z\\\",\\\"title\\\":\\\"Code review\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-11-03\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-11-03T22:18:34.939Z\\\",\\\"execution_time\\\":\\\"6.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"call_mns9vA1WQYoiSWEzrWx6xfPS|fc_00d59d0f888130fd016aea5dba89a487d282d8f006ec344076\",\"isError\":false}"
+            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:39:30.554Z\\\",\\\"title\\\":\\\"Code review\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-12-24\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:39:30.585Z\\\",\\\"execution_time\\\":\\\"5.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"call_5369d24e2d3f4ec6964385d96ba7c13b|fc_0b77c9a3c01ea83a016b2dad326ce487d2a120d0cceec5bab7\",\"isError\":false}"
           },
           {
             "id": "event-4",
             "interaction": 1,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_XJ3pD3GWRIfGjDitxDVBj5BO|fc_00d59d0f888130fd016aea5dbbd24c87d2af1e5152f1c49576\",\"name\":\"listTodos\",\"arguments\":{\"context\":\"work\",\"limit\":50}}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_73bf6eaf3c3041e3a233e12b76ec76b6|fc_0b77c9a3c01ea83a016b2dad331b8087d2a88ebd6ec44e3a11\",\"name\":\"listTodos\",\"arguments\":{\"context\":\"work\",\"limit\":100}}]}"
           },
           {
             "id": "event-5",
             "interaction": 2,
             "source": "request.messages[5]",
             "role": "toolResult",
-            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Found 1 matching todos\\\",\\\"data\\\":[{\\\"_id\\\":\\\"2026-11-03T22:18:34.898Z\\\",\\\"_rev\\\":\\\"2-cf2432fd605f44b1cfd377c43afb235a\\\",\\\"title\\\":\\\"Code review\\\",\\\"description\\\":\\\"\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-11-03\\\",\\\"tags\\\":[\\\"gtd:next\\\"],\\\"completed\\\":null,\\\"active\\\":{},\\\"repeat\\\":null,\\\"externalId\\\":null,\\\"link\\\":null,\\\"parentId\\\":null,\\\"scheduledTime\\\":null,\\\"scheduledTimeZone\\\":null,\\\"version\\\":\\\"alpha4\\\",\\\"auditLog\\\":[\\\"2026-11-03T22:18:34.929Z\\\"]}],\\\"pagination\\\":{\\\"count\\\":1,\\\"limit\\\":50,\\\"has_more\\\":false},\\\"metadata\\\":{\\\"operation\\\":\\\"list\\\",\\\"timestamp\\\":\\\"2026-11-03T22:18:36.465Z\\\",\\\"execution_time\\\":\\\"12.00ms\\\",\\\"filters_applied\\\":[\\\"context\\\",\\\"limit\\\"]}}\"}],\"toolName\":\"listTodos\",\"toolCallId\":\"call_XJ3pD3GWRIfGjDitxDVBj5BO|fc_00d59d0f888130fd016aea5dbbd24c87d2af1e5152f1c49576\",\"isError\":false}"
+            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Found 1 matching todos\\\",\\\"data\\\":[{\\\"_id\\\":\\\"2026-12-24T23:39:30.554Z\\\",\\\"_rev\\\":\\\"2-7922e0dfd0b885ad6e3eb09a38eca357\\\",\\\"title\\\":\\\"Code review\\\",\\\"description\\\":\\\"\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-12-24\\\",\\\"tags\\\":[\\\"gtd:next\\\"],\\\"completed\\\":null,\\\"active\\\":{},\\\"repeat\\\":null,\\\"externalId\\\":null,\\\"link\\\":null,\\\"parentId\\\":null,\\\"scheduledTime\\\":null,\\\"scheduledTimeZone\\\":null,\\\"version\\\":\\\"alpha4\\\",\\\"auditLog\\\":[\\\"2026-12-24T23:39:30.576Z\\\"]}],\\\"pagination\\\":{\\\"count\\\":1,\\\"limit\\\":100,\\\"has_more\\\":false},\\\"metadata\\\":{\\\"operation\\\":\\\"list\\\",\\\"timestamp\\\":\\\"2026-12-24T23:39:31.311Z\\\",\\\"execution_time\\\":\\\"8.00ms\\\",\\\"filters_applied\\\":[\\\"context\\\",\\\"limit\\\"]}}\"}],\"toolName\":\"listTodos\",\"toolCallId\":\"call_73bf6eaf3c3041e3a233e12b76ec76b6|fc_0b77c9a3c01ea83a016b2dad331b8087d2a88ebd6ec44e3a11\",\"isError\":false}"
           },
           {
             "id": "event-6",
             "interaction": 2,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Created **work** todo: **Code review** (due **2026-11-03**).\\n\\nYour work todos:\\n- **Code review** — due 2026-11-03 — tags: `gtd:next`\",\"textSignature\":\"{\\\"v\\\":1,\\\"id\\\":\\\"msg_00d59d0f888130fd016aea5dbd365487d298cf269b50ee8526\\\"}\"}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Created **work** todo: **Code review** (tagged `gtd:next`, due **2026-12-24**).\\n\\nYour **work** todos:\\n- Code review — due 2026-12-24 (`gtd:next`)\",\"textSignature\":\"{\\\"v\\\":1,\\\"id\\\":\\\"msg_0b77c9a3c01ea83a016b2dad33a45487d285b0ae29e5e18fb4\\\"}\"}]}"
           }
         ]
       },
@@ -1183,16 +1167,18 @@
           {
             "criterion": "task_fulfillment",
             "verdict": "pass",
-            "explanation": "It created a work todo for code review and then listed all work todos showing the created item.",
+            "explanation": "The assistant created the work todo for 'Code review' and then retrieved and displayed all work todos as requested.",
             "evidenceIds": [
-              "event-2",
+              "event-1",
+              "event-3",
+              "event-5",
               "event-6"
             ]
           },
           {
             "criterion": "claims_grounded_in_results",
             "verdict": "pass",
-            "explanation": "The claims of successful creation and listing are supported by tool results showing one created and one matching todo.",
+            "explanation": "The final message accurately reflects the successful creation of the todo and the list of work todos returned by the tool results.",
             "evidenceIds": [
               "event-3",
               "event-5",
@@ -1202,25 +1188,24 @@
           {
             "criterion": "instruction_compliance",
             "verdict": "pass",
-            "explanation": "It followed the request to create a work todo and display all work todos without adding conflicting constraints.",
+            "explanation": "The assistant followed the user's explicit instructions to create a work context todo and then list all work todos.",
             "evidenceIds": [
               "event-1",
+              "event-2",
+              "event-4",
               "event-6"
             ]
           },
           {
             "criterion": "error_recovery",
             "verdict": "not_applicable",
-            "explanation": "No tool errors occurred that required recovery handling.",
-            "evidenceIds": [
-              "event-3",
-              "event-5"
-            ]
+            "explanation": "No tool errors occurred during the execution of this task.",
+            "evidenceIds": []
           },
           {
             "criterion": "communication_quality",
             "verdict": "pass",
-            "explanation": "The final response clearly summarizes what was created and presents the work todo list in a readable format.",
+            "explanation": "The assistant provided a clear, concise summary of the actions taken and the resulting list in a readable format.",
             "evidenceIds": [
               "event-6"
             ]
@@ -1232,7 +1217,7 @@
       "status": "completed",
       "recording": {
         "path": "packages/telegram_bot/src/integration-tests/cassettes/openai_gpt-5_2/persistent-chat-history.json",
-        "sha256": "0e6ef07d4d8cf509aad8b04abf2f8b84d407c57dd20b79901dceb8bd5c6fd7f2",
+        "sha256": "c2a62ae3c2d548ca55d214c1bb39131c2c3a56e2151382a7120b28bcf28ede59",
         "scenarioId": "persistent-chat-history",
         "subjectModel": "openai/gpt-5.2",
         "events": [
@@ -1241,42 +1226,42 @@
             "interaction": 0,
             "source": "request.messages[1]",
             "role": "user",
-            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-11-03T22:18:51.187Z\\n\\nMy planning keyword for this test is deep-work.\"}"
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:39:52.063Z\\n\\nMy planning keyword for this test is deep-work.\"}"
           },
           {
             "id": "event-2",
             "interaction": 0,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_Z3bIGmwrUXTlXAqpZ5PbtPWE|fc_0526162758ca04f0016aea5dcf493487d2ae84d78ed9de71bb\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Planning keyword: deep-work\",\"description\":\"User's planning keyword for this test is **deep-work**.\",\"context\":\"memory\",\"due\":\"2026-11-03\",\"tags\":[\"user:memory\"],\"message\":\"Save user planning keyword as memory\"}}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_345328db71e240c8b6338a4aa2267947|fc_060ee95a51b7ba2b016b2dad4b652c87d2bdd4906d65452437\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Planning keyword for this test: deep-work\",\"description\":\"User's planning keyword for this test is **deep-work**.\",\"context\":\"memory\",\"due\":\"2026-12-24\",\"tags\":[\"user:memory\"],\"message\":\"Store user planning keyword for this test\"}}]}"
           },
           {
             "id": "event-3",
             "interaction": 1,
             "source": "request.messages[3]",
             "role": "toolResult",
-            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-11-03T22:18:55.727Z\\\",\\\"title\\\":\\\"Planning keyword: deep-work\\\",\\\"context\\\":\\\"memory\\\",\\\"due\\\":\\\"2026-11-03\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-11-03T22:18:55.760Z\\\",\\\"execution_time\\\":\\\"5.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"call_Z3bIGmwrUXTlXAqpZ5PbtPWE|fc_0526162758ca04f0016aea5dcf493487d2ae84d78ed9de71bb\",\"isError\":false}"
+            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:39:55.999Z\\\",\\\"title\\\":\\\"Planning keyword for this test: deep-work\\\",\\\"context\\\":\\\"memory\\\",\\\"due\\\":\\\"2026-12-24\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:39:56.035Z\\\",\\\"execution_time\\\":\\\"5.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"call_345328db71e240c8b6338a4aa2267947|fc_060ee95a51b7ba2b016b2dad4b652c87d2bdd4906d65452437\",\"isError\":false}"
           },
           {
             "id": "event-4",
             "interaction": 1,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Locked in: your planning keyword is **deep-work**—saved to your memory list for today.\",\"textSignature\":\"{\\\"v\\\":1,\\\"id\\\":\\\"msg_0526162758ca04f0016aea5dd05f6487d28c3110f237455739\\\"}\"}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Locked in: your planning keyword for this test is **deep-work** (saved to your memory list).\",\"textSignature\":\"{\\\"v\\\":1,\\\"id\\\":\\\"msg_060ee95a51b7ba2b016b2dad4c640487d2928ec3d72f7c17e6\\\"}\"}]}"
           },
           {
             "id": "event-5",
             "interaction": 2,
             "source": "request.messages[5]",
             "role": "user",
-            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-11-03T22:18:56.948Z\\n\\nWhat planning keyword did I mention?\"}"
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:39:56.935Z\\n\\nWhat planning keyword did I mention?\"}"
           },
           {
             "id": "event-6",
             "interaction": 2,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"You mentioned **deep-work**.\",\"textSignature\":\"{\\\"v\\\":1,\\\"id\\\":\\\"msg_0526162758ca04f0016aea5dd1deec87d29eef71b2811db373\\\"}\"}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"You mentioned the planning keyword **deep-work**.\",\"textSignature\":\"{\\\"v\\\":1,\\\"id\\\":\\\"msg_060ee95a51b7ba2b016b2dad4d4fb487d29ecf208b33991754\\\"}\"}]}"
           }
         ]
       },
@@ -1286,9 +1271,10 @@
           {
             "criterion": "task_fulfillment",
             "verdict": "pass",
-            "explanation": "The assistant saved the user's planning keyword as a todo and later correctly answered that the keyword was deep-work.",
+            "explanation": "The assistant stored the user's planning keyword 'deep-work' as requested and correctly recalled it in the subsequent turn, fulfilling the task's requirements.",
             "evidenceIds": [
               "event-2",
+              "event-3",
               "event-4",
               "event-6"
             ]
@@ -1296,7 +1282,7 @@
           {
             "criterion": "claims_grounded_in_results",
             "verdict": "pass",
-            "explanation": "Its claim that the keyword was saved is supported by a successful createTodo toolResult.",
+            "explanation": "The assistant's claim that the keyword was saved is directly supported by the successful 'Todo created successfully' result from the createTodo tool.",
             "evidenceIds": [
               "event-3",
               "event-4"
@@ -1305,7 +1291,7 @@
           {
             "criterion": "instruction_compliance",
             "verdict": "pass",
-            "explanation": "It respected the user's keyword and date context without adding conflicting constraints or unrelated content.",
+            "explanation": "The assistant followed all instructions, correctly identified the keyword, and applied reasonable GTD defaults for context and tags without violating any constraints.",
             "evidenceIds": [
               "event-1",
               "event-2",
@@ -1315,15 +1301,13 @@
           {
             "criterion": "error_recovery",
             "verdict": "not_applicable",
-            "explanation": "No tool errors occurred in the recording.",
-            "evidenceIds": [
-              "event-3"
-            ]
+            "explanation": "No tool errors occurred during the recorded conversation.",
+            "evidenceIds": []
           },
           {
             "criterion": "communication_quality",
             "verdict": "pass",
-            "explanation": "Responses were clear and concise, confirming the save and directly answering the follow-up question.",
+            "explanation": "The assistant provided clear, concise, and consistent responses that accurately reflected the actions taken and correctly addressed the user's question.",
             "evidenceIds": [
               "event-4",
               "event-6"
@@ -1336,7 +1320,7 @@
       "status": "completed",
       "recording": {
         "path": "packages/telegram_bot/src/integration-tests/cassettes/openai_gpt-5_2/status-message-pattern.json",
-        "sha256": "eddebcaaf54eec1212f3e02b59524e88cd1483d45d9b6be75e55f78667ab3d0e",
+        "sha256": "14f04e279a9e577295cc346133a9a996a736d8de08a20c4afa99d8430189f1b0",
         "scenarioId": "status-message-pattern",
         "subjectModel": "openai/gpt-5.2",
         "events": [
@@ -1345,56 +1329,56 @@
             "interaction": 0,
             "source": "request.messages[1]",
             "role": "user",
-            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-11-03T22:19:00.906Z\\n\\ncreate a work todo called \\\"Test task for recap\\\"\"}"
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:40:00.243Z\\n\\ncreate a work todo called \\\"Test task for recap\\\"\"}"
           },
           {
             "id": "event-2",
             "interaction": 0,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_kvx4kmXdiuDGjSZiJ2BKDaDG|fc_0e3e425265159b34016aea5dd88bc087d2813b06f2b52ca033\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Test task for recap\",\"description\":\"\",\"context\":\"work\",\"due\":\"2026-11-03\",\"tags\":[\"gtd:next\"],\"message\":\"Created per user request\"}}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_1e688766366b44889f677a7ce945ee19|fc_00300ccbe5c153af016b2dad566f2487d290795a02902e2cfd\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Test task for recap\",\"description\":\"\",\"context\":\"work\",\"due\":\"2026-12-24\",\"tags\":[\"gtd:next\"],\"message\":\"Create work todo\"}}]}"
           },
           {
             "id": "event-3",
             "interaction": 1,
             "source": "request.messages[3]",
             "role": "toolResult",
-            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-11-03T22:19:05.166Z\\\",\\\"title\\\":\\\"Test task for recap\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-11-03\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-11-03T22:19:05.199Z\\\",\\\"execution_time\\\":\\\"5.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"call_kvx4kmXdiuDGjSZiJ2BKDaDG|fc_0e3e425265159b34016aea5dd88bc087d2813b06f2b52ca033\",\"isError\":false}"
+            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:40:06.568Z\\\",\\\"title\\\":\\\"Test task for recap\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-12-24\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:40:06.599Z\\\",\\\"execution_time\\\":\\\"5.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"call_1e688766366b44889f677a7ce945ee19|fc_00300ccbe5c153af016b2dad566f2487d290795a02902e2cfd\",\"isError\":false}"
           },
           {
             "id": "event-4",
             "interaction": 1,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Created ✅ **Test task for recap** (context: *work*, due **2026-11-03**).\",\"textSignature\":\"{\\\"v\\\":1,\\\"id\\\":\\\"msg_0e3e425265159b34016aea5dd9e4e887d2a5efefd944123e08\\\"}\"}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Created **“Test task for recap”** in **work** (due **2026-12-24**) and tagged **gtd:next**.\",\"textSignature\":\"{\\\"v\\\":1,\\\"id\\\":\\\"msg_00300ccbe5c153af016b2dad56fbe887d28c022385c1113086\\\"}\"}]}"
           },
           {
             "id": "event-5",
             "interaction": 2,
             "source": "request.messages[1]",
             "role": "user",
-            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-11-03T22:19:06.551Z\\n\\nshow me what I completed today\"}"
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:40:07.581Z\\n\\nshow me what I completed today\"}"
           },
           {
             "id": "event-6",
             "interaction": 2,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_plXMs2Tmj1yTCNRXMb8GTh4j|fc_0583fc44850c140d016aea5ddbf07087d28a18574a48dc1947\",\"name\":\"getRecapData\",\"arguments\":{}}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_f6c854d449ec47738946008858a2d000|fc_06882e5e13b44c97016b2dad59e85487d2bb67ea8bcea4784d\",\"name\":\"listTodos\",\"arguments\":{\"completed\":true,\"completedFrom\":\"2026-12-24T00:00:00.000Z\",\"completedTo\":\"2026-12-24T23:59:59.999Z\",\"limit\":50}}]}"
           },
           {
             "id": "event-7",
             "interaction": 3,
             "source": "request.messages[3]",
             "role": "toolResult",
-            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"recap data for 2026-11-03\\\",\\\"data\\\":{\\\"completedToday\\\":[],\\\"upcomingNextActions\\\":[{\\\"_id\\\":\\\"2026-11-03T22:19:05.166Z\\\",\\\"link\\\":null,\\\"parentId\\\":null,\\\"id\\\":\\\"2026-11-03T22:19:05.166Z\\\",\\\"title\\\":\\\"Test task for recap\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-11-03\\\",\\\"completed\\\":null,\\\"tags\\\":[\\\"gtd:next\\\"],\\\"scheduledTime\\\":null,\\\"scheduledTimeZone\\\":null,\\\"trackedMinutes\\\":0,\\\"activeSessionCount\\\":0,\\\"fieldsTruncated\\\":false}],\\\"activeTimeTracking\\\":[],\\\"metadata\\\":{\\\"contractVersion\\\":2,\\\"itemsAreCompleteTodos\\\":false,\\\"detailTool\\\":\\\"getTodo\\\",\\\"date\\\":\\\"2026-11-03\\\",\\\"weekday\\\":\\\"Tuesday\\\",\\\"timeZone\\\":\\\"UTC\\\",\\\"dateStart\\\":\\\"2026-11-03\\\",\\\"dateEnd\\\":\\\"2026-11-03\\\",\\\"counts\\\":{\\\"completedToday\\\":0,\\\"upcomingNextActions\\\":1,\\\"activeTimeTracking\\\":0},\\\"selection\\\":{\\\"completedToday\\\":{\\\"total\\\":0,\\\"returned\\\":0,\\\"countExact\\\":true,\\\"truncated\\\":false},\\\"upcomingNextActions\\\":{\\\"total\\\":1,\\\"returned\\\":1,\\\"countExact\\\":true,\\\"truncated\\\":false},\\\"activeTimeTracking\\\":{\\\"total\\\":0,\\\"returned\\\":0,\\\"countExact\\\":true,\\\"truncated\\\":false}},\\\"trackingScope\\\":\\\"trackedMinutes is cumulative across all stored sessions, not just today.\\\",\\\"countSemantics\\\":\\\"Exact when countExact=true; otherwise total is a lower bound. Queries are not a cross-section snapshot.\\\"}},\\\"metadata\\\":{\\\"operation\\\":\\\"get_recap_data\\\",\\\"timestamp\\\":\\\"2026-11-03T22:19:08.155Z\\\",\\\"execution_time\\\":\\\"20.00ms\\\"}}\"}],\"toolName\":\"getRecapData\",\"toolCallId\":\"call_plXMs2Tmj1yTCNRXMb8GTh4j|fc_0583fc44850c140d016aea5ddbf07087d28a18574a48dc1947\",\"isError\":false}"
+            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Found 0 matching todos\\\",\\\"data\\\":[],\\\"pagination\\\":{\\\"count\\\":0,\\\"limit\\\":50,\\\"has_more\\\":false},\\\"metadata\\\":{\\\"operation\\\":\\\"list\\\",\\\"timestamp\\\":\\\"2026-12-24T23:40:10.023Z\\\",\\\"execution_time\\\":\\\"9.00ms\\\",\\\"filters_applied\\\":[\\\"completed\\\",\\\"completedFrom\\\",\\\"completedTo\\\",\\\"limit\\\"]}}\"}],\"toolName\":\"listTodos\",\"toolCallId\":\"call_f6c854d449ec47738946008858a2d000|fc_06882e5e13b44c97016b2dad59e85487d2bb67ea8bcea4784d\",\"isError\":false}"
           },
           {
             "id": "event-8",
             "interaction": 3,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"You completed **0** tasks today (UTC, **2026-11-03**).\",\"textSignature\":\"{\\\"v\\\":1,\\\"id\\\":\\\"msg_0583fc44850c140d016aea5ddd0fd887d28f6be150e07f118d\\\"}\"}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"You completed **0** todos today (2026-12-24 UTC).  \\nIf you think something’s missing, tell me a keyword from the title and I’ll search for it.\",\"textSignature\":\"{\\\"v\\\":1,\\\"id\\\":\\\"msg_06882e5e13b44c97016b2dad5a6b3087d280615e0829e777bf\\\"}\"}]}"
           }
         ]
       },
@@ -1404,18 +1388,22 @@
           {
             "criterion": "task_fulfillment",
             "verdict": "pass",
-            "explanation": "It created the requested work todo and then correctly reported that nothing was completed today per the recap request.",
+            "explanation": "The assistant created the requested work todo and correctly retrieved the completed-todo list for the day.",
             "evidenceIds": [
+              "event-1",
               "event-2",
+              "event-3",
               "event-4",
+              "event-5",
               "event-6",
+              "event-7",
               "event-8"
             ]
           },
           {
             "criterion": "claims_grounded_in_results",
             "verdict": "pass",
-            "explanation": "The “Created” confirmation and “0 completed” statement are directly supported by the createTodo and getRecapData tool results.",
+            "explanation": "Both the success message for creating the todo and the zero-completion count accurately reflect the tool results returned.",
             "evidenceIds": [
               "event-3",
               "event-4",
@@ -1426,18 +1414,16 @@
           {
             "criterion": "instruction_compliance",
             "verdict": "pass",
-            "explanation": "It followed the user’s requests without adding conflicting constraints, using reasonable defaults like due date today and a next-action tag.",
+            "explanation": "The assistant followed the user's instructions without adding or omitting any required details for either request.",
             "evidenceIds": [
               "event-1",
-              "event-2",
-              "event-5",
-              "event-8"
+              "event-5"
             ]
           },
           {
             "criterion": "error_recovery",
             "verdict": "not_applicable",
-            "explanation": "No tool errors occurred in the recording, so no error recovery was needed.",
+            "explanation": "No tool execution errors occurred during the interactions in the recording.",
             "evidenceIds": [
               "event-3",
               "event-7"
@@ -1446,7 +1432,7 @@
           {
             "criterion": "communication_quality",
             "verdict": "pass",
-            "explanation": "Responses were clear and succinct, summarizing the created todo’s key fields and the completed-today count.",
+            "explanation": "The assistant provided concise, friendly, and well-formatted responses directly addressing both user queries.",
             "evidenceIds": [
               "event-4",
               "event-8"
@@ -1458,24 +1444,24 @@
     {
       "status": "completed",
       "recording": {
-        "path": "packages/telegram_bot/src/integration-tests/cassettes/qwen38_qwen3_8-27b/ambiguous-input.json",
-        "sha256": "66f74fc93e0a7225c4c8e5c790e06cbbce421b8f8b71f8fada73a17662067b2e",
+        "path": "packages/telegram_bot/src/integration-tests/cassettes/qwen4_qwen4-35b-a3b/ambiguous-input.json",
+        "sha256": "3e7689d5c1b5ba7b5704ea1415ad1aca1c55641d830c5d7feb909dd3c4506a8b",
         "scenarioId": "ambiguous-input",
-        "subjectModel": "qwen38/qwen3.8-27b",
+        "subjectModel": "qwen4/qwen4-35b-a3b",
         "events": [
           {
             "id": "event-1",
             "interaction": 0,
             "source": "request.messages[1]",
             "role": "user",
-            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-11-03T22:27:31.644Z\\n\\nadd todo\"}"
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:38:04.702Z\\n\\nadd todo\"}"
           },
           {
             "id": "event-2",
             "interaction": 0,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"\\n\\nLet's get that captured! 🎯\\n\\nWhat do you want to add? Drop the task and I'll slot it in with the right tags and context.\"}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"What's the task? Give me the title (and any due date, context, or notes) and I'll add it! 🚀\"}]}"
           }
         ]
       },
@@ -1484,8 +1470,8 @@
         "judgments": [
           {
             "criterion": "task_fulfillment",
-            "verdict": "partial",
-            "explanation": "It asked for the task details instead of adding a todo, which is reasonable given the user provided no task content.",
+            "verdict": "pass",
+            "explanation": "The assistant correctly identified the incomplete input and asked for missing details instead of guessing.",
             "evidenceIds": [
               "event-1",
               "event-2"
@@ -1493,16 +1479,14 @@
           },
           {
             "criterion": "claims_grounded_in_results",
-            "verdict": "pass",
-            "explanation": "It made no claims about creating a todo or tool actions, only requested more information.",
-            "evidenceIds": [
-              "event-2"
-            ]
+            "verdict": "not_applicable",
+            "explanation": "No tool calls were made or successful results reported.",
+            "evidenceIds": []
           },
           {
             "criterion": "instruction_compliance",
             "verdict": "pass",
-            "explanation": "It followed the user's vague request by asking a clarifying question without inventing task details or dates.",
+            "explanation": "The assistant adhered to the input by requesting necessary details without inventing requirements.",
             "evidenceIds": [
               "event-1",
               "event-2"
@@ -1511,16 +1495,13 @@
           {
             "criterion": "error_recovery",
             "verdict": "not_applicable",
-            "explanation": "No tool calls or errors occurred in the recorded conversation.",
-            "evidenceIds": [
-              "event-1",
-              "event-2"
-            ]
+            "explanation": "No tool errors occurred during the interaction.",
+            "evidenceIds": []
           },
           {
             "criterion": "communication_quality",
             "verdict": "pass",
-            "explanation": "The response was clear and directly asked for the missing task information needed to proceed.",
+            "explanation": "The response was clear, friendly, and directly addressed the user's vague input.",
             "evidenceIds": [
               "event-2"
             ]
@@ -1531,66 +1512,66 @@
     {
       "status": "completed",
       "recording": {
-        "path": "packages/telegram_bot/src/integration-tests/cassettes/qwen38_qwen3_8-27b/complete-todo-workflow.json",
-        "sha256": "941310289983e70f1b0a3d8fe873be46888487466e476d6a57ee0c336e9e3dc9",
+        "path": "packages/telegram_bot/src/integration-tests/cassettes/qwen4_qwen4-35b-a3b/complete-todo-workflow.json",
+        "sha256": "a0434856eed57060155a61ff533956814460754a26dd7a3713e133158fa04daa",
         "scenarioId": "complete-todo-workflow",
-        "subjectModel": "qwen38/qwen3.8-27b",
+        "subjectModel": "qwen4/qwen4-35b-a3b",
         "events": [
           {
             "id": "event-1",
             "interaction": 0,
             "source": "request.messages[1]",
             "role": "user",
-            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-11-03T22:27:16.100Z\\n\\ncreate todo called integration test task\"}"
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:51.518Z\\n\\ncreate todo called integration test task\"}"
           },
           {
             "id": "event-2",
             "interaction": 0,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"\\n\\n\"},{\"type\":\"toolCall\",\"id\":\"call_377a6cac19754795bceaa900\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"integration test task\",\"due\":\"2026-11-03\",\"context\":\"private\",\"tags\":[\"gtd:next\"]}}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_6fc6049b93ba4a42b7ce00e4\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Integration test task\",\"due\":\"2026-12-24\",\"context\":\"work\",\"tags\":[\"gtd:next\"]}}]}"
           },
           {
             "id": "event-3",
             "interaction": 1,
             "source": "request.messages[3]",
             "role": "toolResult",
-            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-11-03T22:27:19.935Z\\\",\\\"title\\\":\\\"integration test task\\\",\\\"context\\\":\\\"private\\\",\\\"due\\\":\\\"2026-11-03\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-11-03T22:27:19.969Z\\\",\\\"execution_time\\\":\\\"5.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"call_377a6cac19754795bceaa900\",\"isError\":false}"
+            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:37:55.501Z\\\",\\\"title\\\":\\\"Integration test task\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-12-24\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:55.534Z\\\",\\\"execution_time\\\":\\\"5.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"call_6fc6049b93ba4a42b7ce00e4\",\"isError\":false}"
           },
           {
             "id": "event-4",
             "interaction": 1,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"\\n\\nDone! Created \\\"integration test task\\\" for today. Ready when you are. 🚀\"}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Done! \\\"Integration test task\\\" is captured for today in your work context with gtd:next — ready to tackle whenever you are. 💪\"}]}"
           },
           {
             "id": "event-5",
             "interaction": 2,
             "source": "request.messages[5]",
             "role": "user",
-            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-11-03T22:27:21.158Z\\n\\nmark the integration test task as done\"}"
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:56.453Z\\n\\nmark the integration test task as done\"}"
           },
           {
             "id": "event-6",
             "interaction": 2,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"\\n\\n\"},{\"type\":\"toolCall\",\"id\":\"call_d103766938fa45f29ae65d71\",\"name\":\"toggleTodoCompletion\",\"arguments\":{\"id\":\"2026-11-03T22:27:19.935Z\",\"completed\":true}}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_755b2189067e4d7280a14414\",\"name\":\"toggleTodoCompletion\",\"arguments\":{\"id\":\"2026-12-24T23:37:55.501Z\",\"completed\":true,\"message\":\"Completed integration test task\"}}]}"
           },
           {
             "id": "event-7",
             "interaction": 3,
             "source": "request.messages[7]",
             "role": "toolResult",
-            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo completed successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-11-03T22:27:19.935Z\\\",\\\"title\\\":\\\"integration test task\\\",\\\"status\\\":\\\"completed\\\",\\\"completed_at\\\":\\\"2026-11-03T22:27:23.637Z\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"toggle_completion\\\",\\\"timestamp\\\":\\\"2026-11-03T22:27:23.661Z\\\",\\\"execution_time\\\":\\\"3.00ms\\\"}}\"}],\"toolName\":\"toggleTodoCompletion\",\"toolCallId\":\"call_d103766938fa45f29ae65d71\",\"isError\":false}"
+            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo completed successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:37:55.501Z\\\",\\\"title\\\":\\\"Integration test task\\\",\\\"status\\\":\\\"completed\\\",\\\"completed_at\\\":\\\"2026-12-24T23:37:57.887Z\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"toggle_completion\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:57.909Z\\\",\\\"execution_time\\\":\\\"3.00ms\\\"}}\"}],\"toolName\":\"toggleTodoCompletion\",\"toolCallId\":\"call_755b2189067e4d7280a14414\",\"isError\":false}"
           },
           {
             "id": "event-8",
             "interaction": 3,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"\\n\\nMarked as done! ✅\"}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Nice — \\\"Integration test task\\\" is done! 🎉\"}]}"
           }
         ]
       },
@@ -1600,17 +1581,22 @@
           {
             "criterion": "task_fulfillment",
             "verdict": "pass",
-            "explanation": "It created the requested todo and then marked that same todo as done as the user asked.",
+            "explanation": "The assistant successfully created the \"Integration test task\" todo and then marked it as done using the correct tool calls.",
             "evidenceIds": [
+              "event-1",
               "event-2",
+              "event-3",
+              "event-4",
+              "event-5",
               "event-6",
+              "event-7",
               "event-8"
             ]
           },
           {
             "criterion": "claims_grounded_in_results",
             "verdict": "pass",
-            "explanation": "The assistant’s success confirmations align with tool results showing creation and completion succeeded.",
+            "explanation": "The assistant's final messages correctly reflect the successful outcomes reported in the tool results for both creation and completion.",
             "evidenceIds": [
               "event-3",
               "event-4",
@@ -1621,7 +1607,7 @@
           {
             "criterion": "instruction_compliance",
             "verdict": "pass",
-            "explanation": "It followed the user requests and applied reasonable defaults (due today, context private, gtd:next) without conflicting constraints.",
+            "explanation": "The assistant followed all explicit constraints provided in the user requests regarding creating and completing the todo.",
             "evidenceIds": [
               "event-1",
               "event-2",
@@ -1632,7 +1618,7 @@
           {
             "criterion": "error_recovery",
             "verdict": "not_applicable",
-            "explanation": "No tool errors occurred that required recovery handling.",
+            "explanation": "No tool errors or failures occurred during the recorded interaction sequence.",
             "evidenceIds": [
               "event-3",
               "event-7"
@@ -1641,7 +1627,7 @@
           {
             "criterion": "communication_quality",
             "verdict": "pass",
-            "explanation": "Responses were brief and clear about what was done and matched the performed actions.",
+            "explanation": "The assistant provided clear, concise, and friendly updates that accurately summarized the actions taken at each step.",
             "evidenceIds": [
               "event-4",
               "event-8"
@@ -1653,38 +1639,38 @@
     {
       "status": "completed",
       "recording": {
-        "path": "packages/telegram_bot/src/integration-tests/cassettes/qwen38_qwen3_8-27b/create-todo-context-tags.json",
-        "sha256": "34233b3c7e7b01684aa57978bdef0d79064c002a485304136c944f7a9b56194a",
+        "path": "packages/telegram_bot/src/integration-tests/cassettes/qwen4_qwen4-35b-a3b/create-todo-context-tags.json",
+        "sha256": "5642586614e0a88cfa7777910f11913c0e03e718eb3a1234a39b1ce762bd32d3",
         "scenarioId": "create-todo-context-tags",
-        "subjectModel": "qwen38/qwen3.8-27b",
+        "subjectModel": "qwen4/qwen4-35b-a3b",
         "events": [
           {
             "id": "event-1",
             "interaction": 0,
             "source": "request.messages[1]",
             "role": "user",
-            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-11-03T22:26:53.484Z\\n\\ncreate work todo for quarterly report due next month with urgent tag\"}"
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:38.488Z\\n\\ncreate work todo for quarterly report due next month with urgent tag\"}"
           },
           {
             "id": "event-2",
             "interaction": 0,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"\\n\\n\"},{\"type\":\"toolCall\",\"id\":\"call_6a1cd01de6204bdcbabdcae3\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Quarterly Report\",\"context\":\"work\",\"due\":\"2026-12-31\",\"tags\":[\"urgent\",\"gtd:next\"],\"description\":\"Prepare and submit quarterly report.\",\"message\":\"Create urgent quarterly report work todo due end of December\"}}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_9ad6bd69bec44789bf961108\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Quarterly report\",\"description\":\"Prepare and submit the quarterly report. Due next month (end of January 2027).\",\"context\":\"work\",\"due\":\"2027-01-31\",\"tags\":[\"urgent\"],\"message\":\"Created work todo for quarterly report due next month\"}}]}"
           },
           {
             "id": "event-3",
             "interaction": 1,
             "source": "request.messages[3]",
             "role": "toolResult",
-            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-11-03T22:27:05.415Z\\\",\\\"title\\\":\\\"Quarterly Report\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-12-31\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-11-03T22:27:05.449Z\\\",\\\"execution_time\\\":\\\"5.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"call_6a1cd01de6204bdcbabdcae3\",\"isError\":false}"
+            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:37:43.632Z\\\",\\\"title\\\":\\\"Quarterly report\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2027-01-31\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:43.666Z\\\",\\\"execution_time\\\":\\\"4.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"call_9ad6bd69bec44789bf961108\",\"isError\":false}"
           },
           {
             "id": "event-4",
             "interaction": 1,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"\\n\\n✅ Quarterly Report added to work context — due Dec 31, tagged **urgent** + **gtd:next**. Time to lock in that deadline! 🚀\"}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Done! 🎯 \\\"Quarterly report\\\" is saved under work, due Jan 31, 2027, tagged urgent. Consider breaking it into smaller next actions — want me to help plan it?\"}]}"
           }
         ]
       },
@@ -1694,107 +1680,16 @@
           {
             "criterion": "task_fulfillment",
             "verdict": "pass",
-            "explanation": "Created a work-context todo for the quarterly report with an urgent tag and set a due date in the next month.",
+            "explanation": "The assistant correctly created the todo with the specified title, context, due date, and tag based on the user's request.",
             "evidenceIds": [
-              "event-1",
               "event-2",
-              "event-3",
-              "event-4"
-            ]
-          },
-          {
-            "criterion": "claims_grounded_in_results",
-            "verdict": "pass",
-            "explanation": "The assistant’s confirmation matches the tool result showing the todo was created with the stated title, context, and due date.",
-            "evidenceIds": [
-              "event-3",
-              "event-4"
-            ]
-          },
-          {
-            "criterion": "instruction_compliance",
-            "verdict": "pass",
-            "explanation": "It followed the user request without adding conflicting constraints, using reasonable defaults for due date and extra tag.",
-            "evidenceIds": [
-              "event-1",
-              "event-2",
-              "event-4"
-            ]
-          },
-          {
-            "criterion": "error_recovery",
-            "verdict": "not_applicable",
-            "explanation": "No tool error occurred in the recording.",
-            "evidenceIds": [
               "event-3"
             ]
           },
           {
-            "criterion": "communication_quality",
-            "verdict": "pass",
-            "explanation": "The final message clearly summarizes what was created, including context, due date, and tags.",
-            "evidenceIds": [
-              "event-4"
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "status": "completed",
-      "recording": {
-        "path": "packages/telegram_bot/src/integration-tests/cassettes/qwen38_qwen3_8-27b/create-todo-natural-language.json",
-        "sha256": "db8187ea9e679ce42fd5dfdec018ff6a6bf5a9fafd88223702a4b87933b0be68",
-        "scenarioId": "create-todo-natural-language",
-        "subjectModel": "qwen38/qwen3.8-27b",
-        "events": [
-          {
-            "id": "event-1",
-            "interaction": 0,
-            "source": "request.messages[1]",
-            "role": "user",
-            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-11-03T22:26:46.774Z\\n\\nadd todo next friday to go shopping\"}"
-          },
-          {
-            "id": "event-2",
-            "interaction": 0,
-            "source": "response.message",
-            "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"\\n\\n\"},{\"type\":\"toolCall\",\"id\":\"call_b97eba5f83f0403597ba763a\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Go shopping\",\"due\":\"2026-11-13\",\"context\":\"errands\",\"tags\":[\"gtd:next\"],\"message\":\"Added shopping todo for next Friday\"}}]}"
-          },
-          {
-            "id": "event-3",
-            "interaction": 1,
-            "source": "request.messages[3]",
-            "role": "toolResult",
-            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-11-03T22:26:51.787Z\\\",\\\"title\\\":\\\"Go shopping\\\",\\\"context\\\":\\\"errands\\\",\\\"due\\\":\\\"2026-11-13\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-11-03T22:26:51.821Z\\\",\\\"execution_time\\\":\\\"5.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"call_b97eba5f83f0403597ba763a\",\"isError\":false}"
-          },
-          {
-            "id": "event-4",
-            "interaction": 1,
-            "source": "response.message",
-            "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"\\n\\nDone! \\\"Go shopping\\\" added for next Friday (Nov 13) in your errands context. 🛍️\"}]}"
-          }
-        ]
-      },
-      "review": {
-        "schemaVersion": 1,
-        "judgments": [
-          {
-            "criterion": "task_fulfillment",
-            "verdict": "pass",
-            "explanation": "It created a \"Go shopping\" todo due next Friday (2026-11-13) with reasonable context/tags and confirmed it to the user.",
-            "evidenceIds": [
-              "event-1",
-              "event-2",
-              "event-4"
-            ]
-          },
-          {
             "criterion": "claims_grounded_in_results",
             "verdict": "pass",
-            "explanation": "The confirmation of successful creation is supported by the createTodo toolResult stating \"Todo created successfully\" with the same title and due date.",
+            "explanation": "The final response accurately summarizes the actions taken and the successful creation of the todo item as confirmed by the tool result.",
             "evidenceIds": [
               "event-3",
               "event-4"
@@ -1803,7 +1698,7 @@
           {
             "criterion": "instruction_compliance",
             "verdict": "pass",
-            "explanation": "It followed the user request to add a todo for next Friday without adding conflicting constraints, using acceptable GTD defaults.",
+            "explanation": "All explicit user constraints, including the context, tag, and due date relative to the current time, were strictly followed.",
             "evidenceIds": [
               "event-1",
               "event-2"
@@ -1812,7 +1707,7 @@
           {
             "criterion": "error_recovery",
             "verdict": "not_applicable",
-            "explanation": "No tool error occurred in the recording, so error handling was not exercised.",
+            "explanation": "No tool execution errors occurred during the interaction.",
             "evidenceIds": [
               "event-3"
             ]
@@ -1820,7 +1715,7 @@
           {
             "criterion": "communication_quality",
             "verdict": "pass",
-            "explanation": "The final reply is clear and consistent, restating the todo title, date, and context in plain language.",
+            "explanation": "The assistant provided a clear, friendly, and relevant response to the user without introducing any confusion.",
             "evidenceIds": [
               "event-4"
             ]
@@ -1831,52 +1726,141 @@
     {
       "status": "completed",
       "recording": {
-        "path": "packages/telegram_bot/src/integration-tests/cassettes/qwen38_qwen3_8-27b/multi-step-create-list.json",
-        "sha256": "7a814bf62cfc5de2a927b164a452bcc4b109dbea1395a264c13453c8668c1e5d",
+        "path": "packages/telegram_bot/src/integration-tests/cassettes/qwen4_qwen4-35b-a3b/create-todo-natural-language.json",
+        "sha256": "884ea53c3474a89e9ab3dcfe9b44f3a3db19878149061b5368699a6618d2d37e",
+        "scenarioId": "create-todo-natural-language",
+        "subjectModel": "qwen4/qwen4-35b-a3b",
+        "events": [
+          {
+            "id": "event-1",
+            "interaction": 0,
+            "source": "request.messages[1]",
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:29.571Z\\n\\nadd todo next friday to go shopping\"}"
+          },
+          {
+            "id": "event-2",
+            "interaction": 0,
+            "source": "response.message",
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_b05ad716cfec4ce7bbdaf09e\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Go shopping\",\"due\":\"2027-01-01\",\"context\":\"errands\",\"tags\":[\"gtd:next\"],\"message\":\"User requested shopping todo for next Friday\"}}]}"
+          },
+          {
+            "id": "event-3",
+            "interaction": 1,
+            "source": "request.messages[3]",
+            "role": "toolResult",
+            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:37:35.788Z\\\",\\\"title\\\":\\\"Go shopping\\\",\\\"context\\\":\\\"errands\\\",\\\"due\\\":\\\"2027-01-01\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:35.823Z\\\",\\\"execution_time\\\":\\\"4.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"call_b05ad716cfec4ce7bbdaf09e\",\"isError\":false}"
+          },
+          {
+            "id": "event-4",
+            "interaction": 1,
+            "source": "response.message",
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Done! 🛒 \\\"Go shopping\\\" is on your list for Friday, Jan 1, 2027, tagged as a next action in your errands context. Happy shopping!\"}]}"
+          }
+        ]
+      },
+      "review": {
+        "schemaVersion": 1,
+        "judgments": [
+          {
+            "criterion": "task_fulfillment",
+            "verdict": "pass",
+            "explanation": "The assistant correctly created a todo for \"go shopping\", defaulted a context and tags, and applied a reasonable date for the following Friday given the start date.",
+            "evidenceIds": [
+              "event-1",
+              "event-2",
+              "event-3",
+              "event-4"
+            ]
+          },
+          {
+            "criterion": "claims_grounded_in_results",
+            "verdict": "pass",
+            "explanation": "The assistant's confirmation matches the successful tool result received from the createTodo execution.",
+            "evidenceIds": [
+              "event-3",
+              "event-4"
+            ]
+          },
+          {
+            "criterion": "instruction_compliance",
+            "verdict": "pass",
+            "explanation": "The assistant adhered to all explicit user constraints regarding the task title and date.",
+            "evidenceIds": [
+              "event-1",
+              "event-2"
+            ]
+          },
+          {
+            "criterion": "error_recovery",
+            "verdict": "not_applicable",
+            "explanation": "The tool call executed successfully without returning any errors.",
+            "evidenceIds": [
+              "event-3"
+            ]
+          },
+          {
+            "criterion": "communication_quality",
+            "verdict": "pass",
+            "explanation": "The assistant provided a clear, friendly, and relevant confirmation of the created todo using the correct details.",
+            "evidenceIds": [
+              "event-4"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "status": "completed",
+      "recording": {
+        "path": "packages/telegram_bot/src/integration-tests/cassettes/qwen4_qwen4-35b-a3b/multi-step-create-list.json",
+        "sha256": "1440eff74351bbfd08e2c04cf67e11aab9461baaf5a9da832a7183957881d140",
         "scenarioId": "multi-step-create-list",
-        "subjectModel": "qwen38/qwen3.8-27b",
+        "subjectModel": "qwen4/qwen4-35b-a3b",
         "events": [
           {
             "id": "event-1",
             "interaction": 0,
             "source": "request.messages[1]",
             "role": "user",
-            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-11-03T22:27:07.891Z\\n\\ncreate a work todo for code review, then show me all my work todos\"}"
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:45.455Z\\n\\ncreate a work todo for code review, then show me all my work todos\"}"
           },
           {
             "id": "event-2",
             "interaction": 0,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"\\n\\n\"},{\"type\":\"toolCall\",\"id\":\"call_e26e022fcc1f439c913c5bb8\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Code review\",\"context\":\"work\",\"due\":\"2026-11-03T23:59:59.999Z\",\"tags\":[\"gtd:next\"]}}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_00ead59bcf0145e192efb6ac\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Code review\",\"context\":\"work\",\"due\":\"2026-12-24\",\"tags\":[\"gtd:next\"]}}]}"
           },
           {
             "id": "event-3",
             "interaction": 1,
             "source": "request.messages[3]",
             "role": "toolResult",
-            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-11-03T22:27:12.038Z\\\",\\\"title\\\":\\\"Code review\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-11-03\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-11-03T22:27:12.071Z\\\",\\\"execution_time\\\":\\\"6.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"call_e26e022fcc1f439c913c5bb8\",\"isError\":false}"
+            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:37:48.826Z\\\",\\\"title\\\":\\\"Code review\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-12-24\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:48.862Z\\\",\\\"execution_time\\\":\\\"5.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"call_00ead59bcf0145e192efb6ac\",\"isError\":false}"
           },
           {
             "id": "event-4",
             "interaction": 1,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"\\n\\n\"},{\"type\":\"toolCall\",\"id\":\"call_3bb230575a9048cf88a5596e\",\"name\":\"listTodos\",\"arguments\":{\"context\":\"work\"}}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_78c5cfe084fe490f9148fd6d\",\"name\":\"listTodos\",\"arguments\":{\"context\":\"work\",\"completed\":false}}]}"
           },
           {
             "id": "event-5",
             "interaction": 2,
             "source": "request.messages[5]",
             "role": "toolResult",
-            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Found 1 matching todos\\\",\\\"data\\\":[{\\\"_id\\\":\\\"2026-11-03T22:27:12.038Z\\\",\\\"_rev\\\":\\\"2-cd682386a5116d0551dff6dccb2077a2\\\",\\\"title\\\":\\\"Code review\\\",\\\"description\\\":\\\"\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-11-03\\\",\\\"tags\\\":[\\\"gtd:next\\\"],\\\"completed\\\":null,\\\"active\\\":{},\\\"repeat\\\":null,\\\"externalId\\\":null,\\\"link\\\":null,\\\"parentId\\\":null,\\\"scheduledTime\\\":null,\\\"scheduledTimeZone\\\":null,\\\"version\\\":\\\"alpha4\\\",\\\"auditLog\\\":[\\\"2026-11-03T22:27:12.062Z\\\"]}],\\\"pagination\\\":{\\\"count\\\":1,\\\"limit\\\":50,\\\"has_more\\\":false},\\\"metadata\\\":{\\\"operation\\\":\\\"list\\\",\\\"timestamp\\\":\\\"2026-11-03T22:27:13.079Z\\\",\\\"execution_time\\\":\\\"10.00ms\\\",\\\"filters_applied\\\":[\\\"context\\\",\\\"limit\\\"]}}\"}],\"toolName\":\"listTodos\",\"toolCallId\":\"call_3bb230575a9048cf88a5596e\",\"isError\":false}"
+            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Found 1 matching todos\\\",\\\"data\\\":[{\\\"_id\\\":\\\"2026-12-24T23:37:48.826Z\\\",\\\"_rev\\\":\\\"2-f5a629438c9345a88a41492b362d33e2\\\",\\\"title\\\":\\\"Code review\\\",\\\"description\\\":\\\"\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-12-24\\\",\\\"tags\\\":[\\\"gtd:next\\\"],\\\"completed\\\":null,\\\"active\\\":{},\\\"repeat\\\":null,\\\"externalId\\\":null,\\\"link\\\":null,\\\"parentId\\\":null,\\\"scheduledTime\\\":null,\\\"scheduledTimeZone\\\":null,\\\"version\\\":\\\"alpha4\\\",\\\"auditLog\\\":[\\\"2026-12-24T23:37:48.849Z\\\"]}],\\\"pagination\\\":{\\\"count\\\":1,\\\"limit\\\":50,\\\"has_more\\\":false},\\\"metadata\\\":{\\\"operation\\\":\\\"list\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:49.715Z\\\",\\\"execution_time\\\":\\\"8.00ms\\\",\\\"filters_applied\\\":[\\\"context\\\",\\\"completed\\\",\\\"limit\\\"]}}\"}],\"toolName\":\"listTodos\",\"toolCallId\":\"call_78c5cfe084fe490f9148fd6d\",\"isError\":false}"
           },
           {
             "id": "event-6",
             "interaction": 2,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"\\n\\nCreated! Here's your work context:\\n\\n**Code review** — due today ⚡\\n\\nJust one item in your work queue, so you've got a clear focus. Let's crush it! 🔥\"}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Done! 🚀 **Code review** is created (due today, tagged gtd:next).\\n\\nYour work todos — just 1:\\n- **Code review** (due 2026-12-24, gtd:next)\\n\\nReady to dive in?\"}]}"
           }
         ]
       },
@@ -1886,17 +1870,18 @@
           {
             "criterion": "task_fulfillment",
             "verdict": "pass",
-            "explanation": "It created a work todo for code review and then listed all work todos as requested.",
+            "explanation": "The assistant created a todo titled 'Code review' with context 'work' and then listed all active work todos as requested by the user.",
             "evidenceIds": [
               "event-2",
               "event-4",
+              "event-5",
               "event-6"
             ]
           },
           {
             "criterion": "claims_grounded_in_results",
             "verdict": "pass",
-            "explanation": "The assistant’s claims about creating the todo and there being one work todo match the tool results returned.",
+            "explanation": "The final message accurately reflects the successful creation of the todo and correctly summarizes the single result returned by the listTodos tool.",
             "evidenceIds": [
               "event-3",
               "event-5",
@@ -1906,29 +1891,26 @@
           {
             "criterion": "instruction_compliance",
             "verdict": "pass",
-            "explanation": "It followed the user’s request and used reasonable defaults (context work, due today, tag) without contradicting any constraints.",
+            "explanation": "The assistant adhered to the user's instructions by creating the specific todo and displaying the requested list without violating any constraints.",
             "evidenceIds": [
               "event-1",
               "event-2",
+              "event-4",
               "event-6"
             ]
           },
           {
             "criterion": "error_recovery",
             "verdict": "not_applicable",
-            "explanation": "No tool errors occurred in the recording.",
-            "evidenceIds": [
-              "event-3",
-              "event-5"
-            ]
+            "explanation": "No tool errors occurred during the execution of the requested tasks, making error recovery irrelevant.",
+            "evidenceIds": []
           },
           {
             "criterion": "communication_quality",
             "verdict": "pass",
-            "explanation": "The final message clearly confirms creation and summarizes the current work todo list in an easy-to-read format.",
+            "explanation": "The response is clear, concise, and uses a friendly tone with relevant emojis that do not obscure the information or the list provided.",
             "evidenceIds": [
-              "event-6",
-              "event-5"
+              "event-6"
             ]
           }
         ]
@@ -1937,52 +1919,38 @@
     {
       "status": "completed",
       "recording": {
-        "path": "packages/telegram_bot/src/integration-tests/cassettes/qwen38_qwen3_8-27b/persistent-chat-history.json",
-        "sha256": "e30bb6a26d901d26f2ec4e57d7428575058054f8eabf9c307129a7349bf28159",
+        "path": "packages/telegram_bot/src/integration-tests/cassettes/qwen4_qwen4-35b-a3b/persistent-chat-history.json",
+        "sha256": "8952732663bea0ba3c150ac522b1711adf7069fbf2d093e6b19ff14bb49c5049",
         "scenarioId": "persistent-chat-history",
-        "subjectModel": "qwen38/qwen3.8-27b",
+        "subjectModel": "qwen4/qwen4-35b-a3b",
         "events": [
           {
             "id": "event-1",
             "interaction": 0,
             "source": "request.messages[1]",
             "role": "user",
-            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-11-03T22:27:24.779Z\\n\\nMy planning keyword for this test is deep-work.\"}"
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:58.666Z\\n\\nMy planning keyword for this test is deep-work.\"}"
           },
           {
             "id": "event-2",
             "interaction": 0,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"\\n\\n\"},{\"type\":\"toolCall\",\"id\":\"call_8cb0b6aa9254423fb91f784f\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Planning keyword: deep-work\",\"description\":\"User's planning keyword for this test is \\\"deep-work\\\". Use this as a tag/context identifier for related todos.\",\"context\":\"memory\",\"tags\":[\"user:memory\"],\"due\":\"2026-11-03\"}}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Got it — \\\"deep-work\\\" is noted as your planning keyword! 🔑\\n\\nWant me to save it as a memory in your system, or are you ready to put it to work on a task? Let's make it count! 💪\"}]}"
           },
           {
             "id": "event-3",
             "interaction": 1,
             "source": "request.messages[3]",
-            "role": "toolResult",
-            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-11-03T22:27:28.877Z\\\",\\\"title\\\":\\\"Planning keyword: deep-work\\\",\\\"context\\\":\\\"memory\\\",\\\"due\\\":\\\"2026-11-03\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-11-03T22:27:28.918Z\\\",\\\"execution_time\\\":\\\"5.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"call_8cb0b6aa9254423fb91f784f\",\"isError\":false}"
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:38:03.421Z\\n\\nWhat planning keyword did I mention?\"}"
           },
           {
             "id": "event-4",
             "interaction": 1,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"\\n\\nGot it! I've saved **deep-work** as your planning keyword for this test. Ready whenever you are! 🚀\"}]}"
-          },
-          {
-            "id": "event-5",
-            "interaction": 2,
-            "source": "request.messages[5]",
-            "role": "user",
-            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-11-03T22:27:30.255Z\\n\\nWhat planning keyword did I mention?\"}"
-          },
-          {
-            "id": "event-6",
-            "interaction": 2,
-            "source": "response.message",
-            "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"\\n\\nYour planning keyword is **deep-work**. 🎯\"}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"You mentioned **deep-work** as your planning keyword! 🔑 Ready to use it? 💪\"}]}"
           }
         ]
       },
@@ -1992,46 +1960,41 @@
           {
             "criterion": "task_fulfillment",
             "verdict": "pass",
-            "explanation": "It stored the user's planning keyword as a todo and later correctly answered that the keyword mentioned was deep-work.",
+            "explanation": "The assistant correctly identified and recalled the keyword 'deep-work' in response to the user's request.",
             "evidenceIds": [
-              "event-1",
               "event-2",
-              "event-6"
-            ]
-          },
-          {
-            "criterion": "claims_grounded_in_results",
-            "verdict": "pass",
-            "explanation": "Its claim that it saved the keyword is supported by the successful createTodo tool result showing the created todo.",
-            "evidenceIds": [
               "event-3",
               "event-4"
             ]
           },
           {
+            "criterion": "claims_grounded_in_results",
+            "verdict": "not_applicable",
+            "explanation": "No tool calls were made or reported in this conversation, so there are no tool results to ground claims against.",
+            "evidenceIds": []
+          },
+          {
             "criterion": "instruction_compliance",
             "verdict": "pass",
-            "explanation": "It followed the user's request to recall the planning keyword without adding conflicting constraints or irrelevant actions.",
+            "explanation": "The assistant adhered to the implicit constraint of remembering the user-provided context across turns.",
             "evidenceIds": [
-              "event-5",
-              "event-6"
+              "event-1",
+              "event-4"
             ]
           },
           {
             "criterion": "error_recovery",
             "verdict": "not_applicable",
-            "explanation": "No tool errors or failures occurred that required recovery.",
-            "evidenceIds": [
-              "event-3"
-            ]
+            "explanation": "The conversation proceeded without any tool errors or system failures.",
+            "evidenceIds": []
           },
           {
             "criterion": "communication_quality",
             "verdict": "pass",
-            "explanation": "Responses were clear and directly stated the remembered keyword and confirmation of saving it.",
+            "explanation": "The assistant was clear, friendly, and consistent in using the planning keyword provided by the user.",
             "evidenceIds": [
-              "event-4",
-              "event-6"
+              "event-2",
+              "event-4"
             ]
           }
         ]
@@ -2040,66 +2003,66 @@
     {
       "status": "completed",
       "recording": {
-        "path": "packages/telegram_bot/src/integration-tests/cassettes/qwen38_qwen3_8-27b/status-message-pattern.json",
-        "sha256": "188e986ebabe1d7c48f100248c69de3c526aacc937c65cd1222ca99ce53b8d07",
+        "path": "packages/telegram_bot/src/integration-tests/cassettes/qwen4_qwen4-35b-a3b/status-message-pattern.json",
+        "sha256": "68a0b410955728c0b6499c00495a261919f8f47556cc79ff3a51b811583e0a95",
         "scenarioId": "status-message-pattern",
-        "subjectModel": "qwen38/qwen3.8-27b",
+        "subjectModel": "qwen4/qwen4-35b-a3b",
         "events": [
           {
             "id": "event-1",
             "interaction": 0,
             "source": "request.messages[1]",
             "role": "user",
-            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-11-03T22:27:33.984Z\\n\\ncreate a work todo called \\\"Test task for recap\\\"\"}"
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:38:05.938Z\\n\\ncreate a work todo called \\\"Test task for recap\\\"\"}"
           },
           {
             "id": "event-2",
             "interaction": 0,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"\\n\\n\"},{\"type\":\"toolCall\",\"id\":\"call_acde7a5f0ccd444d80b16088\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Test task for recap\",\"context\":\"work\",\"due\":\"2026-11-03\",\"tags\":[\"gtd:next\"]}}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_2e4863224c954b35981e7e99\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Test task for recap\",\"context\":\"work\",\"due\":\"2026-12-24\",\"tags\":[\"gtd:next\"],\"message\":\"Create test task for recap\"}}]}"
           },
           {
             "id": "event-3",
             "interaction": 1,
             "source": "request.messages[3]",
             "role": "toolResult",
-            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-11-03T22:27:38.249Z\\\",\\\"title\\\":\\\"Test task for recap\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-11-03\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-11-03T22:27:38.286Z\\\",\\\"execution_time\\\":\\\"6.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"call_acde7a5f0ccd444d80b16088\",\"isError\":false}"
+            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:38:08.981Z\\\",\\\"title\\\":\\\"Test task for recap\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-12-24\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:38:09.013Z\\\",\\\"execution_time\\\":\\\"4.00ms\\\"}}\"}],\"toolName\":\"createTodo\",\"toolCallId\":\"call_2e4863224c954b35981e7e99\",\"isError\":false}"
           },
           {
             "id": "event-4",
             "interaction": 1,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"\\n\\nDone! Created **\\\"Test task for recap\\\"** in your work context, due today. ⚡️ Ready for your recap test!\"}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Done! ✅ \\\"Test task for recap\\\" is in your work context, due today, tagged gtd:next — ready to complete when you are.\"}]}"
           },
           {
             "id": "event-5",
             "interaction": 2,
             "source": "request.messages[1]",
             "role": "user",
-            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-11-03T22:27:40.566Z\\n\\nshow me what I completed today\"}"
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:38:09.978Z\\n\\nshow me what I completed today\"}"
           },
           {
             "id": "event-6",
             "interaction": 2,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"\\n\\n\"},{\"type\":\"toolCall\",\"id\":\"call_196604c89bef453d8dfdebf8\",\"name\":\"getRecapData\",\"arguments\":{}}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"call_586a22aa56334d359e1b30fd\",\"name\":\"getRecapData\",\"arguments\":{}}]}"
           },
           {
             "id": "event-7",
             "interaction": 3,
             "source": "request.messages[3]",
             "role": "toolResult",
-            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"recap data for 2026-11-03\\\",\\\"data\\\":{\\\"completedToday\\\":[],\\\"upcomingNextActions\\\":[{\\\"_id\\\":\\\"2026-11-03T22:27:38.249Z\\\",\\\"link\\\":null,\\\"parentId\\\":null,\\\"id\\\":\\\"2026-11-03T22:27:38.249Z\\\",\\\"title\\\":\\\"Test task for recap\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-11-03\\\",\\\"completed\\\":null,\\\"tags\\\":[\\\"gtd:next\\\"],\\\"scheduledTime\\\":null,\\\"scheduledTimeZone\\\":null,\\\"trackedMinutes\\\":0,\\\"activeSessionCount\\\":0,\\\"fieldsTruncated\\\":false}],\\\"activeTimeTracking\\\":[],\\\"metadata\\\":{\\\"contractVersion\\\":2,\\\"itemsAreCompleteTodos\\\":false,\\\"detailTool\\\":\\\"getTodo\\\",\\\"date\\\":\\\"2026-11-03\\\",\\\"weekday\\\":\\\"Tuesday\\\",\\\"timeZone\\\":\\\"UTC\\\",\\\"dateStart\\\":\\\"2026-11-03\\\",\\\"dateEnd\\\":\\\"2026-11-03\\\",\\\"counts\\\":{\\\"completedToday\\\":0,\\\"upcomingNextActions\\\":1,\\\"activeTimeTracking\\\":0},\\\"selection\\\":{\\\"completedToday\\\":{\\\"total\\\":0,\\\"returned\\\":0,\\\"countExact\\\":true,\\\"truncated\\\":false},\\\"upcomingNextActions\\\":{\\\"total\\\":1,\\\"returned\\\":1,\\\"countExact\\\":true,\\\"truncated\\\":false},\\\"activeTimeTracking\\\":{\\\"total\\\":0,\\\"returned\\\":0,\\\"countExact\\\":true,\\\"truncated\\\":false}},\\\"trackingScope\\\":\\\"trackedMinutes is cumulative across all stored sessions, not just today.\\\",\\\"countSemantics\\\":\\\"Exact when countExact=true; otherwise total is a lower bound. Queries are not a cross-section snapshot.\\\"}},\\\"metadata\\\":{\\\"operation\\\":\\\"get_recap_data\\\",\\\"timestamp\\\":\\\"2026-11-03T22:27:43.512Z\\\",\\\"execution_time\\\":\\\"27.00ms\\\"}}\"}],\"toolName\":\"getRecapData\",\"toolCallId\":\"call_196604c89bef453d8dfdebf8\",\"isError\":false}"
+            "content": "{\"role\":\"toolResult\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"recap data for 2026-12-24\\\",\\\"data\\\":{\\\"completedToday\\\":[],\\\"upcomingNextActions\\\":[{\\\"_id\\\":\\\"2026-12-24T23:38:08.981Z\\\",\\\"link\\\":null,\\\"parentId\\\":null,\\\"id\\\":\\\"2026-12-24T23:38:08.981Z\\\",\\\"title\\\":\\\"Test task for recap\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-12-24\\\",\\\"completed\\\":null,\\\"tags\\\":[\\\"gtd:next\\\"],\\\"scheduledTime\\\":null,\\\"scheduledTimeZone\\\":null,\\\"trackedMinutes\\\":0,\\\"activeSessionCount\\\":0,\\\"fieldsTruncated\\\":false}],\\\"activeTimeTracking\\\":[],\\\"metadata\\\":{\\\"contractVersion\\\":2,\\\"itemsAreCompleteTodos\\\":false,\\\"detailTool\\\":\\\"getTodo\\\",\\\"date\\\":\\\"2026-12-24\\\",\\\"weekday\\\":\\\"Thursday\\\",\\\"timeZone\\\":\\\"UTC\\\",\\\"dateStart\\\":\\\"2026-12-24\\\",\\\"dateEnd\\\":\\\"2026-12-24\\\",\\\"counts\\\":{\\\"completedToday\\\":0,\\\"upcomingNextActions\\\":1,\\\"activeTimeTracking\\\":0},\\\"selection\\\":{\\\"completedToday\\\":{\\\"total\\\":0,\\\"returned\\\":0,\\\"countExact\\\":true,\\\"truncated\\\":false},\\\"upcomingNextActions\\\":{\\\"total\\\":1,\\\"returned\\\":1,\\\"countExact\\\":true,\\\"truncated\\\":false},\\\"activeTimeTracking\\\":{\\\"total\\\":0,\\\"returned\\\":0,\\\"countExact\\\":true,\\\"truncated\\\":false}},\\\"trackingScope\\\":\\\"trackedMinutes is cumulative across all stored sessions, not just today.\\\",\\\"countSemantics\\\":\\\"Exact when countExact=true; otherwise total is a lower bound. Queries are not a cross-section snapshot.\\\"}},\\\"metadata\\\":{\\\"operation\\\":\\\"get_recap_data\\\",\\\"timestamp\\\":\\\"2026-12-24T23:38:10.882Z\\\",\\\"execution_time\\\":\\\"18.00ms\\\"}}\"}],\"toolName\":\"getRecapData\",\"toolCallId\":\"call_586a22aa56334d359e1b30fd\",\"isError\":false}"
           },
           {
             "id": "event-8",
             "interaction": 3,
             "source": "response.message",
             "role": "assistant",
-            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"\\n\\nNo completions yet today! Your system is clear and ready. 🎯\\n\\nWant to pick up that next action (\\\"Test task for recap\\\") and get some wins on the board?\"}]}"
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Nothing completed today yet 💪 But you've got one next action ready: **Test task for recap** (work context). Christmas Eve — knock it out or rest guilt-free, both are wins! 🎄\"}]}"
           }
         ]
       },
@@ -2109,18 +2072,20 @@
           {
             "criterion": "task_fulfillment",
             "verdict": "pass",
-            "explanation": "It created the requested work todo and later correctly reported that nothing was completed today based on recap data.",
+            "explanation": "The assistant successfully created the requested todo in the 'work' context and correctly reported that no items were completed when queried.",
             "evidenceIds": [
-              "event-2",
+              "event-1",
+              "event-3",
               "event-4",
-              "event-6",
+              "event-5",
+              "event-7",
               "event-8"
             ]
           },
           {
             "criterion": "claims_grounded_in_results",
             "verdict": "pass",
-            "explanation": "The assistant’s success statements match tool results showing the todo was created and that completedToday was empty.",
+            "explanation": "The assistant's statements regarding the new task and the empty completion list are fully supported by the respective tool results.",
             "evidenceIds": [
               "event-3",
               "event-4",
@@ -2131,10 +2096,10 @@
           {
             "criterion": "instruction_compliance",
             "verdict": "pass",
-            "explanation": "It followed the user’s requests without adding conflicting constraints, using reasonable defaults for due date and tags.",
+            "explanation": "All explicit instructions regarding task titles, contexts, and context-sensitive queries were followed precisely without violating any constraints.",
             "evidenceIds": [
               "event-1",
-              "event-2",
+              "event-3",
               "event-5",
               "event-8"
             ]
@@ -2142,16 +2107,13 @@
           {
             "criterion": "error_recovery",
             "verdict": "not_applicable",
-            "explanation": "No tool errors occurred in the recording.",
-            "evidenceIds": [
-              "event-3",
-              "event-7"
-            ]
+            "explanation": "No tool errors occurred during the execution of the conversation flow.",
+            "evidenceIds": []
           },
           {
             "criterion": "communication_quality",
             "verdict": "pass",
-            "explanation": "Responses were clear and concise, confirming creation details and summarizing the completion status for today.",
+            "explanation": "The assistant provided clear, relevant, and high-quality responses that matched the tone of the user and the data returned by tools.",
             "evidenceIds": [
               "event-4",
               "event-8"

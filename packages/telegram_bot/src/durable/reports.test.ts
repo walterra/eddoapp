@@ -88,7 +88,7 @@ describe('reports in the interactive Durable conversation', () => {
     expect(fixture.provider.state.callCount).toBe(2);
   });
 
-  it('expires a queued input without aborting the active report', async () => {
+  it('expires a queued report without aborting the active report', async () => {
     const fixture = await createRuntimeFixture();
     const gate = deferred();
     fixture.provider.setResponses([
@@ -101,8 +101,14 @@ describe('reports in the interactive Durable conversation', () => {
     const active = runtime.execute(report());
     await vi.waitFor(() => expect(fixture.provider.state.callCount).toBe(1));
     await expect(
-      runtime.execute(createTestInput({ requestId: 'telegram:late', deadline: Date.now() + 25 })),
-    ).rejects.toThrow('expired');
+      runtime.execute(
+        report({
+          requestId: 'report:late',
+          deadline: Date.now() + 25,
+          report: { type: 'briefing', occurrence: 'late' },
+        }),
+      ),
+    ).rejects.toThrow('Durable request failed');
     expect(fixture.provider.state.callCount).toBe(1);
     gate.resolve();
     expect(await active).toBe(rendered('Active report survives'));

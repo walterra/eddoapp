@@ -1,0 +1,132 @@
+{
+  "version": 1,
+  "testName": "complete-todo-workflow",
+  "createdAt": "2026-12-24T23:37:51.489Z",
+  "frozenTime": "2026-12-24T23:37:51.489Z",
+  "interactions": [
+    {
+      "requestHash": "864590a22da2eb18",
+      "request": {
+        "model": "qwen4/qwen4-35b-a3b",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:51.518Z\\n\\ncreate todo called integration test task\"}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"The user wants a todo called \\\"integration test task\\\". No due date specified — instructions say never create without due date; default to today's date... Today is 2026-12-24, due 2026-12-24T23:59:59.999Z. The tool takes \\\"due\\\" in YYYY-MM-DD format.\\n\\nContext: default private? \\\"integration test task\\\" — probably work. But instructions say default context private. Hmm, infer fitting context: work seems reasonable. I'll use work.\",\"thinkingSignature\":\"reasoning_content\"},{\"type\":\"toolCall\",\"id\":\"call_6fc6049b93ba4a42b7ce00e4\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Integration test task\",\"due\":\"2026-12-24\",\"context\":\"work\",\"tags\":[\"gtd:next\"]}}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"usage\":{\"input\":24,\"output\":197,\"cacheRead\":8000,\"cacheWrite\":0,\"reasoning\":121,\"totalTokens\":8221,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0,\"totalFromProvider\":false}},\"stopReason\":\"toolUse\",\"timestamp\":1798155471528,\"responseId\":\"34ed327418654201954f7bc8b45397e5\",\"rawStopReason\":\"tool_calls\",\"durationMs\":3929}}",
+      "metadata": { "recordedAt": "2026-12-24T23:37:55.457Z", "responseTimeMs": 3935 }
+    },
+    {
+      "requestHash": "8d032d8fdbf3ac5e",
+      "request": {
+        "model": "qwen4/qwen4-35b-a3b",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:51.518Z\\n\\ncreate todo called integration test task\"}"
+          },
+          {
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"The user wants a todo called \\\"integration test task\\\". No due date specified — instructions say never create without due date; default to today's date... Today is 2026-12-24, due 2026-12-24T23:59:59.999Z. The tool takes \\\"due\\\" in YYYY-MM-DD format.\\n\\nContext: default private? \\\"integration test task\\\" — probably work. But instructions say default context private. Hmm, infer fitting context: work seems reasonable. I'll use work.\",\"thinkingSignature\":\"reasoning_content\"},{\"type\":\"toolCall\",\"id\":\"call_6fc6049b93ba4a42b7ce00e4\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Integration test task\",\"due\":\"2026-12-24\",\"context\":\"work\",\"tags\":[\"gtd:next\"]}}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"stopReason\":\"toolUse\",\"rawStopReason\":\"tool_calls\",\"thinkingLevel\":\"low\"}"
+          },
+          {
+            "role": "toolResult",
+            "content": "{\"role\":\"toolResult\",\"toolCallId\":\"call_6fc6049b93ba4a42b7ce00e4\",\"toolName\":\"createTodo\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:37:55.501Z\\\",\\\"title\\\":\\\"Integration test task\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-12-24\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:55.534Z\\\",\\\"execution_time\\\":\\\"5.00ms\\\"}}\"}],\"isError\":false}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Done! \\\"Integration test task\\\" is captured for today in your work context with gtd:next — ready to tackle whenever you are. 💪\"}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"usage\":{\"input\":141,\"output\":32,\"cacheRead\":8192,\"cacheWrite\":0,\"reasoning\":1,\"totalTokens\":8365,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0,\"totalFromProvider\":false}},\"stopReason\":\"stop\",\"timestamp\":1798155475550,\"responseId\":\"d457127b7b394f9d99c6c31c4a7e6b4e\",\"rawStopReason\":\"stop\",\"durationMs\":857}}",
+      "metadata": { "recordedAt": "2026-12-24T23:37:56.407Z", "responseTimeMs": 864 }
+    },
+    {
+      "requestHash": "e9e9a966ebb04141",
+      "request": {
+        "model": "qwen4/qwen4-35b-a3b",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:51.518Z\\n\\ncreate todo called integration test task\"}"
+          },
+          {
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"The user wants a todo called \\\"integration test task\\\". No due date specified — instructions say never create without due date; default to today's date... Today is 2026-12-24, due 2026-12-24T23:59:59.999Z. The tool takes \\\"due\\\" in YYYY-MM-DD format.\\n\\nContext: default private? \\\"integration test task\\\" — probably work. But instructions say default context private. Hmm, infer fitting context: work seems reasonable. I'll use work.\",\"thinkingSignature\":\"reasoning_content\"},{\"type\":\"toolCall\",\"id\":\"call_6fc6049b93ba4a42b7ce00e4\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Integration test task\",\"due\":\"2026-12-24\",\"context\":\"work\",\"tags\":[\"gtd:next\"]}}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"stopReason\":\"toolUse\",\"rawStopReason\":\"tool_calls\",\"thinkingLevel\":\"low\"}"
+          },
+          {
+            "role": "toolResult",
+            "content": "{\"role\":\"toolResult\",\"toolCallId\":\"call_6fc6049b93ba4a42b7ce00e4\",\"toolName\":\"createTodo\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:37:55.501Z\\\",\\\"title\\\":\\\"Integration test task\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-12-24\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:55.534Z\\\",\\\"execution_time\\\":\\\"5.00ms\\\"}}\"}],\"isError\":false}"
+          },
+          {
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Done! \\\"Integration test task\\\" is captured for today in your work context with gtd:next — ready to tackle whenever you are. 💪\"}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"stopReason\":\"stop\",\"rawStopReason\":\"stop\",\"thinkingLevel\":\"low\"}"
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:56.453Z\\n\\nmark the integration test task as done\"}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"Mark as complete.\",\"thinkingSignature\":\"reasoning_content\"},{\"type\":\"toolCall\",\"id\":\"call_755b2189067e4d7280a14414\",\"name\":\"toggleTodoCompletion\",\"arguments\":{\"id\":\"2026-12-24T23:37:55.501Z\",\"completed\":true,\"message\":\"Completed integration test task\"}}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"usage\":{\"input\":93,\"output\":81,\"cacheRead\":8320,\"cacheWrite\":0,\"reasoning\":5,\"totalTokens\":8494,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0,\"totalFromProvider\":false}},\"stopReason\":\"toolUse\",\"timestamp\":1798155476469,\"responseId\":\"e826ecd624d246239b09cbc7d3c14fb7\",\"rawStopReason\":\"tool_calls\",\"durationMs\":1382}}",
+      "metadata": { "recordedAt": "2026-12-24T23:37:57.851Z", "responseTimeMs": 1393 }
+    },
+    {
+      "requestHash": "06dc4835b341749f",
+      "request": {
+        "model": "qwen4/qwen4-35b-a3b",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:51.518Z\\n\\ncreate todo called integration test task\"}"
+          },
+          {
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"The user wants a todo called \\\"integration test task\\\". No due date specified — instructions say never create without due date; default to today's date... Today is 2026-12-24, due 2026-12-24T23:59:59.999Z. The tool takes \\\"due\\\" in YYYY-MM-DD format.\\n\\nContext: default private? \\\"integration test task\\\" — probably work. But instructions say default context private. Hmm, infer fitting context: work seems reasonable. I'll use work.\",\"thinkingSignature\":\"reasoning_content\"},{\"type\":\"toolCall\",\"id\":\"call_6fc6049b93ba4a42b7ce00e4\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Integration test task\",\"due\":\"2026-12-24\",\"context\":\"work\",\"tags\":[\"gtd:next\"]}}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"stopReason\":\"toolUse\",\"rawStopReason\":\"tool_calls\",\"thinkingLevel\":\"low\"}"
+          },
+          {
+            "role": "toolResult",
+            "content": "{\"role\":\"toolResult\",\"toolCallId\":\"call_6fc6049b93ba4a42b7ce00e4\",\"toolName\":\"createTodo\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:37:55.501Z\\\",\\\"title\\\":\\\"Integration test task\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-12-24\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:55.534Z\\\",\\\"execution_time\\\":\\\"5.00ms\\\"}}\"}],\"isError\":false}"
+          },
+          {
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Done! \\\"Integration test task\\\" is captured for today in your work context with gtd:next — ready to tackle whenever you are. 💪\"}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"stopReason\":\"stop\",\"rawStopReason\":\"stop\",\"thinkingLevel\":\"low\"}"
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:56.453Z\\n\\nmark the integration test task as done\"}"
+          },
+          {
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"Mark as complete.\",\"thinkingSignature\":\"reasoning_content\"},{\"type\":\"toolCall\",\"id\":\"call_755b2189067e4d7280a14414\",\"name\":\"toggleTodoCompletion\",\"arguments\":{\"id\":\"2026-12-24T23:37:55.501Z\",\"completed\":true,\"message\":\"Completed integration test task\"}}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"stopReason\":\"toolUse\",\"rawStopReason\":\"tool_calls\",\"thinkingLevel\":\"low\"}"
+          },
+          {
+            "role": "toolResult",
+            "content": "{\"role\":\"toolResult\",\"toolCallId\":\"call_755b2189067e4d7280a14414\",\"toolName\":\"toggleTodoCompletion\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo completed successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:37:55.501Z\\\",\\\"title\\\":\\\"Integration test task\\\",\\\"status\\\":\\\"completed\\\",\\\"completed_at\\\":\\\"2026-12-24T23:37:57.887Z\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"toggle_completion\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:57.909Z\\\",\\\"execution_time\\\":\\\"3.00ms\\\"}}\"}],\"isError\":false}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Nice — \\\"Integration test task\\\" is done! 🎉\"}],\"api\":\"openai-completions\",\"provider\":\"qwen4\",\"model\":\"qwen4-35b-a3b\",\"usage\":{\"input\":174,\"output\":15,\"cacheRead\":8448,\"cacheWrite\":0,\"reasoning\":1,\"totalTokens\":8637,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0,\"totalFromProvider\":false}},\"stopReason\":\"stop\",\"timestamp\":1798155477927,\"responseId\":\"520aa8806d1649ba83abed65880f7554\",\"rawStopReason\":\"stop\",\"durationMs\":534}}",
+      "metadata": { "recordedAt": "2026-12-24T23:37:58.461Z", "responseTimeMs": 540 }
+    }
+  ]
+}

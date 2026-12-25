@@ -51,7 +51,7 @@ function AssistantHeader({ connection, headingId, onClose }: AssistantHeaderProp
           Assistant
         </h2>
         <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-          One conversation across web and Telegram
+          Shared with Telegram · Type /new for a fresh chat
         </p>
       </div>
       <div className="flex items-center gap-2">

@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "testName": "create-todo-natural-language",
+  "createdAt": "2026-12-24T23:36:56.476Z",
+  "frozenTime": "2026-12-24T23:36:56.476Z",
+  "interactions": [
+    {
+      "requestHash": "e9ec5c408def13ff",
+      "request": {
+        "model": "anthropic/claude-sonnet-5-5",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:36:56.521Z\\n\\nadd todo next friday to go shopping\"}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"The date is Thursday, December 24, 2026, so this coming Friday is December 25 and the Friday after that is January 1, 2027. The \\\"next Friday\\\" in this shopping item means January 1, and I'll tag it gtd:next.\\n\\n\",\"thinkingSignature\":\"CAQSjwcKEAgkGAI4AUIIdGhpbmtpbmcSDMi4QKqZeJ23S5SVsxoM+XWPoxQchbc4d9cLIjA8/5WCG7/WLzcPAT4dsvMgNk24NDhZdrKfZMI4bfm10xgQJ1t/bvh2P1MZI57luKwqrAbjNFr9j/FAPMKJ52UrY8YUdHrPBSjVn+cHMYfSCITS22NqaUJF3Y798NwF8KC6sYiAQpomWI4aEcDm3+7YWcwVo+yTl89gJ/Cwhd3wSZSeAvZx9Rx2GuIM/hHKjUCuucb1jhJBA0W0eRobu3rB9aYpuP0x2bLACOMYtMJExdpZr59wa5ie9fSQrB6bwz2aGlJULs+iMG/XuR8hYA3hTmAoEeJLEeYFMcQsBEM4uqNXWS0f9MgxxF5ErI9zFPk5Nq0/G+P72enl8t3ZwvQC1bkVqvdQzisiLEgAplGnKmhiT6gGHiINn8pElL2CiVUMCdY86TawnvTrB6qKwh3irzuZFUJS/VYgfR7CMlcpC/IDyOnwPbNv9H4Hc9+eezSN5Yf+zoCXT0FhIt+OOGcEXiE3bueczLrZvNMkhVxr4RvLH2kKA3iwknBFGSpiYxJzM9867R1Er9ljdxLhYsbyZcwaRhYgKrzu3FiNwwHayOe+h+WGmM/v6WEs1s54UZ62K66McG/AdvrqkVkwcoJ7jnQeOHKUaanffiw6ZsY69byb76IJ3GftpXXqOT/BcbE3gzrb1ENNtwzTjIdNRBelPsh2O2NNd0VojY5gZ6Yg4lAkOLAjf6753MR6X6XTHBCBJwNgqkNbX+v7qF9OZWGjqX5TK5b/MvHl9M55irDNMu7HLCxA/a7RuDiz08iS/FNSOfjScq/CIM22BNPiDPpCwpdZM+hY4o//wAeGE4UTCUJFYqn1OHsUdGgV4SgX7TIWjl+tmy7Z5sgDMH5kttYEhdPrj9HOKyNms8zM6+B+vU/3Zj6xDid2j5MdjPfxq9rLHsO//iXZ+PjdOyDu8vItaJh2NM0MD+j7dPGcippDHNjzoAE89TQXlW+RPbxUwFTjWoIyUtzCnLm+cTNGJIE4eVwXcHxe9qUCrR2uSejuQJesk1NMX5vee0/fN5HiQqI8ke1Ph42A8/FRVHRQ1yWBW7SZohWYahA78Nqtfeusxwrd0xaKvqUM9APharbxAW+N2Md/+pvwnklgrsWvag3gPU5LaaN0rLK2Y+KYzcR9TTFnnlUMei/BvG0g1/XAhhgB\"},{\"type\":\"toolCall\",\"id\":\"toolu_019hmvRFpBR98zgVcKYCv4WA\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Go shopping\",\"due\":\"2027-01-01\",\"context\":\"shopping\",\"tags\":[\"gtd:next\"]}}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"usage\":{\"input\":4,\"output\":270,\"cacheRead\":0,\"cacheWrite\":11122,\"totalTokens\":11396,\"cost\":{\"input\":0.000008,\"output\":0.0027,\"cacheRead\":0,\"cacheWrite\":0.044488,\"total\":0.047196,\"totalFromProvider\":false},\"cacheWrite1h\":11122,\"reasoning\":139},\"stopReason\":\"toolUse\",\"timestamp\":1798155416608,\"providerThinkingLevel\":\"low\",\"responseId\":\"msg_011CiMRt134EinWX88UmrJp2\",\"rawStopReason\":\"tool_use\",\"durationMs\":2276}}",
+      "metadata": { "recordedAt": "2026-12-24T23:36:58.885Z", "responseTimeMs": 2353 }
+    },
+    {
+      "requestHash": "d600370e3a275a94",
+      "request": {
+        "model": "anthropic/claude-sonnet-5-5",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:36:56.521Z\\n\\nadd todo next friday to go shopping\"}"
+          },
+          {
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"The date is Thursday, December 24, 2026, so this coming Friday is December 25 and the Friday after that is January 1, 2027. The \\\"next Friday\\\" in this shopping item means January 1, and I'll tag it gtd:next.\\n\\n\",\"thinkingSignature\":\"CAQSjwcKEAgkGAI4AUIIdGhpbmtpbmcSDMi4QKqZeJ23S5SVsxoM+XWPoxQchbc4d9cLIjA8/5WCG7/WLzcPAT4dsvMgNk24NDhZdrKfZMI4bfm10xgQJ1t/bvh2P1MZI57luKwqrAbjNFr9j/FAPMKJ52UrY8YUdHrPBSjVn+cHMYfSCITS22NqaUJF3Y798NwF8KC6sYiAQpomWI4aEcDm3+7YWcwVo+yTl89gJ/Cwhd3wSZSeAvZx9Rx2GuIM/hHKjUCuucb1jhJBA0W0eRobu3rB9aYpuP0x2bLACOMYtMJExdpZr59wa5ie9fSQrB6bwz2aGlJULs+iMG/XuR8hYA3hTmAoEeJLEeYFMcQsBEM4uqNXWS0f9MgxxF5ErI9zFPk5Nq0/G+P72enl8t3ZwvQC1bkVqvdQzisiLEgAplGnKmhiT6gGHiINn8pElL2CiVUMCdY86TawnvTrB6qKwh3irzuZFUJS/VYgfR7CMlcpC/IDyOnwPbNv9H4Hc9+eezSN5Yf+zoCXT0FhIt+OOGcEXiE3bueczLrZvNMkhVxr4RvLH2kKA3iwknBFGSpiYxJzM9867R1Er9ljdxLhYsbyZcwaRhYgKrzu3FiNwwHayOe+h+WGmM/v6WEs1s54UZ62K66McG/AdvrqkVkwcoJ7jnQeOHKUaanffiw6ZsY69byb76IJ3GftpXXqOT/BcbE3gzrb1ENNtwzTjIdNRBelPsh2O2NNd0VojY5gZ6Yg4lAkOLAjf6753MR6X6XTHBCBJwNgqkNbX+v7qF9OZWGjqX5TK5b/MvHl9M55irDNMu7HLCxA/a7RuDiz08iS/FNSOfjScq/CIM22BNPiDPpCwpdZM+hY4o//wAeGE4UTCUJFYqn1OHsUdGgV4SgX7TIWjl+tmy7Z5sgDMH5kttYEhdPrj9HOKyNms8zM6+B+vU/3Zj6xDid2j5MdjPfxq9rLHsO//iXZ+PjdOyDu8vItaJh2NM0MD+j7dPGcippDHNjzoAE89TQXlW+RPbxUwFTjWoIyUtzCnLm+cTNGJIE4eVwXcHxe9qUCrR2uSejuQJesk1NMX5vee0/fN5HiQqI8ke1Ph42A8/FRVHRQ1yWBW7SZohWYahA78Nqtfeusxwrd0xaKvqUM9APharbxAW+N2Md/+pvwnklgrsWvag3gPU5LaaN0rLK2Y+KYzcR9TTFnnlUMei/BvG0g1/XAhhgB\"},{\"type\":\"toolCall\",\"id\":\"toolu_019hmvRFpBR98zgVcKYCv4WA\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Go shopping\",\"due\":\"2027-01-01\",\"context\":\"shopping\",\"tags\":[\"gtd:next\"]}}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"stopReason\":\"toolUse\",\"providerThinkingLevel\":\"low\",\"rawStopReason\":\"tool_use\",\"thinkingLevel\":\"low\"}"
+          },
+          {
+            "role": "toolResult",
+            "content": "{\"role\":\"toolResult\",\"toolCallId\":\"toolu_019hmvRFpBR98zgVcKYCv4WA\",\"toolName\":\"createTodo\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:36:58.925Z\\\",\\\"title\\\":\\\"Go shopping\\\",\\\"context\\\":\\\"shopping\\\",\\\"due\\\":\\\"2027-01-01\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:36:58.960Z\\\",\\\"execution_time\\\":\\\"4.00ms\\\"}}\"}],\"isError\":false}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"I added \\\"Go shopping\\\" for next Friday, Jan 1, 2027. It's in the shopping context with the gtd:next tag. 🛒\"}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"usage\":{\"input\":2,\"output\":49,\"cacheRead\":11122,\"cacheWrite\":392,\"totalTokens\":11565,\"cost\":{\"input\":0.000004,\"output\":0.0004900000000000001,\"cacheRead\":0.0011122,\"cacheWrite\":0.001568,\"total\":0.0031742000000000003,\"totalFromProvider\":false},\"cacheWrite1h\":392,\"reasoning\":0},\"stopReason\":\"stop\",\"timestamp\":1798155418972,\"providerThinkingLevel\":\"low\",\"responseId\":\"msg_011CiMRtAeFcS8CjVeLYiXii\",\"rawStopReason\":\"end_turn\",\"durationMs\":1065}}",
+      "metadata": { "recordedAt": "2026-12-24T23:37:00.037Z", "responseTimeMs": 1065 }
+    }
+  ]
+}
