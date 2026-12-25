@@ -301,7 +301,7 @@ export interface RegisterToolsOptions {
 export function registerTools(options: RegisterToolsOptions): void {
   const { couch, getAttachmentsDb, getEsClient, getUserDb, server } = options;
 
-  registerUrlTools(server);
+  registerUrlTools(server, getUserDb);
   registerTodoTools(server, getUserDb, couch);
   registerNoteTools(server, getUserDb);
   registerAttachmentTools(server, getAttachmentsDb);

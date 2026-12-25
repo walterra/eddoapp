@@ -277,7 +277,7 @@ function EddoContent() {
           register={register}
         />
       </PouchDbContext.Provider>
-      <ReactQueryDevtools initialIsOpen={false} />
+      <ReactQueryDevtools buttonPosition="bottom-left" initialIsOpen={false} />
     </QueryClientProvider>
   );
 }

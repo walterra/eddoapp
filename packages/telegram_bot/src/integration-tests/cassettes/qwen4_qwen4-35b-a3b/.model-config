@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "provider": "qwen38",
+  "provider": "qwen4",
   "config": {
-    "name": "Qwen3.8-27B DFlash2 (GX10)",
+    "name": "Qwen4-35B-A3B (GX10)",
     "baseUrl": "http://192.168.1.169:30001/v1",
     "api": "openai-completions",
     "compat": {
@@ -17,15 +17,15 @@
     },
     "models": [
       {
-        "id": "qwen3.8-27b",
-        "name": "Qwen3.8-27B NVFP4 + DFlash2 (GX10 SGLang)",
+        "id": "qwen4-35b-a3b",
+        "name": "Qwen4-35B-A3B NVFP4 + MTP (GX10 SGLang)",
         "reasoning": true,
         "thinkingLevelMap": {
-          "off": null,
+          "off": "off",
           "minimal": "low",
           "low": "low",
-          "medium": "medium",
-          "high": "xhigh",
+          "medium": "high",
+          "high": "high",
           "xhigh": "xhigh",
           "max": "xhigh"
         },
@@ -33,7 +33,7 @@
           "text",
           "image"
         ],
-        "contextWindow": 262144,
+        "contextWindow": 1048576,
         "maxTokens": 64000,
         "cost": {
           "input": 0,

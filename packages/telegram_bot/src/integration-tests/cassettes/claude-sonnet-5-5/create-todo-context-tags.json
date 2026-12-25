@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "testName": "create-todo-context-tags",
+  "createdAt": "2026-12-24T23:37:00.291Z",
+  "frozenTime": "2026-12-24T23:37:00.291Z",
+  "interactions": [
+    {
+      "requestHash": "9d5f8fddf48d12d9",
+      "request": {
+        "model": "anthropic/claude-sonnet-5-5",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:00.319Z\\n\\ncreate work todo for quarterly report due next month with urgent tag\"}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"The date is December 24, 2026, so \\\"next month\\\" means January 2027. No specific day is given, so I need to pick one. I'll go with the end of January and set the due date to 2027-01-31, tagged \\\"urgent\\\" and gtd:next, with the due parameter in YYYY-MM-DD format.\\n\\n\",\"thinkingSignature\":\"CAQS3QYKEAgkGAI4AUIIdGhpbmtpbmcSDFXbs3Ddc8vH26olRxoMDFTaDDhK1Bx9zvAkIjC2lQom0nV3lWPfib242zB+2/kztFEULK9wpkfrGdUQ01AwD5YMhzf7M3cCEN9rIdgq+gVioDXt2Du6JY7JpGAcennzXYGyapm33GMIcEsTaA+R3IHEnpbosRnQwZ19/E4v4lL4QomNBVyITYRUZdlWZcdpOi4fF5dJ94ksFG6Y3s2a9CH/1n+Vtbv4A4PUB3+c884u4mdu3gphzr+ps/CwM7TYHLqazzQr260kgJyBV8xNJKwolXrrSzj9X4Sjmkg0/3tvvGlm55z9hpD51pV0DdSSepDWRFtRal4iFdZFHRV/+P4wR2r9aYW3zPMxkBYDByDbwvslaLV1ROquHZH7x3EiLW421qj0ZP5yRWvBGH3mvq8d+iuR/ZZZs3nsK6AOVF/jlL66gVPx0JLJURUP2Wt/QsH8X4f9sspARnmTbCaQdjBCEeQxks1KuhH1cyMKJyOsTF1JWXZkyWPdhjO0oTMMZhG24PtJkSQBLZsdEgLQjTOifycgWmTHbC7JA65FAp72i1pDN1ZB8C4OgZmcJ2V8/sdDNuEsPdGJZwlZssvRSXrsFvLUurb4J2b+tkgSPG5GSUwsOSqK2IkrycFfrAESOOVwAbjQyfHWxfZeaJMSkgNSl8fLbX+osDZWyyc7ztTnZge6UpmiLp47uLfxfsRqxubSNSwWLJI3hx7726aBCkKxXEWfrBrNoD0YTuZpjwOmd1XNofklzGtWcPNbe5eh2ugJ2r4T1HhX0sXFEn1ImeJcNRNnKXB+pvfibMYzZ+8fHoxYhThQDGBnxVkJyF2io+IQR1XGM4C80EA1LEJzFVUU7iok2QmB+QGPePTYuorBcXIuT2XMX2nMI6IZrultJZI3sD0HHhDWzw9uzy9gDeFXL7hAYW2J4EQvAh75Toz7+jGAxhjGb3OiqawOawshMkjQbVi82QstmoqXpzYa6FzMhGFMC5QwGELIY66JDZRUNCCTPRLJIDaJX+upmUXMEea+9NyPIiQTXNKwlq3f+Kgyr+vS92OjdibHjMY98WJV4mUIZmz3pUSzHdyi9HgJGydzSyIAoSEURqQqt1hd4ZL8Y7Wkg9xEZkgYAQ==\"},{\"type\":\"toolCall\",\"id\":\"toolu_01PyTPKTF9WcKQ5q11Qzs9Qk\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Complete quarterly report\",\"context\":\"work\",\"due\":\"2027-01-31\",\"tags\":[\"urgent\",\"gtd:next\"]}}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"usage\":{\"input\":4,\"output\":245,\"cacheRead\":11012,\"cacheWrite\":118,\"totalTokens\":11379,\"cost\":{\"input\":0.000008,\"output\":0.0024500000000000004,\"cacheRead\":0.0011012,\"cacheWrite\":0.000472,\"total\":0.0040312,\"totalFromProvider\":false},\"cacheWrite1h\":118,\"reasoning\":109},\"stopReason\":\"toolUse\",\"timestamp\":1798155420324,\"providerThinkingLevel\":\"low\",\"responseId\":\"msg_011CiMRtGRWx1gwXrETcSgm4\",\"rawStopReason\":\"tool_use\",\"durationMs\":2362}}",
+      "metadata": { "recordedAt": "2026-12-24T23:37:02.686Z", "responseTimeMs": 2363 }
+    },
+    {
+      "requestHash": "7d0b2d96731329d9",
+      "request": {
+        "model": "anthropic/claude-sonnet-5-5",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:00.319Z\\n\\ncreate work todo for quarterly report due next month with urgent tag\"}"
+          },
+          {
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"The date is December 24, 2026, so \\\"next month\\\" means January 2027. No specific day is given, so I need to pick one. I'll go with the end of January and set the due date to 2027-01-31, tagged \\\"urgent\\\" and gtd:next, with the due parameter in YYYY-MM-DD format.\\n\\n\",\"thinkingSignature\":\"CAQS3QYKEAgkGAI4AUIIdGhpbmtpbmcSDFXbs3Ddc8vH26olRxoMDFTaDDhK1Bx9zvAkIjC2lQom0nV3lWPfib242zB+2/kztFEULK9wpkfrGdUQ01AwD5YMhzf7M3cCEN9rIdgq+gVioDXt2Du6JY7JpGAcennzXYGyapm33GMIcEsTaA+R3IHEnpbosRnQwZ19/E4v4lL4QomNBVyITYRUZdlWZcdpOi4fF5dJ94ksFG6Y3s2a9CH/1n+Vtbv4A4PUB3+c884u4mdu3gphzr+ps/CwM7TYHLqazzQr260kgJyBV8xNJKwolXrrSzj9X4Sjmkg0/3tvvGlm55z9hpD51pV0DdSSepDWRFtRal4iFdZFHRV/+P4wR2r9aYW3zPMxkBYDByDbwvslaLV1ROquHZH7x3EiLW421qj0ZP5yRWvBGH3mvq8d+iuR/ZZZs3nsK6AOVF/jlL66gVPx0JLJURUP2Wt/QsH8X4f9sspARnmTbCaQdjBCEeQxks1KuhH1cyMKJyOsTF1JWXZkyWPdhjO0oTMMZhG24PtJkSQBLZsdEgLQjTOifycgWmTHbC7JA65FAp72i1pDN1ZB8C4OgZmcJ2V8/sdDNuEsPdGJZwlZssvRSXrsFvLUurb4J2b+tkgSPG5GSUwsOSqK2IkrycFfrAESOOVwAbjQyfHWxfZeaJMSkgNSl8fLbX+osDZWyyc7ztTnZge6UpmiLp47uLfxfsRqxubSNSwWLJI3hx7726aBCkKxXEWfrBrNoD0YTuZpjwOmd1XNofklzGtWcPNbe5eh2ugJ2r4T1HhX0sXFEn1ImeJcNRNnKXB+pvfibMYzZ+8fHoxYhThQDGBnxVkJyF2io+IQR1XGM4C80EA1LEJzFVUU7iok2QmB+QGPePTYuorBcXIuT2XMX2nMI6IZrultJZI3sD0HHhDWzw9uzy9gDeFXL7hAYW2J4EQvAh75Toz7+jGAxhjGb3OiqawOawshMkjQbVi82QstmoqXpzYa6FzMhGFMC5QwGELIY66JDZRUNCCTPRLJIDaJX+upmUXMEea+9NyPIiQTXNKwlq3f+Kgyr+vS92OjdibHjMY98WJV4mUIZmz3pUSzHdyi9HgJGydzSyIAoSEURqQqt1hd4ZL8Y7Wkg9xEZkgYAQ==\"},{\"type\":\"toolCall\",\"id\":\"toolu_01PyTPKTF9WcKQ5q11Qzs9Qk\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Complete quarterly report\",\"context\":\"work\",\"due\":\"2027-01-31\",\"tags\":[\"urgent\",\"gtd:next\"]}}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"stopReason\":\"toolUse\",\"providerThinkingLevel\":\"low\",\"rawStopReason\":\"tool_use\",\"thinkingLevel\":\"low\"}"
+          },
+          {
+            "role": "toolResult",
+            "content": "{\"role\":\"toolResult\",\"toolCallId\":\"toolu_01PyTPKTF9WcKQ5q11Qzs9Qk\",\"toolName\":\"createTodo\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:37:02.733Z\\\",\\\"title\\\":\\\"Complete quarterly report\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2027-01-31\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:02.767Z\\\",\\\"execution_time\\\":\\\"4.00ms\\\"}}\"}],\"isError\":false}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"I created \\\"Complete quarterly report\\\" in the work context. It's tagged `urgent` and `gtd:next`, and the due date is 2027-01-31.\\n\\nYou didn't give an exact day, so I used the end of January. If the deadline is earlier, tell me the date and I'll change it.\"}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"usage\":{\"input\":2,\"output\":92,\"cacheRead\":11130,\"cacheWrite\":369,\"totalTokens\":11593,\"cost\":{\"input\":0.000004,\"output\":0.00092,\"cacheRead\":0.001113,\"cacheWrite\":0.001476,\"total\":0.0035130000000000005,\"totalFromProvider\":false},\"cacheWrite1h\":369,\"reasoning\":0},\"stopReason\":\"stop\",\"timestamp\":1798155422773,\"providerThinkingLevel\":\"low\",\"responseId\":\"msg_011CiMRtSwHkwyEP7cBFwPMe\",\"rawStopReason\":\"end_turn\",\"durationMs\":1232}}",
+      "metadata": { "recordedAt": "2026-12-24T23:37:04.005Z", "responseTimeMs": 1232 }
+    }
+  ]
+}

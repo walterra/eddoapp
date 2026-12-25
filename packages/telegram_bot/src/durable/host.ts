@@ -113,6 +113,17 @@ export async function getWebAssistantPendingRequests(
 const webOperations = createWebHostOperations({
   runtime: getRuntime,
   conversationId: activeConversationId,
+  newConversationId: async (username, requestId) => {
+    const env = createEnv();
+    const database = (await import('@eddo/core-server')).createAssistantConversationDatabase(
+      env.COUCHDB_URL,
+      env,
+      username,
+    );
+    await database.ensureDatabase();
+    await database.setupDesignDocuments();
+    return (await database.startNewConversation(`assistant_conversation_web_${requestId}`))._id;
+  },
 });
 
 /** Admits authenticated internal web requests through the same owner as Telegram. */

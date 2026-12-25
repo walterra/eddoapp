@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "testName": "ambiguous-input",
+  "createdAt": "2026-12-24T23:37:14.577Z",
+  "frozenTime": "2026-12-24T23:37:14.577Z",
+  "interactions": [
+    {
+      "requestHash": "dc1bfcaa5cd212e8",
+      "request": {
+        "model": "anthropic/claude-sonnet-5-5",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:14.607Z\\n\\nadd todo\"}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Happy to add it! What's the todo? Tell me the task and, if you have them, a due date and context (the default is private).\"}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"usage\":{\"input\":4,\"output\":39,\"cacheRead\":11012,\"cacheWrite\":102,\"totalTokens\":11157,\"cost\":{\"input\":0.000008,\"output\":0.00039000000000000005,\"cacheRead\":0.0011012,\"cacheWrite\":0.000408,\"total\":0.0019072,\"totalFromProvider\":false},\"cacheWrite1h\":102,\"reasoning\":0},\"stopReason\":\"stop\",\"timestamp\":1798155434614,\"providerThinkingLevel\":\"low\",\"responseId\":\"msg_011CiMRuKWLce7KeYbWfdS7L\",\"rawStopReason\":\"end_turn\",\"durationMs\":869}}",
+      "metadata": { "recordedAt": "2026-12-24T23:37:15.483Z", "responseTimeMs": 869 }
+    }
+  ]
+}

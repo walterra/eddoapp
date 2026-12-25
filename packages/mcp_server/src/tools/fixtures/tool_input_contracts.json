@@ -4,7 +4,7 @@
     "type": "object",
     "properties": {
       "urlCaptureRef": {
-        "description": "Reference from fetchUrl. Stores captured Markdown verbatim in description after any user notes, original URL in link, and web metadata. References expire after one hour or server restart; fetch again if unavailable.",
+        "description": "Reference from fetchUrl. Archives raw Markdown and queues background cleanup into description after user notes. Preserves the original URL and provenance. References expire after one hour or server restart; fetch again if unavailable.",
         "type": "string",
         "format": "uuid",
         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"

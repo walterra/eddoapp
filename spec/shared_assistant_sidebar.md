@@ -10,7 +10,8 @@ Add an assistant sidebar to the main todo application. Share the user's active P
 Keep sandbox/container coding chats independent and unchanged. Reuse their assistant-ui presentation framework, not their execution adapter.
 
 Provide one active assistant conversation per account. Preserve existing Telegram `/new` behavior and conversation mappings.
-Reflect active-conversation changes in the sidebar. Exclude new conversation-management controls from this scope.
+Reflect active-conversation changes in the sidebar. Support exact `/new` messages through the host command path.
+Exclude other conversation-management controls from this scope.
 
 ## Initial inspection findings (before implementation)
 
@@ -61,7 +62,8 @@ Do not manufacture Telegram IDs for web-only accounts or silently transfer exist
 
 - Label the new panel Assistant; distinguish its toggle from sandbox Chat and Activity.
 - Place the panel beside the todo content using the existing sidebar layout.
-- Start closed; keep assistant visibility separate from existing sidebar preferences.
+- Default to closed; persist `assistantSidebarOpen` in account preferences and restore it after refresh.
+- Keep assistant visibility separate from activity and sandbox preferences; ignore stale profiles from another account.
 - Target a 480px desktop panel, constrained to the viewport on narrow screens.
 - Preserve independent activity and sandbox visibility; prevent inaccessible controls on narrow screens.
 - Provide accessible toggle, heading, close control, keyboard focus, and dark-mode styles.

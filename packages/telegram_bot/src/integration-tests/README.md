@@ -24,7 +24,7 @@ See [shared assistant operations](../../../../docs/shared-assistant-operations.m
 Run a paid reviewer after recording. No Docker, MCP server, or replay is required.
 
 ```bash
-pnpm eval:recordings --model anthropic/claude-sonnet-4-5-20250929
+pnpm eval:recordings --model anthropic/claude-sonnet-5-5
 pnpm eval:recordings --model openai/gpt-5.2 --staged
 ```
 
@@ -77,13 +77,17 @@ Set `EDDO_MODELS_FILE` to an explicitly trusted Pi `models.json` file.
 The VCR harness loads only the provider selected by `LLM_MODEL=provider/model`.
 Custom loading currently supports `openai-completions`; it does not load Pi extensions or OAuth credentials.
 Production Durable chat uses the same provider loader; see [owner configuration](../../../../docs/shared-assistant-operations.md#custom-models-on-the-assistant-owner).
-Recording-reviewer model loading remains unchanged.
+The recording reviewer resolves `--model` through the same custom-provider loader, so a free local reviewer works:
+
+```bash
+pnpm eval:recordings --model qwen4/qwen4-35b-a3b
+```
 
 Run from the repository root with Docker available:
 
 ```bash
 EDDO_MODELS_FILE="$HOME/.pi/agent/models.json" \
-LLM_MODEL=qwen38/qwen3.8-27b \
+LLM_MODEL=qwen4/qwen4-35b-a3b \
 pnpm test:integration:agent-loop:record
 ```
 
@@ -119,7 +123,7 @@ Only `Date` is frozen during replay; network timers and the Durable scheduler co
 `VCR_DEBUG=1` prints hash diagnostics.
 
 Native cassettes replace legacy recordings in `cassettes/<model>/`; no separate runtime namespace exists.
-Anthropic models retain unqualified directory names, such as `claude-sonnet-4-5-20250929`. Other providers use sanitized provider/model names, such as `openai_gpt-5_2`.
+Anthropic models retain unqualified directory names, such as `claude-sonnet-5-5`. Other providers use sanitized provider/model names, such as `openai_gpt-5_2`.
 The shared cassette writer applies repository Prettier configuration before saving recordings in record and auto modes.
 Record mode replaces the selected model's recordings. Git retains prior text-protocol versions; incompatible response formats fail validation.
 CI always runs behavioral playback. The standalone playback command fails if no model recordings exist.

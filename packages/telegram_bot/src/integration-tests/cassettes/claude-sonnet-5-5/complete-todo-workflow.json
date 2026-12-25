@@ -1,0 +1,132 @@
+{
+  "version": 1,
+  "testName": "complete-todo-workflow",
+  "createdAt": "2026-12-24T23:37:07.910Z",
+  "frozenTime": "2026-12-24T23:37:07.910Z",
+  "interactions": [
+    {
+      "requestHash": "9e9ca53a55dbcefc",
+      "request": {
+        "model": "anthropic/claude-sonnet-5-5",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:07.941Z\\n\\ncreate todo called integration test task\"}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"toolu_016TMRGXykgFXjjsD88QXHip\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"integration test task\",\"due\":\"2026-12-24T23:59:59.999Z\",\"context\":\"private\",\"tags\":[\"gtd:next\"]}}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"usage\":{\"input\":4,\"output\":137,\"cacheRead\":11012,\"cacheWrite\":107,\"totalTokens\":11260,\"cost\":{\"input\":0.000008,\"output\":0.0013700000000000001,\"cacheRead\":0.0011012,\"cacheWrite\":0.000428,\"total\":0.0029072,\"totalFromProvider\":false},\"cacheWrite1h\":107,\"reasoning\":0},\"stopReason\":\"toolUse\",\"timestamp\":1798155427945,\"providerThinkingLevel\":\"low\",\"responseId\":\"msg_011CiMRtqQ9Z4DrhyGbqSegf\",\"rawStopReason\":\"tool_use\",\"durationMs\":1257}}",
+      "metadata": { "recordedAt": "2026-12-24T23:37:09.202Z", "responseTimeMs": 1257 }
+    },
+    {
+      "requestHash": "57dfd88f41128305",
+      "request": {
+        "model": "anthropic/claude-sonnet-5-5",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:07.941Z\\n\\ncreate todo called integration test task\"}"
+          },
+          {
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"toolu_016TMRGXykgFXjjsD88QXHip\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"integration test task\",\"due\":\"2026-12-24T23:59:59.999Z\",\"context\":\"private\",\"tags\":[\"gtd:next\"]}}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"stopReason\":\"toolUse\",\"providerThinkingLevel\":\"low\",\"rawStopReason\":\"tool_use\",\"thinkingLevel\":\"low\"}"
+          },
+          {
+            "role": "toolResult",
+            "content": "{\"role\":\"toolResult\",\"toolCallId\":\"toolu_016TMRGXykgFXjjsD88QXHip\",\"toolName\":\"createTodo\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:37:09.240Z\\\",\\\"title\\\":\\\"integration test task\\\",\\\"context\\\":\\\"private\\\",\\\"due\\\":\\\"2026-12-24\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:09.267Z\\\",\\\"execution_time\\\":\\\"3.00ms\\\"}}\"}],\"isError\":false}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"I created \\\"integration test task\\\". It's due today (2026-12-24), in the private context, and tagged gtd:next. 🚀\"}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"usage\":{\"input\":2,\"output\":41,\"cacheRead\":11119,\"cacheWrite\":256,\"totalTokens\":11418,\"cost\":{\"input\":0.000004,\"output\":0.00041000000000000005,\"cacheRead\":0.0011119,\"cacheWrite\":0.001024,\"total\":0.0025499,\"totalFromProvider\":false},\"cacheWrite1h\":256,\"reasoning\":0},\"stopReason\":\"stop\",\"timestamp\":1798155429274,\"providerThinkingLevel\":\"low\",\"responseId\":\"msg_011CiMRtvcS4p8KXfateGFU4\",\"rawStopReason\":\"end_turn\",\"durationMs\":865}}",
+      "metadata": { "recordedAt": "2026-12-24T23:37:10.139Z", "responseTimeMs": 865 }
+    },
+    {
+      "requestHash": "1d3ba1d392bdb8c9",
+      "request": {
+        "model": "anthropic/claude-sonnet-5-5",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:07.941Z\\n\\ncreate todo called integration test task\"}"
+          },
+          {
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"toolu_016TMRGXykgFXjjsD88QXHip\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"integration test task\",\"due\":\"2026-12-24T23:59:59.999Z\",\"context\":\"private\",\"tags\":[\"gtd:next\"]}}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"stopReason\":\"toolUse\",\"providerThinkingLevel\":\"low\",\"rawStopReason\":\"tool_use\",\"thinkingLevel\":\"low\"}"
+          },
+          {
+            "role": "toolResult",
+            "content": "{\"role\":\"toolResult\",\"toolCallId\":\"toolu_016TMRGXykgFXjjsD88QXHip\",\"toolName\":\"createTodo\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:37:09.240Z\\\",\\\"title\\\":\\\"integration test task\\\",\\\"context\\\":\\\"private\\\",\\\"due\\\":\\\"2026-12-24\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:09.267Z\\\",\\\"execution_time\\\":\\\"3.00ms\\\"}}\"}],\"isError\":false}"
+          },
+          {
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"I created \\\"integration test task\\\". It's due today (2026-12-24), in the private context, and tagged gtd:next. 🚀\"}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"stopReason\":\"stop\",\"providerThinkingLevel\":\"low\",\"rawStopReason\":\"end_turn\",\"thinkingLevel\":\"low\"}"
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:10.184Z\\n\\nmark the integration test task as done\"}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"toolu_01Ya5vuQ3vYjgSBThSTmLuCT\",\"name\":\"toggleTodoCompletion\",\"arguments\":{\"id\":\"2026-12-24T23:37:09.240Z\",\"completed\":true}}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"usage\":{\"input\":4,\"output\":91,\"cacheRead\":11375,\"cacheWrite\":79,\"totalTokens\":11549,\"cost\":{\"input\":0.000008,\"output\":0.0009100000000000001,\"cacheRead\":0.0011375,\"cacheWrite\":0.000316,\"total\":0.0023715,\"totalFromProvider\":false},\"cacheWrite1h\":79,\"reasoning\":0},\"stopReason\":\"toolUse\",\"timestamp\":1798155430191,\"providerThinkingLevel\":\"low\",\"responseId\":\"msg_011CiMRtzaJQYP2JScEG2kEP\",\"rawStopReason\":\"tool_use\",\"durationMs\":1271}}",
+      "metadata": { "recordedAt": "2026-12-24T23:37:11.462Z", "responseTimeMs": 1272 }
+    },
+    {
+      "requestHash": "6bc9b885c47d0dd7",
+      "request": {
+        "model": "anthropic/claude-sonnet-5-5",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:07.941Z\\n\\ncreate todo called integration test task\"}"
+          },
+          {
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"toolu_016TMRGXykgFXjjsD88QXHip\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"integration test task\",\"due\":\"2026-12-24T23:59:59.999Z\",\"context\":\"private\",\"tags\":[\"gtd:next\"]}}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"stopReason\":\"toolUse\",\"providerThinkingLevel\":\"low\",\"rawStopReason\":\"tool_use\",\"thinkingLevel\":\"low\"}"
+          },
+          {
+            "role": "toolResult",
+            "content": "{\"role\":\"toolResult\",\"toolCallId\":\"toolu_016TMRGXykgFXjjsD88QXHip\",\"toolName\":\"createTodo\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:37:09.240Z\\\",\\\"title\\\":\\\"integration test task\\\",\\\"context\\\":\\\"private\\\",\\\"due\\\":\\\"2026-12-24\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:09.267Z\\\",\\\"execution_time\\\":\\\"3.00ms\\\"}}\"}],\"isError\":false}"
+          },
+          {
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"I created \\\"integration test task\\\". It's due today (2026-12-24), in the private context, and tagged gtd:next. 🚀\"}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"stopReason\":\"stop\",\"providerThinkingLevel\":\"low\",\"rawStopReason\":\"end_turn\",\"thinkingLevel\":\"low\"}"
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:10.184Z\\n\\nmark the integration test task as done\"}"
+          },
+          {
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"toolu_01Ya5vuQ3vYjgSBThSTmLuCT\",\"name\":\"toggleTodoCompletion\",\"arguments\":{\"id\":\"2026-12-24T23:37:09.240Z\",\"completed\":true}}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"stopReason\":\"toolUse\",\"providerThinkingLevel\":\"low\",\"rawStopReason\":\"tool_use\",\"thinkingLevel\":\"low\"}"
+          },
+          {
+            "role": "toolResult",
+            "content": "{\"role\":\"toolResult\",\"toolCallId\":\"toolu_01Ya5vuQ3vYjgSBThSTmLuCT\",\"toolName\":\"toggleTodoCompletion\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo completed successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:37:09.240Z\\\",\\\"title\\\":\\\"integration test task\\\",\\\"status\\\":\\\"completed\\\",\\\"completed_at\\\":\\\"2026-12-24T23:37:11.484Z\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"toggle_completion\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:11.507Z\\\",\\\"execution_time\\\":\\\"3.00ms\\\"}}\"}],\"isError\":false}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"\\\"integration test task\\\" is now marked done. ✅\"}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"usage\":{\"input\":2,\"output\":17,\"cacheRead\":11454,\"cacheWrite\":230,\"totalTokens\":11703,\"cost\":{\"input\":0.000004,\"output\":0.00017,\"cacheRead\":0.0011454000000000002,\"cacheWrite\":0.00092,\"total\":0.0022394,\"totalFromProvider\":false},\"cacheWrite1h\":230,\"reasoning\":0},\"stopReason\":\"stop\",\"timestamp\":1798155431513,\"providerThinkingLevel\":\"low\",\"responseId\":\"msg_011CiMRu6Ce8RCQGCFx87DM2\",\"rawStopReason\":\"end_turn\",\"durationMs\":727}}",
+      "metadata": { "recordedAt": "2026-12-24T23:37:12.241Z", "responseTimeMs": 728 }
+    }
+  ]
+}

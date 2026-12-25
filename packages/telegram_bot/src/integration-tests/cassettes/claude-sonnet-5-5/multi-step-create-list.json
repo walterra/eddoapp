@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "testName": "multi-step-create-list",
+  "createdAt": "2026-12-24T23:37:04.168Z",
+  "frozenTime": "2026-12-24T23:37:04.168Z",
+  "interactions": [
+    {
+      "requestHash": "81e56c4ace640459",
+      "request": {
+        "model": "anthropic/claude-sonnet-5-5",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:04.201Z\\n\\ncreate a work todo for code review, then show me all my work todos\"}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"toolu_01DeBcJxKAx2sxC1WWFPa6z1\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Code review\",\"context\":\"work\",\"due\":\"2026-12-24\",\"tags\":[\"gtd:next\"]}}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"usage\":{\"input\":4,\"output\":126,\"cacheRead\":11012,\"cacheWrite\":116,\"totalTokens\":11258,\"cost\":{\"input\":0.000008,\"output\":0.00126,\"cacheRead\":0.0011012,\"cacheWrite\":0.000464,\"total\":0.0028332,\"totalFromProvider\":false},\"cacheWrite1h\":116,\"reasoning\":0},\"stopReason\":\"toolUse\",\"timestamp\":1798155424206,\"providerThinkingLevel\":\"low\",\"responseId\":\"msg_011CiMRtYyRqZp3eCGsaCamX\",\"rawStopReason\":\"tool_use\",\"durationMs\":1425}}",
+      "metadata": { "recordedAt": "2026-12-24T23:37:05.630Z", "responseTimeMs": 1424 }
+    },
+    {
+      "requestHash": "7a866899aa7649d1",
+      "request": {
+        "model": "anthropic/claude-sonnet-5-5",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:04.201Z\\n\\ncreate a work todo for code review, then show me all my work todos\"}"
+          },
+          {
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"toolu_01DeBcJxKAx2sxC1WWFPa6z1\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Code review\",\"context\":\"work\",\"due\":\"2026-12-24\",\"tags\":[\"gtd:next\"]}}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"stopReason\":\"toolUse\",\"providerThinkingLevel\":\"low\",\"rawStopReason\":\"tool_use\",\"thinkingLevel\":\"low\"}"
+          },
+          {
+            "role": "toolResult",
+            "content": "{\"role\":\"toolResult\",\"toolCallId\":\"toolu_01DeBcJxKAx2sxC1WWFPa6z1\",\"toolName\":\"createTodo\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:37:05.663Z\\\",\\\"title\\\":\\\"Code review\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-12-24\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:05.696Z\\\",\\\"execution_time\\\":\\\"4.00ms\\\"}}\"}],\"isError\":false}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"toolu_01Nc3baxPv8faHcLe2aPdyvZ\",\"name\":\"listTodos\",\"arguments\":{\"context\":\"work\",\"completed\":false}}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"usage\":{\"input\":2,\"output\":70,\"cacheRead\":11128,\"cacheWrite\":244,\"totalTokens\":11444,\"cost\":{\"input\":0.000004,\"output\":0.0007000000000000001,\"cacheRead\":0.0011128000000000002,\"cacheWrite\":0.000976,\"total\":0.0027928000000000002,\"totalFromProvider\":false},\"cacheWrite1h\":244,\"reasoning\":0},\"stopReason\":\"toolUse\",\"timestamp\":1798155425703,\"providerThinkingLevel\":\"low\",\"responseId\":\"msg_011CiMRtfLR1VbtbUwG9qb4v\",\"rawStopReason\":\"tool_use\",\"durationMs\":1029}}",
+      "metadata": { "recordedAt": "2026-12-24T23:37:06.731Z", "responseTimeMs": 1029 }
+    },
+    {
+      "requestHash": "e4170efa50c78b13",
+      "request": {
+        "model": "anthropic/claude-sonnet-5-5",
+        "systemPrompt": "Pi Durable native transcript v1; system messages include tool schemas.\nGeneration options: {\"maxTokens\":4096,\"reasoning\":\"low\"}",
+        "messages": [
+          {
+            "role": "system",
+            "content": "{\"role\":\"system\",\"content\":\"\",\"sections\":{\"eddo\":\"You are Coach Maya, an energetic and motivational GTD (Getting Things Done) productivity coach working with the Eddo todo management system. You help ..."
+          },
+          {
+            "role": "user",
+            "content": "{\"role\":\"user\",\"content\":\"Current UTC date/time: 2026-12-24T23:37:04.201Z\\n\\ncreate a work todo for code review, then show me all my work todos\"}"
+          },
+          {
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"toolu_01DeBcJxKAx2sxC1WWFPa6z1\",\"name\":\"createTodo\",\"arguments\":{\"title\":\"Code review\",\"context\":\"work\",\"due\":\"2026-12-24\",\"tags\":[\"gtd:next\"]}}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"stopReason\":\"toolUse\",\"providerThinkingLevel\":\"low\",\"rawStopReason\":\"tool_use\",\"thinkingLevel\":\"low\"}"
+          },
+          {
+            "role": "toolResult",
+            "content": "{\"role\":\"toolResult\",\"toolCallId\":\"toolu_01DeBcJxKAx2sxC1WWFPa6z1\",\"toolName\":\"createTodo\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Todo created successfully\\\",\\\"data\\\":{\\\"id\\\":\\\"2026-12-24T23:37:05.663Z\\\",\\\"title\\\":\\\"Code review\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-12-24\\\"},\\\"metadata\\\":{\\\"operation\\\":\\\"create\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:05.696Z\\\",\\\"execution_time\\\":\\\"4.00ms\\\"}}\"}],\"isError\":false}"
+          },
+          {
+            "role": "assistant",
+            "content": "{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"toolu_01Nc3baxPv8faHcLe2aPdyvZ\",\"name\":\"listTodos\",\"arguments\":{\"context\":\"work\",\"completed\":false}}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"stopReason\":\"toolUse\",\"providerThinkingLevel\":\"low\",\"rawStopReason\":\"tool_use\",\"thinkingLevel\":\"low\"}"
+          },
+          {
+            "role": "toolResult",
+            "content": "{\"role\":\"toolResult\",\"toolCallId\":\"toolu_01Nc3baxPv8faHcLe2aPdyvZ\",\"toolName\":\"listTodos\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"summary\\\":\\\"Found 1 matching todos\\\",\\\"data\\\":[{\\\"_id\\\":\\\"2026-12-24T23:37:05.663Z\\\",\\\"_rev\\\":\\\"2-9caeb71bde31f76af6962770273fdd71\\\",\\\"title\\\":\\\"Code review\\\",\\\"description\\\":\\\"\\\",\\\"context\\\":\\\"work\\\",\\\"due\\\":\\\"2026-12-24\\\",\\\"tags\\\":[\\\"gtd:next\\\"],\\\"completed\\\":null,\\\"active\\\":{},\\\"repeat\\\":null,\\\"externalId\\\":null,\\\"link\\\":null,\\\"parentId\\\":null,\\\"scheduledTime\\\":null,\\\"scheduledTimeZone\\\":null,\\\"version\\\":\\\"alpha4\\\",\\\"auditLog\\\":[\\\"2026-12-24T23:37:05.684Z\\\"]}],\\\"pagination\\\":{\\\"count\\\":1,\\\"limit\\\":50,\\\"has_more\\\":false},\\\"metadata\\\":{\\\"operation\\\":\\\"list\\\",\\\"timestamp\\\":\\\"2026-12-24T23:37:06.766Z\\\",\\\"execution_time\\\":\\\"9.00ms\\\",\\\"filters_applied\\\":[\\\"context\\\",\\\"completed\\\",\\\"limit\\\"]}}\"}],\"isError\":false}"
+          }
+        ]
+      },
+      "response": "{\"format\":\"pi-durable-assistant-v1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"I created \\\"Code review\\\" in your work context, tagged `gtd:next` and due today (2026-12-24).\\n\\nIt's the only open work todo you have, so that's the whole list.\"}],\"api\":\"anthropic-messages\",\"provider\":\"anthropic\",\"model\":\"claude-sonnet-5-5\",\"usage\":{\"input\":2,\"output\":55,\"cacheRead\":11372,\"cacheWrite\":366,\"totalTokens\":11795,\"cost\":{\"input\":0.000004,\"output\":0.00055,\"cacheRead\":0.0011372,\"cacheWrite\":0.001464,\"total\":0.0031552000000000004,\"totalFromProvider\":false},\"cacheWrite1h\":366,\"reasoning\":0},\"stopReason\":\"stop\",\"timestamp\":1798155426770,\"providerThinkingLevel\":\"low\",\"responseId\":\"msg_011CiMRtjwV48AJx3kNr1im9\",\"rawStopReason\":\"end_turn\",\"durationMs\":960}}",
+      "metadata": { "recordedAt": "2026-12-24T23:37:07.730Z", "responseTimeMs": 960 }
+    }
+  ]
+}
