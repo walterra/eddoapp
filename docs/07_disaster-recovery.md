@@ -153,7 +153,7 @@ Use dedicated directories for maintenance snapshots that must not enter routine 
 - **Attachment body missing:** create a fresh attachment-enabled backup while the source remains available.
 - **Checksum/inventory mismatch:** preserve the failed files and select a separately verified archive.
 - **Discovery/access failure:** verify CouchDB availability and privileges, including system database access.
-- **Unexpected data after recovery:** connected PouchDB clients can sync newer local changes back into CouchDB.
+- **Unexpected data after recovery:** data written through other connected CouchDB clients after the backup can appear newer than the restored state.
 
 CouchDB's deterministic conflict winner does not replace application-level conflict review after recovery.
 

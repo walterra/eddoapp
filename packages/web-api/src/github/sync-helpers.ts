@@ -30,7 +30,7 @@ export interface ProcessIssueConfig {
 export type ProcessIssueResult = 'created' | 'updated' | 'completed' | 'unchanged';
 
 /**
- * Compares two todos for equality, ignoring PouchDB metadata fields
+ * Compares two todos for equality, ignoring CouchDB metadata fields
  * Returns true if todos are meaningfully different
  */
 export function hasTodoChanged(

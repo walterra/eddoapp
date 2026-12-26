@@ -1,16 +1,16 @@
 # Application Architecture
 
 ## Application Flow
-The application is structured as a React single-page application with local data persistence:
+The application is structured as a React single-page application backed by server REST APIs:
 
 - React entry point (`index.tsx`) → Main component (`eddo.tsx`) → Component hierarchy
-- PouchDB context provides database access throughout the application
-- Components use hooks for state management and database interactions
+- TanStack Query hooks fetch data from the web-api (`/api/todos`, `/api/attachments`)
+- Components use hooks for state management and server interactions
 
 ## Data Architecture
 
-- **PouchDB Storage**: Uses browser-local database for all todo data
-- **Versioned Schemas**: Implements schema versioning (alpha1→alpha2→alpha3) with migration paths
+- **Server Storage**: Todo data lives in server-side CouchDB, accessed via REST APIs
+- **Versioned Schemas**: Implements schema versioning (alpha1→alpha4) with server-side migration paths
 - **Type System**: Strong TypeScript typing throughout the codebase
 
 ## Component Architecture
@@ -24,8 +24,8 @@ The application is structured as a React single-page application with local data
 ## State Management
 
 - Local component state with `useState` for UI state
-- Database access via React Context API
-- Real-time updates via PouchDB change listeners
+- Server data via TanStack Query
+- Real-time updates via the `/api/changes` SSE stream
 
 ## Time Tracking Design
 
@@ -36,7 +36,7 @@ The application is structured as a React single-page application with local data
 ## Key Components
 
 - **Main Application Flow**: Entry at `index.tsx` → `eddo.tsx` → Components
-- **Data Layer**: PouchDB for local storage with versioned data schemas
+- **Data Layer**: Server REST APIs over CouchDB with versioned data schemas
 - **UI Components**:
   - `todo_board.tsx`: Main display of todos organized by context and date
   - `add_todo.tsx`: Form for creating new todos
@@ -46,7 +46,7 @@ The application is structured as a React single-page application with local data
 
 ## Database
 
-The app uses PouchDB to store todo items locally in the browser:
+The web-api stores todo items in CouchDB and exposes them over REST:
 
 - **Schema Versioning**: Todo schemas are versioned (alpha1, alpha2, alpha3) with migration paths
 - **Data Model**: Todo items with properties like title, context, due date, completion status, and time tracking

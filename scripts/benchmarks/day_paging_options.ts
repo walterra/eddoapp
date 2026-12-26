@@ -7,7 +7,6 @@ import { checkCalibration } from './day_paging_calibration_check';
 import { generateFixture, type DayPagingProfile } from './day_paging_fixture';
 
 export type BenchmarkView = 'kanban' | 'table';
-export type WarmupMode = 'bootstrap' | 'replication';
 
 export interface BenchmarkOptions {
   profile: DayPagingProfile;
@@ -16,9 +15,7 @@ export interface BenchmarkOptions {
   headed: boolean;
   directory: string;
   couchImage: string;
-  warmupTimeout: number;
   views: BenchmarkView[];
-  warmupMode: WarmupMode;
   background: BackgroundScenario;
   telemetry: boolean;
   runId: string;
@@ -76,12 +73,6 @@ export function getOptions(): BenchmarkOptions {
   mkdirSync(directory, { recursive: true });
   if (calibration)
     writeFileSync(`${directory}/calibration.json`, JSON.stringify(calibration, null, 2));
-  const warmupTimeout = Number(option('--warmup-timeout', '900'));
-  if (!Number.isFinite(warmupTimeout) || warmupTimeout < 1)
-    throw new Error('Invalid warmup timeout');
-  const warmupMode = option('--warmup-mode', 'bootstrap');
-  if (warmupMode !== 'bootstrap' && warmupMode !== 'replication')
-    throw new Error('Warmup mode must be bootstrap or replication');
   const background = getBackgroundScenario();
   const views = option('--views', 'kanban,table').split(',');
   if (!views.length || views.some((view) => view !== 'kanban' && view !== 'table'))
@@ -92,9 +83,7 @@ export function getOptions(): BenchmarkOptions {
     headed: process.argv.includes('--headed'),
     directory,
     couchImage: option('--couch-image', 'couchdb:3.3.3'),
-    warmupTimeout,
     views: [...new Set(views)] as BenchmarkView[],
-    warmupMode,
     background: background as BackgroundScenario,
     telemetry,
     runId: randomUUID(),

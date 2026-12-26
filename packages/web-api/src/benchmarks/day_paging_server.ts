@@ -6,9 +6,7 @@ import { jwt } from 'hono/jwt';
 import { readFileSync } from 'node:fs';
 
 import { config } from '../config';
-import { attachmentsDbProxyRoutes } from '../routes/attachments-db-proxy';
 import { authRoutes } from '../routes/auth';
-import { dbProxyRoutes } from '../routes/db-proxy';
 import { createTelemetryRoutes } from '../routes/telemetry';
 import { createSafeProfile } from '../routes/users-helpers';
 
@@ -17,16 +15,6 @@ const registry = createUserRegistry(env.COUCHDB_URL, env);
 const app = new Hono();
 
 app.get('/health', (context) => context.json({ status: 'ok' }));
-app.get('/benchmark/bootstrap.js', (context) => {
-  context.header('Content-Type', 'application/javascript');
-  return context.body(readFileSync('benchmark-results/bootstrap/bootstrap.js', 'utf8'));
-});
-app.get('/benchmark/bootstrap', (context) =>
-  context.html(`<!doctype html><html lang="en"><meta charset="utf-8">
-<title>Eddo benchmark preparation</title><style>body{font:18px system-ui;margin:48px}pre{line-height:1.6}</style>
-<h1>Preparing disposable browser database</h1><p>The measured application has not mounted. Normal live-sync settings remain unchanged during paging.</p>
-<pre id="progress">Starting…</pre><script src="/benchmark/bootstrap.js"></script></html>`),
-);
 app.route('/auth', authRoutes);
 if (process.env.EDDO_BENCHMARK_TELEMETRY === 'true') {
   app.use('/api/telemetry/*', jwt({ secret: config.jwtSecret, alg: 'HS256' }));
@@ -40,8 +28,6 @@ if (process.env.EDDO_BENCHMARK_TELEMETRY === 'true') {
   );
 } else app.post('/api/telemetry/*', (context) => context.body(null, 204));
 app.use('/api/*', jwt({ secret: config.jwtSecret, alg: 'HS256' }));
-app.route('/api/db', dbProxyRoutes);
-app.route('/api/attachments-db', attachmentsDbProxyRoutes);
 app.get('/api/users/profile', async (context) => {
   const user = await registry.findByUsername('benchmark');
   return user

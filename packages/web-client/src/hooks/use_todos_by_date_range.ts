@@ -2,8 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
 import type { Todo } from '@eddo/core-shared';
-import type { SafeDbOperations } from '../api/safe-db-operations';
-import { usePouchDb } from '../pouch_db';
+import { fetchTodosByDateRange } from '../api/http';
 
 interface UseTodosByDateRangeParams {
   /** Start date in YYYY-MM-DD format */
@@ -140,23 +139,7 @@ function getAdjacentRanges(startDate: string, endDate: string): DateRange[] {
   }
 }
 
-/** Fetches todos for a date range - extracted for reuse in prefetch */
-async function fetchTodosForRange(
-  safeDb: SafeDbOperations,
-  startDate: string,
-  endDate: string,
-): Promise<Todo[]> {
-  return safeDb.safeFind<Todo>(
-    {
-      version: 'alpha4',
-      due: { $gte: startDate, $lte: endDate },
-    },
-    { limit: 10000 },
-  );
-}
-
 interface PrefetchConfig {
-  safeDb: SafeDbOperations | undefined;
   queryClient: ReturnType<typeof useQueryClient>;
   startDate: string;
   endDate: string;
@@ -198,13 +181,16 @@ function cleanupOldQueries(queryClient: ReturnType<typeof useQueryClient>): void
  * Cleans up old cached queries to prevent memory bloat.
  */
 function usePrefetchAdjacentRanges(config: PrefetchConfig): void {
-  const { safeDb, queryClient, startDate, endDate, enabled, isLoading } = config;
+  const { queryClient, startDate, endDate, enabled, isLoading } = config;
 
   useEffect(() => {
-    if (!safeDb || !enabled || isLoading) return;
+    if (!enabled || isLoading) return;
 
     // Clean up old queries to prevent memory bloat
     cleanupOldQueries(queryClient);
+
+    // Track scheduled tasks so unmount cancels pending prefetches
+    const cancelTasks: Array<() => void> = [];
 
     const prefetchRange = (start: string, end: string) => {
       const queryKey = ['todos', 'byDueDate', start, end];
@@ -212,35 +198,39 @@ function usePrefetchAdjacentRanges(config: PrefetchConfig): void {
       // Skip if already cached
       if (queryClient.getQueryData(queryKey)) return;
 
-      // Use requestIdleCallback to avoid blocking main thread
-      const scheduleTask =
-        typeof requestIdleCallback !== 'undefined'
-          ? (cb: () => void) => requestIdleCallback(cb, { timeout: 3000 })
-          : (cb: () => void) => setTimeout(cb, 100);
-
-      scheduleTask(() => {
+      const runPrefetch = () => {
         queryClient
           .prefetchQuery({
             queryKey,
-            queryFn: () => fetchTodosForRange(safeDb, start, end),
+            queryFn: () => fetchTodosByDateRange(start, end),
             staleTime: Infinity,
           })
           .catch(() => {
             // Ignore prefetch errors - not critical
           });
-      });
+      };
+
+      // Use requestIdleCallback to avoid blocking main thread
+      if (typeof requestIdleCallback !== 'undefined') {
+        const idleId = requestIdleCallback(runPrefetch, { timeout: 3000 });
+        cancelTasks.push(() => cancelIdleCallback(idleId));
+      } else {
+        const timerId = setTimeout(runPrefetch, 100);
+        cancelTasks.push(() => clearTimeout(timerId));
+      }
     };
 
     // Get adjacent ranges based on current range type (day/week/month)
     const adjacentRanges = getAdjacentRanges(startDate, endDate);
     adjacentRanges.forEach((range) => prefetchRange(range.start, range.end));
-  }, [safeDb, queryClient, startDate, endDate, enabled, isLoading]);
+
+    return () => cancelTasks.forEach((cancel) => cancel());
+  }, [queryClient, startDate, endDate, enabled, isLoading]);
 }
 
 /**
- * Fetches todos for a date range using Mango queries (faster than MapReduce in PouchDB).
+ * Fetches todos for a date range from the server via GET /api/todos?start&end.
  * Uses date-only strings (YYYY-MM-DD) for comparison to avoid timezone issues.
- * Since ISO strings sort lexicographically, we use date prefixes for range queries.
  *
  * Features:
  * - placeholderData from cached queries for instant navigation feedback
@@ -257,19 +247,12 @@ export function useTodosByDateRange({
   endDate,
   enabled = true,
 }: UseTodosByDateRangeParams) {
-  const { safeDb } = usePouchDb();
   const queryClient = useQueryClient();
 
   const query = useQuery({
     queryKey: ['todos', 'byDueDate', startDate, endDate],
-    queryFn: async () => {
-      const timerId = `fetchTodos-${Date.now()}`;
-      console.time(timerId);
-      const todos = await fetchTodosForRange(safeDb, startDate, endDate);
-      console.timeEnd(timerId);
-      return todos;
-    },
-    enabled: !!safeDb && enabled,
+    queryFn: () => fetchTodosByDateRange(startDate, endDate),
+    enabled,
 
     // Show cached todos from other date ranges as placeholder while loading
     // This provides instant feedback when navigating between weeks
@@ -279,7 +262,6 @@ export function useTodosByDateRange({
   // Prefetch adjacent ranges in background after current query settles
   // Automatically detects day/week/month and prefetches prev/next accordingly
   usePrefetchAdjacentRanges({
-    safeDb,
     queryClient,
     startDate,
     endDate,

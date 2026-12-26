@@ -2,7 +2,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
 import { getUtcRangeForTimeZoneDate, type Activity, type Todo } from '@eddo/core-shared';
-import { usePouchDb } from '../pouch_db';
+import { fetchActivityTodos, type ActivityTodosResponse } from '../api/http';
+
+/** A todo document projected with only its activity entries */
+type ActivityTodo = ActivityTodosResponse['todos'][number];
 
 /** Maximum number of activity range queries to keep in cache */
 const MAX_CACHED_RANGES = 5;
@@ -37,9 +40,44 @@ interface UseActivitiesByWeekParams {
   enabled?: boolean;
 }
 
+interface ActivityWindow {
+  endKey: string;
+  startKey: string;
+}
+
+/** Converts local date boundaries to the UTC range used for overlap checks */
+function buildActivityWindow(startDate: string, endDate: string, timeZone: string): ActivityWindow {
+  const startRange = getUtcRangeForTimeZoneDate(startDate, timeZone);
+  const endRange = getUtcRangeForTimeZoneDate(endDate, timeZone);
+  return { startKey: startRange.start, endKey: endRange.end };
+}
+
+/** Expands activity entries overlapping the window and sorts by start time ascending */
+function expandActivities(todos: ActivityTodo[], window: ActivityWindow): Activity[] {
+  const activities: Activity[] = [];
+  for (const todo of todos) {
+    for (const [from, to] of Object.entries(todo.active)) {
+      const effectiveTo = to ?? new Date().toISOString();
+      const overlapsRange = from <= window.endKey && effectiveTo >= window.startKey;
+
+      if (overlapsRange) {
+        activities.push({
+          doc: todo as Todo,
+          from,
+          id: todo._id,
+          to,
+        });
+      }
+    }
+  }
+
+  activities.sort((a, b) => a.from.localeCompare(b.from));
+  return activities;
+}
+
 /**
  * Fetches activities (time tracking entries) for a date range.
- * Uses Mango query to find todos with active entries, then expands and filters client-side.
+ * Fetches todos with activity entries from the server, then expands and filters client-side.
  * Converts local date boundaries to UTC for timezone-aware comparisons.
  *
  * @param startDate - Start date in YYYY-MM-DD format
@@ -54,7 +92,6 @@ export function useActivitiesByWeek({
   timeZone,
   enabled = true,
 }: UseActivitiesByWeekParams) {
-  const { safeDb } = usePouchDb();
   const queryClient = useQueryClient();
 
   // Clean up old activity queries to prevent memory bloat
@@ -65,48 +102,10 @@ export function useActivitiesByWeek({
   return useQuery({
     queryKey: ['activities', 'byActive', startDate, endDate, timeZone],
     queryFn: async () => {
-      const timerId = `fetchActivities-${Date.now()}`;
-      console.time(timerId);
-
-      const startRange = getUtcRangeForTimeZoneDate(startDate, timeZone);
-      const endRange = getUtcRangeForTimeZoneDate(endDate, timeZone);
-      const startKey = startRange.start;
-      const endKey = endRange.end;
-
-      // Use Mango to find todos that have active entries
-      // Note: PouchDB defaults to limit=25, so we set a high limit
-      const todos = await safeDb.safeFind<Todo>(
-        {
-          version: 'alpha4',
-          active: { $exists: true, $ne: {} },
-        },
-        { limit: 10000 },
-      );
-
-      // Expand active entries into Activity objects and filter by date range
-      const activities: Activity[] = [];
-      for (const todo of todos) {
-        for (const [from, to] of Object.entries(todo.active)) {
-          const effectiveTo = to ?? new Date().toISOString();
-          const overlapsRange = from <= endKey && effectiveTo >= startKey;
-
-          if (overlapsRange) {
-            activities.push({
-              doc: todo,
-              from,
-              id: todo._id,
-              to,
-            });
-          }
-        }
-      }
-
-      // Sort by from date ascending
-      activities.sort((a, b) => a.from.localeCompare(b.from));
-
-      console.timeEnd(timerId);
-      return activities;
+      const todos = await fetchActivityTodos();
+      const window = buildActivityWindow(startDate, endDate, timeZone);
+      return expandActivities(todos, window);
     },
-    enabled: !!safeDb && enabled,
+    enabled,
   });
 }

@@ -142,7 +142,7 @@ describe('GithubSyncScheduler', () => {
       expect(hasTodoChanged(baseTodo, updated)).toBe(false);
     });
 
-    it('should return false when only _rev changed (PouchDB metadata)', () => {
+    it('should return false when only _rev changed (CouchDB metadata)', () => {
       const updated = { ...baseTodo, _rev: '2-def456' };
       expect(hasTodoChanged(baseTodo, updated)).toBe(false);
     });

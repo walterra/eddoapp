@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Activity, NewTodo, Todo } from '@eddo/core-shared';
 import { getRepeatTodo } from '@eddo/core-shared';
 
-import { usePouchDb } from '../pouch_db';
+import { createTodo, deleteTodo, updateTodo } from '../api/http';
 import { recentMutations } from './use_recent_mutations';
 import {
   rollbackCache,
@@ -17,23 +17,23 @@ import {
 // Re-export for backward compatibility
 export { recentMutations } from './use_recent_mutations';
 
+/** Persists a repeat successor todo after completing a repeating todo. */
+async function persistRepeatTodo(todo: Todo): Promise<void> {
+  if (typeof todo.repeat === 'number' && todo.completed) {
+    await createTodo(getRepeatTodo(todo));
+  }
+}
+
 /**
  * Mutation hook for updating todos with optimistic updates.
- * Updates the cache immediately, then persists to database.
+ * Updates the cache immediately, then persists to the server.
  * Rolls back on error.
  */
 export function useTodoMutation() {
-  const { safeDb } = usePouchDb();
   const queryClient = useQueryClient();
 
   return useMutation<Todo, Error, Todo, UpdateTodoContext>({
-    mutationFn: async (updatedTodo: Todo) => {
-      // Get latest _rev to avoid conflict errors
-      const current = await safeDb.safeGet<Todo>(updatedTodo._id);
-      const todoToSave = current ? { ...updatedTodo, _rev: current._rev } : updatedTodo;
-      const result = await safeDb.safePut(todoToSave);
-      return result;
-    },
+    mutationFn: async (updatedTodo: Todo) => updateTodo(updatedTodo._id, updatedTodo),
 
     onMutate: async (updatedTodo) => {
       recentMutations.add(updatedTodo._id);
@@ -57,7 +57,7 @@ export function useTodoMutation() {
     },
 
     // Don't invalidate on settled - optimistic update is sufficient
-    // The changes listener will handle sync from other sources
+    // The changes stream will handle sync from other sources
   });
 }
 
@@ -66,16 +66,12 @@ export function useTodoMutation() {
  * @returns Mutation with isPending, isError, error states
  */
 export function useCreateTodoMutation() {
-  const { safeDb } = usePouchDb();
   const queryClient = useQueryClient();
 
   return useMutation<Todo, Error, NewTodo>({
-    mutationFn: async (newTodo: NewTodo) => {
-      const result = await safeDb.safePut(newTodo);
-      return result;
-    },
+    mutationFn: async (newTodo: NewTodo) => createTodo(newTodo),
     onSuccess: (savedTodo) => {
-      // Track mutation to skip redundant invalidation from changes listener
+      // Track mutation to skip redundant invalidation from the changes stream
       recentMutations.add(savedTodo._id);
 
       // Invalidate todos queries to refetch with new todo
@@ -89,12 +85,11 @@ export function useCreateTodoMutation() {
  * @returns Mutation with isPending, isError, error states
  */
 export function useDeleteTodoMutation() {
-  const { safeDb } = usePouchDb();
   const queryClient = useQueryClient();
 
   return useMutation<void, Error, Todo>({
     mutationFn: async (todo: Todo) => {
-      await safeDb.safeRemove(todo);
+      await deleteTodo(todo._id);
     },
     onMutate: async (todo) => {
       // Track mutation to skip redundant invalidation
@@ -137,15 +132,11 @@ export function useDeleteTodoMutation() {
  * @returns Mutation with isPending, isError, error states
  */
 export function useSaveTodoMutation() {
-  const { safeDb } = usePouchDb();
   const queryClient = useQueryClient();
 
   return useMutation<Todo, Error, { todo: Todo; originalTodo: Todo }>({
     mutationFn: async ({ todo, originalTodo }) => {
-      // Get latest _rev to avoid conflict errors
-      const current = await safeDb.safeGet<Todo>(todo._id);
-      const todoToSave = current ? { ...todo, _rev: current._rev } : todo;
-      const result = await safeDb.safePut(todoToSave);
+      const result = await updateTodo(todo._id, todo);
 
       // Handle repeat todos when completion state changes
       if (
@@ -153,13 +144,13 @@ export function useSaveTodoMutation() {
         todo.completed &&
         originalTodo.completed !== todo.completed
       ) {
-        await safeDb.safePut(getRepeatTodo(todo));
+        await createTodo(getRepeatTodo(todo));
       }
 
       return result;
     },
     onSuccess: (savedTodo) => {
-      // Track mutation to skip redundant invalidation from changes listener
+      // Track mutation to skip redundant invalidation from the changes stream
       recentMutations.add(savedTodo._id);
 
       // Invalidate all todo queries to ensure consistent state
@@ -174,7 +165,6 @@ export function useSaveTodoMutation() {
  * Mutation hook for toggling todo completion with optimistic updates.
  */
 export function useToggleCompletionMutation() {
-  const { safeDb } = usePouchDb();
   const todoMutation = useTodoMutation();
 
   return useMutation<Todo, Error, Todo>({
@@ -185,11 +175,7 @@ export function useToggleCompletionMutation() {
       };
 
       const result = await todoMutation.mutateAsync(updatedTodo);
-
-      // Handle repeat todos
-      if (typeof updatedTodo.repeat === 'number' && updatedTodo.completed) {
-        await safeDb.safePut(getRepeatTodo(updatedTodo));
-      }
+      await persistRepeatTodo(updatedTodo);
 
       return result;
     },

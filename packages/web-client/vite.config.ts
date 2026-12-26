@@ -8,7 +8,6 @@ import { defineConfig, loadEnv } from 'vite';
  */
 const vendorChunks = {
   'vendor-react': ['react', 'react-dom'],
-  'vendor-pouchdb': ['pouchdb-browser', 'pouchdb-find'],
   'vendor-ui': ['flowbite-react'],
   'vendor-flowbite': ['flowbite'],
   'vendor-floating': ['@floating-ui/react'],

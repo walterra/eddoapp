@@ -3,9 +3,8 @@
  */
 import { type DatabaseError, type Todo } from '@eddo/core-client';
 import { Spinner } from 'flowbite-react';
-import { type FC, useMemo } from 'react';
+import { type FC, useCallback, useMemo } from 'react';
 
-import { usePouchDb } from '../pouch_db';
 import { DatabaseErrorFallback } from './database_error_fallback';
 import { DatabaseErrorMessage } from './database_error_message';
 import { EmptyState } from './empty_state';
@@ -23,12 +22,7 @@ import {
   filterTodos,
   groupByContextAndDate,
 } from './todo_board_helpers';
-import {
-  generateTodosDownloadUrl,
-  useDbInitialization,
-  useOutdatedTodos,
-  useTodoBoardData,
-} from './todo_board_state';
+import { generateTodosDownloadUrl, useOutdatedTodos, useTodoBoardData } from './todo_board_state';
 import { getTodoViewReadiness } from './todo_view_readiness';
 
 interface TodoBoardProps {
@@ -83,22 +77,13 @@ const useDurationData = (activities: ActivityItem[]) => ({
 interface BoardFlagsParams {
   groupedByContextByDate: Array<[string, Map<string, Array<Todo | ActivityItem>>]>;
   boardData: ReturnType<typeof useTodoBoardData>;
-  isInitialized: boolean;
   criteria: TodoFilterCriteria;
 }
 
 /** Compute empty-state and active-filter flags for board view */
-const getBoardFlags = ({
-  groupedByContextByDate,
-  boardData,
-  isInitialized,
-  criteria,
-}: BoardFlagsParams) => ({
+const getBoardFlags = ({ groupedByContextByDate, boardData, criteria }: BoardFlagsParams) => ({
   hasNoTodos:
-    groupedByContextByDate.length === 0 &&
-    !boardData.isLoading &&
-    isInitialized &&
-    boardData.todosQuery.isFetched,
+    groupedByContextByDate.length === 0 && !boardData.isLoading && boardData.todosQuery.isFetched,
   hasActiveFilters:
     criteria.selectedTags.length > 0 ||
     criteria.selectedContexts.length > 0 ||
@@ -120,7 +105,6 @@ interface UseBoardDerivedDataParams {
   selectedStatus: CompletionStatus;
   selectedTags: string[];
   selectedTimeTracking: TimeTrackingStatus;
-  isInitialized: boolean;
 }
 
 const useBoardDerivedData = ({
@@ -129,7 +113,6 @@ const useBoardDerivedData = ({
   selectedStatus,
   selectedTags,
   selectedTimeTracking,
-  isInitialized,
 }: UseBoardDerivedDataParams): BoardDerivedData => {
   const criteria = useMemo<TodoFilterCriteria>(
     () => ({
@@ -157,7 +140,6 @@ const useBoardDerivedData = ({
   const { hasNoTodos, hasActiveFilters } = getBoardFlags({
     groupedByContextByDate,
     boardData,
-    isInitialized,
     criteria,
   });
 
@@ -172,8 +154,6 @@ const useBoardDerivedData = ({
 
 const useBoardData = (
   props: TodoBoardProps,
-  isInitialized: boolean,
-  error: DatabaseError | null,
 ): BoardDataResult & ReturnType<typeof useTodoBoardData> => {
   const {
     currentDate,
@@ -190,7 +170,6 @@ const useBoardData = (
   const boardData = useTodoBoardData({
     startDate: dateRange.startDate,
     endDate: dateRange.endDate,
-    isInitialized,
   });
   useOutdatedTodos(boardData.outdatedTodosMemo);
 
@@ -206,7 +185,6 @@ const useBoardData = (
     selectedStatus,
     selectedTags,
     selectedTimeTracking,
-    isInitialized,
   });
 
   return {
@@ -215,29 +193,27 @@ const useBoardData = (
     durationByContext,
     durationByContextByDate,
     dataStr: generateTodosDownloadUrl(boardData.todos),
-    displayError: error || (boardData.queryError as DatabaseError | null),
+    displayError: boardData.queryError as DatabaseError | null,
     hasNoTodos,
     hasActiveFilters,
   };
 };
 
 export const TodoBoard: FC<TodoBoardProps> = (props) => {
-  const { safeDb, rawDb } = usePouchDb();
-  const { error, setError, isInitialized } = useDbInitialization(safeDb, rawDb);
-  const data = useBoardData(props, isInitialized, error);
+  const data = useBoardData(props);
+
+  const handleRetry = useCallback(() => {
+    data.todosQuery.refetch();
+    data.activitiesQuery.refetch();
+  }, [data.todosQuery, data.activitiesQuery]);
 
   if (data.displayError && data.todos.length === 0 && !data.isLoading) {
-    const handleError = () => {
-      setError(null);
-      data.todosQuery.refetch();
-      data.activitiesQuery.refetch();
-    };
     return (
       <div className="bg-neutral-50 p-8 dark:bg-neutral-800">
         <DatabaseErrorFallback
           error={data.displayError}
-          onDismiss={handleError}
-          onRetry={handleError}
+          onDismiss={handleRetry}
+          onRetry={handleRetry}
         />
       </div>
     );
@@ -252,7 +228,7 @@ export const TodoBoard: FC<TodoBoardProps> = (props) => {
     >
       {data.displayError && data.todos.length > 0 && (
         <div className="px-4 pt-2">
-          <DatabaseErrorMessage error={data.displayError} onDismiss={() => setError(null)} />
+          <DatabaseErrorMessage error={data.displayError} onDismiss={handleRetry} />
         </div>
       )}
       {data.hasNoTodos ? (

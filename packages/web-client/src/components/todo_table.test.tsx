@@ -3,9 +3,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import '../test-polyfill';
-import { createTestPouchDb } from '../test-setup';
-import { createTestTodo, renderWithPouchDb } from '../test-utils';
+import { createTestTodo, renderWithProviders } from '../test-utils';
 import { GlobalTodoFlyout } from './global_todo_flyout';
 import { TodoTable } from './todo_table';
 
@@ -48,10 +46,6 @@ vi.mock('./todo_graph', () => ({
   ),
 }));
 
-vi.mock('../database_setup', () => ({
-  ensureDesignDocuments: vi.fn().mockResolvedValue(undefined),
-}));
-
 // Mock data hooks
 vi.mock('../hooks/use_todos_by_date_range', () => ({
   useTodosByDateRange: vi.fn(),
@@ -89,10 +83,7 @@ describe('TodoTable', () => {
     selectedColumns: ['title', 'due', 'tags', 'timeTracked', 'status'],
   };
 
-  let testDb: ReturnType<typeof createTestPouchDb>;
-
   beforeEach(() => {
-    testDb = createTestPouchDb();
     vi.clearAllMocks();
 
     // Default mock returns
@@ -142,7 +133,7 @@ describe('TodoTable', () => {
         refetch: vi.fn(),
       } as unknown as ReturnType<typeof useTodosByDateRange>);
 
-      renderWithPouchDb(<TodoTable {...defaultProps} />, { testDb: testDb.contextValue });
+      renderWithProviders(<TodoTable {...defaultProps} />);
 
       await waitFor(() => {
         expect(screen.getByText('work')).toBeInTheDocument();
@@ -168,7 +159,7 @@ describe('TodoTable', () => {
         refetch: vi.fn(),
       } as unknown as ReturnType<typeof useTodosByDateRange>);
 
-      renderWithPouchDb(<TodoTable {...defaultProps} />, { testDb: testDb.contextValue });
+      renderWithProviders(<TodoTable {...defaultProps} />);
 
       await waitFor(() => {
         expect(
@@ -192,9 +183,8 @@ describe('TodoTable', () => {
         refetch: vi.fn(),
       } as unknown as ReturnType<typeof useTodosByDateRange>);
 
-      renderWithPouchDb(
+      renderWithProviders(
         <TodoTable {...defaultProps} selectedColumns={['title', 'due', 'status']} />,
-        { testDb: testDb.contextValue },
       );
 
       await waitFor(() => {
@@ -221,9 +211,7 @@ describe('TodoTable', () => {
         refetch: vi.fn(),
       } as unknown as ReturnType<typeof useTodosByDateRange>);
 
-      renderWithPouchDb(<TodoTable {...defaultProps} selectedColumns={['title']} />, {
-        testDb: testDb.contextValue,
-      });
+      renderWithProviders(<TodoTable {...defaultProps} selectedColumns={['title']} />);
 
       await waitFor(() => {
         expect(screen.getByText('Actions')).toBeInTheDocument();
@@ -245,9 +233,8 @@ describe('TodoTable', () => {
         refetch: vi.fn(),
       } as unknown as ReturnType<typeof useTodosByDateRange>);
 
-      renderWithPouchDb(
+      renderWithProviders(
         <TodoTable {...defaultProps} selectedColumns={['title', 'due', 'status']} />,
-        { testDb: testDb.contextValue },
       );
 
       await waitFor(() => {
@@ -280,12 +267,11 @@ describe('TodoTable', () => {
         refetch: vi.fn(),
       } as unknown as ReturnType<typeof useTodosByDateRange>);
 
-      renderWithPouchDb(
+      renderWithProviders(
         <>
           <TodoTable {...defaultProps} />
           <GlobalTodoFlyout />
         </>,
-        { testDb: testDb.contextValue },
       );
 
       await waitFor(() => {
@@ -317,7 +303,7 @@ describe('TodoTable', () => {
         refetch: vi.fn(),
       } as unknown as ReturnType<typeof useTodosByDateRange>);
 
-      renderWithPouchDb(<TodoTable {...defaultProps} />, { testDb: testDb.contextValue });
+      renderWithProviders(<TodoTable {...defaultProps} />);
 
       await user.dblClick(screen.getByText('11:00'));
 
@@ -344,7 +330,7 @@ describe('TodoTable', () => {
         refetch: vi.fn(),
       } as unknown as ReturnType<typeof useTodosByDateRange>);
 
-      renderWithPouchDb(<TodoTable {...defaultProps} />, { testDb: testDb.contextValue });
+      renderWithProviders(<TodoTable {...defaultProps} />);
 
       await waitFor(() => {
         expect(screen.getByText('Test todo')).toBeInTheDocument();
@@ -374,7 +360,7 @@ describe('TodoTable', () => {
         refetch: vi.fn(),
       } as unknown as ReturnType<typeof useTodosByDateRange>);
 
-      renderWithPouchDb(<TodoTable {...defaultProps} />, { testDb: testDb.contextValue });
+      renderWithProviders(<TodoTable {...defaultProps} />);
 
       await waitFor(() => {
         expect(screen.getByText('Dependency root todo')).toBeInTheDocument();
@@ -414,9 +400,7 @@ describe('TodoTable', () => {
         refetch: vi.fn(),
       } as unknown as ReturnType<typeof useTodosByDateRange>);
 
-      renderWithPouchDb(<TodoTable {...defaultProps} selectedContexts={['work']} />, {
-        testDb: testDb.contextValue,
-      });
+      renderWithProviders(<TodoTable {...defaultProps} selectedContexts={['work']} />);
 
       await waitFor(() => {
         expect(screen.getByText('Work todo')).toBeInTheDocument();
@@ -449,9 +433,7 @@ describe('TodoTable', () => {
         refetch: vi.fn(),
       } as unknown as ReturnType<typeof useTodosByDateRange>);
 
-      renderWithPouchDb(<TodoTable {...defaultProps} selectedStatus="completed" />, {
-        testDb: testDb.contextValue,
-      });
+      renderWithProviders(<TodoTable {...defaultProps} selectedStatus="completed" />);
 
       await waitFor(() => {
         expect(screen.getByText('Completed todo')).toBeInTheDocument();
@@ -484,9 +466,7 @@ describe('TodoTable', () => {
         refetch: vi.fn(),
       } as unknown as ReturnType<typeof useTodosByDateRange>);
 
-      renderWithPouchDb(<TodoTable {...defaultProps} selectedTags={['urgent']} />, {
-        testDb: testDb.contextValue,
-      });
+      renderWithProviders(<TodoTable {...defaultProps} selectedTags={['urgent']} />);
 
       await waitFor(() => {
         expect(screen.getByText('Urgent todo')).toBeInTheDocument();

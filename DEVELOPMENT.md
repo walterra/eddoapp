@@ -6,7 +6,7 @@ This guide provides detailed technical information for developing Eddo, a GTD-in
 
 ### Monorepo Structure
 
-- **`packages/web-client`**: React/TypeScript frontend with PouchDB for offline-first storage
+- **`packages/web-client`**: React/TypeScript frontend using TanStack Query against the web-api REST APIs
 - **`packages/web-api`**: Hono API server for authentication and CouchDB proxy
 - **`packages/mcp_server`**: MCP (Model Context Protocol) server for external integrations
 - **`packages/core-shared`**: Shared types, utilities, and data models
@@ -19,18 +19,18 @@ This guide provides detailed technical information for developing Eddo, a GTD-in
 
 ### Key Architectural Patterns
 
-- **Database-Centric**: PouchDB serves as both storage and state management (no Redux/Zustand)
-- **Offline-First**: Local browser storage with real-time sync via PouchDB changes feed
-- **Versioned Data Model**: Automatic migration system between schema versions (alpha1 → alpha2 → alpha3)
+- **Server-Centric**: Server-side CouchDB serves as storage; the client caches server responses in TanStack Query (no Redux/Zustand)
+- **Live Updates**: Real-time invalidation via the `/api/changes` SSE stream
+- **Versioned Data Model**: Automatic migration system between schema versions (alpha1 → alpha4), migrated server-side at startup
 - **Calendar Week View**: UI organized around calendar weeks with date-range queries
 - **GTD-Style Contexts**: Todos grouped by context (e.g., "work", "private") in Kanban-style layout
 
 ### Data Flow
 
-1. Components access PouchDB directly via `usePouchDb()` hook
-2. Database changes trigger React re-renders through changes feed
-3. No centralized state store - PouchDB is the source of truth
-4. Design documents provide MapReduce views for efficient querying
+1. Components call typed API helpers in `src/api/` (fetch against `/api/todos`, `/api/attachments`)
+2. TanStack Query caches responses; the `/api/changes` SSE stream invalidates affected queries
+3. No centralized client store - server data is the source of truth
+4. Server design documents and Mango indexes provide efficient querying
 
 ## Documentation
 

@@ -1,11 +1,10 @@
 /**
  * React hook for tag management and autocomplete.
- * Uses a projected Mango query, wrapped in TanStack Query for caching.
+ * Fetches distinct tags from the server, wrapped in TanStack Query for caching.
  */
 import { useQuery } from '@tanstack/react-query';
 
-import { type Todo } from '@eddo/core-client';
-import { usePouchDb } from '../pouch_db';
+import { fetchTags } from '../api/http';
 
 export interface TagsState {
   /** All unique tags from existing todos */
@@ -18,26 +17,14 @@ export interface TagsState {
 
 /**
  * Hook for fetching all existing tags for autocomplete.
- * Fetches only tag fields to avoid rebuilding a JavaScript MapReduce index after sync.
  * Results remain cached during sync and refresh after their stale interval.
+ *
+ * @return tags state with sorted tag names, loading flag and error
  */
 export const useTags = (): TagsState => {
-  const { safeDb } = usePouchDb();
   const { data, isLoading, error } = useQuery({
     queryKey: ['tags'],
-    queryFn: async () => {
-      const todos = await safeDb.safeFind<Pick<Todo, 'tags'>>(
-        { version: 'alpha4' },
-        { fields: ['tags'], limit: 10000 },
-      );
-      const tags = todos
-        .filter((todo) => Array.isArray(todo.tags))
-        .flatMap((todo) => todo.tags)
-        .filter((tag) => tag && tag.trim())
-        .map((tag) => tag.trim());
-      return [...new Set(tags)].sort();
-    },
-    enabled: !!safeDb,
+    queryFn: fetchTags,
     staleTime: 5 * 60 * 1000,
   });
 

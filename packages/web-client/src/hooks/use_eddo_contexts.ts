@@ -1,11 +1,10 @@
 /**
  * React hook for context management and filtering.
- * Uses a projected Mango query, wrapped in TanStack Query for caching.
+ * Fetches distinct contexts from the server, wrapped in TanStack Query for caching.
  */
 import { useQuery } from '@tanstack/react-query';
 
-import { type Todo } from '@eddo/core-client';
-import { usePouchDb } from '../pouch_db';
+import { fetchContexts } from '../api/http';
 
 export interface EddoContextsState {
   /** All unique contexts from existing todos */
@@ -18,25 +17,14 @@ export interface EddoContextsState {
 
 /**
  * Hook for fetching all existing contexts for filtering.
- * Fetches only context fields to avoid rebuilding a JavaScript MapReduce index after sync.
  * Results remain cached during sync and refresh after their stale interval.
+ *
+ * @return contexts state with sorted context names, loading flag and error
  */
 export const useEddoContexts = (): EddoContextsState => {
-  const { safeDb } = usePouchDb();
   const { data, isLoading, error } = useQuery({
     queryKey: ['contexts'],
-    queryFn: async () => {
-      const todos = await safeDb.safeFind<Pick<Todo, 'context'>>(
-        { version: 'alpha4' },
-        { fields: ['context'], limit: 10000 },
-      );
-      const contexts = todos
-        .map((todo) => todo.context)
-        .filter((context) => context && context.trim())
-        .map((context) => context.trim());
-      return [...new Set(contexts)].sort();
-    },
-    enabled: !!safeDb,
+    queryFn: fetchContexts,
     staleTime: 5 * 60 * 1000,
   });
 

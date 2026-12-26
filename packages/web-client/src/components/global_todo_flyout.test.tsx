@@ -3,10 +3,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom';
 import { act, render, screen } from '@testing-library/react';
 import { type FC, type ReactNode } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TodoFlyoutProvider, useTodoFlyoutContext } from '../hooks/use_todo_flyout';
-import { PouchDbContext, type PouchDbContextType } from '../pouch_db_types';
 
 import { GlobalTodoFlyout } from './global_todo_flyout';
 
@@ -16,22 +15,7 @@ vi.mock('./todo_flyout', () => ({
     show ? <div data-testid="todo-flyout">{todo.title}</div> : null,
 }));
 
-const mockPouchDbContext = {
-  safeDb: {
-    safeGet: vi.fn(),
-    safePut: vi.fn(),
-    safeRemove: vi.fn(),
-    safeAllDocs: vi.fn(),
-    safeBulkDocs: vi.fn(),
-    safeQuery: vi.fn(),
-    safeFind: vi.fn(),
-  },
-  changes: vi.fn(),
-  sync: vi.fn(),
-  healthMonitor: {} as PouchDbContextType['healthMonitor'],
-  rawDb: { name: 'test-db' } as unknown as PouchDB.Database,
-  attachmentsDb: { name: 'test-attachments-db' } as unknown as PouchDB.Database,
-} as PouchDbContextType;
+const fetchMock = vi.fn();
 
 const createTestQueryClient = () =>
   new QueryClient({
@@ -48,9 +32,7 @@ const TestWrapper: FC<TestWrapperProps> = ({ children }) => {
   const queryClient = createTestQueryClient();
   return (
     <QueryClientProvider client={queryClient}>
-      <PouchDbContext.Provider value={mockPouchDbContext}>
-        <TodoFlyoutProvider>{children}</TodoFlyoutProvider>
-      </PouchDbContext.Provider>
+      <TodoFlyoutProvider>{children}</TodoFlyoutProvider>
     </QueryClientProvider>
   );
 };
@@ -66,6 +48,16 @@ const OpenTodoTrigger: FC<{ todo: Todo }> = ({ todo }) => {
 };
 
 describe('GlobalTodoFlyout', () => {
+  beforeEach(() => {
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValue(new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   const mockTodo: Todo = {
     _id: '2026-01-07T11:00:00.000Z',
     _rev: '1-abc',

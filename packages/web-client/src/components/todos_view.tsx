@@ -11,9 +11,7 @@ import {
 } from 'react-icons/hi';
 
 import type { AssistantSidebarState } from '../hooks/use_assistant_sidebar';
-import type { useDatabaseHealth } from '../hooks/use_database_health';
 import { AuditSidebar } from './audit_sidebar';
-import { HealthIndicatorPopover } from './health_indicator_popover';
 import { SearchPopover } from './search_popover';
 
 // Lazy load ChatSidebar - it's heavy due to @assistant-ui dependencies
@@ -75,8 +73,6 @@ const IconButton: FC<{
 
 interface HeaderProps {
   isAuthenticated: boolean;
-  databaseName: string;
-  healthCheck: ReturnType<typeof useDatabaseHealth>['healthCheck'];
   onShowChat: () => void;
   onShowProfile: () => void;
   onLogout: () => void;
@@ -115,8 +111,6 @@ const AccountActions: FC<AccountActionsProps> = ({ onLogout, onShowProfile }) =>
 /** Header with navigation buttons */
 const Header: FC<HeaderProps> = ({
   isAuthenticated,
-  databaseName,
-  healthCheck,
   onShowChat,
   onShowProfile,
   onLogout,
@@ -135,7 +129,6 @@ const Header: FC<HeaderProps> = ({
       {isAuthenticated && (
         <>
           <SearchPopover onSelectTodo={onSelectTodo} />
-          <HealthIndicatorPopover databaseName={databaseName} healthCheck={healthCheck} />
           <AssistantToggle {...assistantSidebar} />
           <IconButton
             isActive={showChatSidebar}
@@ -171,8 +164,6 @@ export interface TodosViewProps {
   assistantSidebar: AssistantSidebarState;
   chatSidebar: ChatSidebarState;
   onExpandChat: () => void;
-  databaseName: string;
-  healthCheck: ReturnType<typeof useDatabaseHealth>['healthCheck'];
   onSelectTodo: (todoId: string) => void;
 }
 
@@ -238,15 +229,11 @@ export const TodosView: FC<TodosViewProps> = (props) => {
     assistantSidebar,
     chatSidebar,
     onExpandChat,
-    databaseName,
-    healthCheck,
     onSelectTodo,
   } = props;
 
   const headerProps: HeaderProps = {
     isAuthenticated,
-    databaseName,
-    healthCheck,
     onShowChat,
     onShowProfile,
     onLogout: logout,

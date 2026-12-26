@@ -3,7 +3,7 @@
  */
 import { useEffect, useState, type FC } from 'react';
 
-import { usePouchDb } from '../pouch_db';
+import { fetchAttachmentFile } from '../api/attachments_api';
 
 /** Props for AttachmentImage component */
 export interface AttachmentImageProps {
@@ -57,7 +57,6 @@ const ErrorPlaceholder: FC<{ error: string; className?: string }> = ({ error, cl
 
 /** Hook to load attachment blob and create object URL */
 function useAttachmentImage(docId: string) {
-  const { attachmentsDb } = usePouchDb();
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(!!docId);
@@ -78,9 +77,9 @@ function useAttachmentImage(docId: string) {
       try {
         setIsLoading(true);
         setError(null);
-        const blob = await attachmentsDb.getAttachment(docId, 'file');
+        const blob = await fetchAttachmentFile(docId);
         if (cancelled) return;
-        objectUrl = URL.createObjectURL(blob as Blob);
+        objectUrl = URL.createObjectURL(blob);
         setImageUrl(objectUrl);
       } catch (err) {
         if (cancelled) return;
@@ -96,13 +95,13 @@ function useAttachmentImage(docId: string) {
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [attachmentsDb, docId]);
+  }, [docId]);
 
   return { imageUrl, error, isLoading };
 }
 
 /**
- * Displays an image attachment from the attachments database.
+ * Displays an image attachment from the server attachments API.
  * Fetches the blob lazily and creates an object URL for display.
  */
 export const AttachmentImage: FC<AttachmentImageProps> = ({
@@ -141,7 +140,6 @@ export function useAttachmentUrl(docId: string): {
   isLoading: boolean;
   error: string | null;
 } {
-  const { attachmentsDb } = usePouchDb();
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(!!docId);
@@ -162,9 +160,9 @@ export function useAttachmentUrl(docId: string): {
       try {
         setIsLoading(true);
         setError(null);
-        const blob = await attachmentsDb.getAttachment(docId, 'file');
+        const blob = await fetchAttachmentFile(docId);
         if (cancelled) return;
-        objectUrl = URL.createObjectURL(blob as Blob);
+        objectUrl = URL.createObjectURL(blob);
         setUrl(objectUrl);
       } catch (err) {
         if (cancelled) return;
@@ -180,7 +178,7 @@ export function useAttachmentUrl(docId: string): {
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [attachmentsDb, docId]);
+  }, [docId]);
 
   return { url, isLoading, error };
 }

@@ -63,10 +63,10 @@ const mergeAuditEntries = (todoLinked: AuditEntry[], sseStream: AuditEntry[]): A
 };
 
 /** Fetch and merge audit entries from todo-linked and stream sources */
-const useMergedAuditEntries = (todos: Todo[], isInitialized: boolean): AuditEntry[] => {
+const useMergedAuditEntries = (todos: Todo[]): AuditEntry[] => {
   const { entries: todoLinkedEntries } = useAuditForTodos({
     todos,
-    enabled: isInitialized && todos.length > 0,
+    enabled: todos.length > 0,
   });
   const sseStreamBuckets = useAuditLogEntriesBySource();
   const sseStreamEntries = useMemo(() => aggregateEntries(sseStreamBuckets), [sseStreamBuckets]);
@@ -80,7 +80,6 @@ const useMergedAuditEntries = (todos: Todo[], isInitialized: boolean): AuditEntr
 interface GraphStatusParams {
   displayTodos: Todo[];
   isLoading: boolean;
-  isInitialized: boolean;
   isFetched: boolean;
   selectedTags: string[];
   selectedContexts: string[];
@@ -90,11 +89,7 @@ interface GraphStatusParams {
 
 /** Compute derived state for empty/filter status */
 const computeGraphStatus = (params: GraphStatusParams) => ({
-  hasNoTodos:
-    params.displayTodos.length === 0 &&
-    !params.isLoading &&
-    params.isInitialized &&
-    params.isFetched,
+  hasNoTodos: params.displayTodos.length === 0 && !params.isLoading && params.isFetched,
   hasActiveFilters:
     params.selectedTags.length > 0 ||
     params.selectedContexts.length > 0 ||
@@ -208,7 +203,7 @@ export const resolveGraphDateRange = (
 };
 
 /** Build graph scope from filters and board data */
-const useGraphScope = (props: TodoGraphDataProps, isInitialized: boolean): GraphScope => {
+const useGraphScope = (props: TodoGraphDataProps): GraphScope => {
   const {
     currentDate,
     selectedTags,
@@ -227,7 +222,6 @@ const useGraphScope = (props: TodoGraphDataProps, isInitialized: boolean): Graph
   const boardData = useTodoBoardData({
     startDate: dateRange.startDate,
     endDate: dateRange.endDate,
-    isInitialized,
   });
   useOutdatedTodos(boardData.outdatedTodosMemo);
 
@@ -255,11 +249,9 @@ const useGraphScope = (props: TodoGraphDataProps, isInitialized: boolean): Graph
 /** Build filtered graph data for TodoGraph */
 export const useGraphData = (
   props: TodoGraphDataProps,
-  isInitialized: boolean,
-  error: DatabaseError | null,
 ): GraphDataResult & ReturnType<typeof useTodoBoardData> => {
-  const scope = useGraphScope(props, isInitialized);
-  const auditEntries = useMergedAuditEntries(scope.displayTodos, isInitialized);
+  const scope = useGraphScope(props);
+  const auditEntries = useMergedAuditEntries(scope.displayTodos);
 
   const nodes = useMemo(
     () => createGraphNodes(scope.displayTodos, auditEntries, scope.dependencyRootTodoId),
@@ -273,7 +265,6 @@ export const useGraphData = (
   const { hasNoTodos, hasActiveFilters } = computeGraphStatus({
     displayTodos: scope.displayTodos,
     isLoading: scope.boardData.isLoading,
-    isInitialized,
     isFetched: scope.boardData.todosQuery.isFetched,
     selectedTags: scope.selectedTags,
     selectedContexts: scope.selectedContexts,
@@ -285,7 +276,7 @@ export const useGraphData = (
     ...scope.boardData,
     nodes,
     edges,
-    displayError: error || (scope.boardData.queryError as DatabaseError | null),
+    displayError: scope.boardData.queryError as DatabaseError | null,
     hasNoTodos,
     hasActiveFilters,
   };

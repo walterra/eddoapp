@@ -1,5 +1,5 @@
 /**
- * Attachment utilities for CouchDB/PouchDB attachment management.
+ * Attachment utilities for CouchDB attachment management.
  * Handles naming conventions, validation, and parsing for todo attachments.
  */
 

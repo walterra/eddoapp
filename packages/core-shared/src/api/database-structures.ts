@@ -17,7 +17,7 @@ export interface IndexDefinition {
 
 /**
  * Design documents required for todo functionality
- * Used by both client (PouchDB) and server (CouchDB) setup
+ * Used by the server-side user database setup
  *
  * PERFORMANCE NOTE: Views emit minimal data (IDs only or small metadata).
  * Use `include_docs: true` in queries to fetch full documents.
@@ -118,7 +118,7 @@ export const DESIGN_DOCS: DesignDocument[] = [
 
 /**
  * Required indexes for efficient querying
- * These Mango indexes work with both PouchDB and CouchDB
+ * These Mango indexes run against the user's CouchDB database
  */
 export const REQUIRED_INDEXES: IndexDefinition[] = [
   {

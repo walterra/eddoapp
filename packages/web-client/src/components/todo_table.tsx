@@ -4,11 +4,9 @@
 import { type DatabaseError } from '@eddo/core-client';
 import { type FC, useCallback, useState } from 'react';
 
-import { usePouchDb } from '../pouch_db';
 import { DatabaseErrorFallback } from './database_error_fallback';
 import { DatabaseErrorMessage } from './database_error_message';
 import { EmptyState } from './empty_state';
-import { useDbInitialization } from './todo_board_state';
 import { TodoGraph } from './todo_graph';
 import { LoadingSpinner, TodoTableContent } from './todo_table_content';
 import { type TodoTableData, type TodoTableProps, useTableData } from './todo_table_data';
@@ -88,9 +86,8 @@ const TableMainContent: FC<TableMainContentProps> = ({
 );
 
 export const TodoTable: FC<TodoTableProps> = (props) => {
-  const { safeDb, rawDb } = usePouchDb();
-  const { error, setError, isInitialized } = useDbInitialization(safeDb, rawDb);
-  const data = useTableData(props, isInitialized, error);
+  // Server guarantees the schema; queries always run.
+  const data = useTableData(props);
   const [dependencyRootTodoId, setDependencyRootTodoId] = useState<string | null>(null);
 
   const handleShowDependencies = useCallback(
@@ -99,10 +96,9 @@ export const TodoTable: FC<TodoTableProps> = (props) => {
   );
   const handleBackToTable = useCallback(() => setDependencyRootTodoId(null), []);
   const handleRetry = useCallback(() => {
-    setError(null);
     data.todosQuery.refetch();
     data.activitiesQuery.refetch();
-  }, [setError, data.todosQuery, data.activitiesQuery]);
+  }, [data.todosQuery, data.activitiesQuery]);
 
   if (data.displayError && data.todos.length === 0 && !data.isLoading) {
     return <TableErrorFallback error={data.displayError} onRetry={handleRetry} />;
@@ -126,7 +122,7 @@ export const TodoTable: FC<TodoTableProps> = (props) => {
     <TableMainContent
       currentDate={props.currentDate}
       data={data}
-      onDismissError={() => setError(null)}
+      onDismissError={handleRetry}
       onShowDependencies={handleShowDependencies}
       selectedColumns={props.selectedColumns}
     />

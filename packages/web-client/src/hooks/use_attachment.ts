@@ -1,6 +1,6 @@
 /**
- * Hook for managing attachments in the separate attachments database.
- * Attachments are stored as independent documents, decoupled from todo updates.
+ * Hook for managing attachments stored in the server-side attachments database.
+ * Attachment documents are independent of todo updates.
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
@@ -14,7 +14,12 @@ import {
   type AttachmentValidationResult,
 } from '@eddo/core-shared';
 
-import { usePouchDb } from '../pouch_db';
+import {
+  deleteAttachment as deleteAttachmentFile,
+  listAttachmentDocs as fetchAttachmentDocs,
+  fetchAttachmentFile,
+  uploadAttachment as uploadAttachmentFile,
+} from '../api/attachments_api';
 import { generateHashedFilename } from '../utils/file_hash';
 import { compressImage } from '../utils/image_compression';
 
@@ -62,8 +67,16 @@ export interface GetAttachmentParams {
   docId: string;
 }
 
+/** Prepared upload file with hashed name and compression metadata */
+interface PreparedFile {
+  file: File;
+  originalName: string;
+  wasCompressed: boolean;
+  originalSize?: number;
+}
+
 /** Compresses file if enabled and generates hashed filename */
-async function prepareFileForUpload(file: File, autoCompress: boolean) {
+async function prepareFileForUpload(file: File, autoCompress: boolean): Promise<PreparedFile> {
   // First compress if needed
   const compressed = autoCompress ? await compressImage(file) : { file, wasCompressed: false };
 
@@ -83,63 +96,16 @@ async function prepareFileForUpload(file: File, autoCompress: boolean) {
   };
 }
 
-interface SaveAttachmentParams {
-  db: PouchDB.Database;
-  todoId: string;
-  type: AttachmentType;
-  file: File;
-  noteId?: string;
-}
-
-/** Creates and saves attachment document */
-async function saveAttachmentDoc(
-  params: SaveAttachmentParams,
-): Promise<{ docId: string; rev: string }> {
-  const { db, todoId, type, file, noteId } = params;
-  const docId = buildAttachmentDocId(todoId, type, file.name, noteId);
-
-  const attachmentDoc: AttachmentDoc = {
-    _id: docId,
-    todoId,
-    type,
-    noteId,
-    filename: file.name,
-    contentType: file.type,
-    size: file.size,
-    createdAt: new Date().toISOString(),
-  };
-
-  // Check for existing doc
-  try {
-    const existing = await db.get(docId);
-    attachmentDoc._rev = existing._rev;
-  } catch {
-    // New document
-  }
-
-  const putResult = await db.put(attachmentDoc);
-  return { docId, rev: putResult.rev };
-}
-
 /** Creates upload mutation for attachments with auto-compression */
-function useUploadMutation(
-  attachmentsDb: PouchDB.Database,
-  queryClient: ReturnType<typeof useQueryClient>,
-) {
+function useUploadMutation(queryClient: ReturnType<typeof useQueryClient>) {
   return useMutation<UploadAttachmentResult, Error, UploadAttachmentParams>({
     mutationFn: async ({ todoId, file, type, noteId, autoCompress = true }) => {
       const prepared = await prepareFileForUpload(file, autoCompress);
       const validation = validateAttachment(prepared.file.size, prepared.file.type);
       if (!validation.valid) throw new Error(validation.error);
 
-      const { docId, rev } = await saveAttachmentDoc({
-        db: attachmentsDb,
-        todoId,
-        type,
-        file: prepared.file,
-        noteId,
-      });
-      await attachmentsDb.putAttachment(docId, 'file', rev, prepared.file, prepared.file.type);
+      const docId = buildAttachmentDocId(todoId, type, prepared.file.name, noteId);
+      await uploadAttachmentFile({ docId, todoId, type, noteId, file: prepared.file });
 
       return {
         docId,
@@ -156,82 +122,58 @@ function useUploadMutation(
 }
 
 /** Creates delete mutation for attachments */
-function useDeleteMutation(
-  attachmentsDb: PouchDB.Database,
-  queryClient: ReturnType<typeof useQueryClient>,
-) {
+function useDeleteMutation(queryClient: ReturnType<typeof useQueryClient>) {
   return useMutation<void, Error, DeleteAttachmentParams>({
     mutationFn: async ({ docId }) => {
-      const doc = await attachmentsDb.get(docId);
-      await attachmentsDb.remove(doc);
+      await deleteAttachmentFile(docId);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['attachments'] }),
   });
 }
 
 /** Hook for fetching and listing attachments */
-function useAttachmentQueries(attachmentsDb: PouchDB.Database) {
-  const getAttachment = useCallback(
-    async ({ docId }: GetAttachmentParams): Promise<Blob> => {
-      return (await attachmentsDb.getAttachment(docId, 'file')) as Blob;
-    },
-    [attachmentsDb],
-  );
+function useAttachmentQueries() {
+  const getAttachment = useCallback(async ({ docId }: GetAttachmentParams): Promise<Blob> => {
+    return fetchAttachmentFile(docId);
+  }, []);
 
-  const listAttachments = useCallback(
-    async (todoId: string): Promise<readonly string[]> => {
-      const result = await attachmentsDb.allDocs({
-        startkey: `${todoId}/`,
-        endkey: `${todoId}/\ufff0`,
-        include_docs: false,
-      });
-      return result.rows.map((row) => row.id);
-    },
-    [attachmentsDb],
-  );
+  const listAttachments = useCallback(async (todoId: string): Promise<readonly string[]> => {
+    const docs = await fetchAttachmentDocs(todoId);
+    return docs.map((doc) => doc._id);
+  }, []);
 
   const listAttachmentDocs = useCallback(
-    async (todoId: string): Promise<readonly AttachmentDoc[]> => {
-      const result = await attachmentsDb.allDocs<AttachmentDoc>({
-        startkey: `${todoId}/`,
-        endkey: `${todoId}/\ufff0`,
-        include_docs: true,
-      });
-      return result.rows.map((row) => row.doc!).filter(Boolean);
-    },
-    [attachmentsDb],
+    async (todoId: string): Promise<readonly AttachmentDoc[]> => fetchAttachmentDocs(todoId),
+    [],
   );
 
   return { getAttachment, listAttachments, listAttachmentDocs };
 }
 
 /**
- * Hook for managing PouchDB attachments in a separate database.
+ * Hook for managing attachments stored server-side.
  * Provides upload (with auto-compression), delete, get, and list operations.
  */
 export function useAttachment() {
-  const { attachmentsDb } = usePouchDb();
   const queryClient = useQueryClient();
 
-  const uploadMutation = useUploadMutation(attachmentsDb, queryClient);
-  const deleteMutation = useDeleteMutation(attachmentsDb, queryClient);
-  const { getAttachment, listAttachments, listAttachmentDocs } =
-    useAttachmentQueries(attachmentsDb);
+  const uploadMutation = useUploadMutation(queryClient);
+  const deleteMutation = useDeleteMutation(queryClient);
+  const { getAttachment, listAttachments, listAttachmentDocs } = useAttachmentQueries();
 
   const deleteAllForTodo = useCallback(
     async (todoId: string): Promise<void> => {
       const docIds = await listAttachments(todoId);
       for (const docId of docIds) {
         try {
-          const doc = await attachmentsDb.get(docId);
-          await attachmentsDb.remove(doc);
+          await deleteAttachmentFile(docId);
         } catch {
           // Ignore individual deletion errors
         }
       }
       queryClient.invalidateQueries({ queryKey: ['attachments'] });
     },
-    [attachmentsDb, listAttachments, queryClient],
+    [listAttachments, queryClient],
   );
 
   const validate = useCallback((file: File): AttachmentValidationResult => {

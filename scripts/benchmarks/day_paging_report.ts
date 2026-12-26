@@ -13,7 +13,6 @@ export interface BenchmarkFailure {
 export interface PagingReport {
   commit: string;
   headed: boolean;
-  warmupMode: string;
   profile: DayPagingProfile;
   fixtureHash: string;
   browserVersion: string;
@@ -70,12 +69,12 @@ export function writeReport(directory: string, report: PagingReport): void {
 <style>body{font:16px system-ui;max-width:1200px;margin:40px auto;padding:16px}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:8px;border-bottom:1px solid #ddd}pre{white-space:pre-wrap}</style>
 <h1>Click → populated todo view</h1>
 <p>Telemetry: ${report.telemetry ? 'enabled — instrumented run, not an untraced baseline' : 'disabled'}. Run ID: ${escapeHtml(report.runId)}.</p>
-<p>Background scenario: ${escapeHtml(report.background)}. Server writes run independently of browser commands; see per-view background.json for acknowledged and verified client revisions. RSS additions stay outside the measured date range; visible updates preserve IDs and due dates. Preparation version ${report.preparationVersion}: bootstrap mode initializes the existing production indexes before measurement; replication mode retains application-mounted setup.</p>
+<p>Background scenario: ${escapeHtml(report.background)}. Server writes run independently of browser commands; see per-view background.json for acknowledged and verified server revisions. RSS additions stay outside the measured date range; visible updates preserve IDs and due dates. Preparation version ${report.preparationVersion}.</p>
 <p>Status: ${report.failures.length ? 'INCOMPLETE — failures excluded from latency percentiles; inspect diagnostics' : 'complete'}. Expected ${report.expectedClicksPerView} clicks per view.</p>
 ${report.failures.map((failure) => `<pre>${escapeHtml(failure.view)}: ${escapeHtml(failure.message)}</pre>`).join('')}
 <p>Each timing starts in the paging button click handler and ends after the requested date and exact expected todo IDs are committed, loading/placeholder state has cleared, and two animation frames have elapsed. Includes view query and rendering work. Not INP or guaranteed paint timing.</p>
 <p>${report.profile.calibration ? 'Calibrated to read-only reference aggregates; see calibration.json for matched dimensions and limitations.' : 'Provisional workload: not calibrated to a reference account.'}</p>
-<p>Preparation mode: ${escapeHtml(report.warmupMode)}. Fresh browser sessions per view; initial replication excluded. Production frontend and real CouchDB with a reduced backend using production auth/database proxy routes.</p>
+<p>Fresh browser sessions per view. Production frontend fetching over REST and real CouchDB with a reduced backend using production auth routes.</p>
 <h2>Timing comparison (milliseconds)</h2><table><tr><th>View</th><th>Direction</th><th>Days</th><th>N</th><th>Min</th><th>Median</th><th>p75</th><th>p90</th><th>p95</th><th>Max</th></tr>${summaryRows(summaries)}</table>
 <p>Percentiles describe the observed sequential daily clicks, not independent trials or field-user percentiles. Populated and empty days are separated. Reverse paging measures revisits, not guaranteed cache hits.</p>
 <h2>Latency distribution</h2>${buckets}

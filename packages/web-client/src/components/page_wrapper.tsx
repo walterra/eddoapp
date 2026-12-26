@@ -4,10 +4,8 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type FC } from 'react';
 
 import { useAssistantSidebar } from '../hooks/use_assistant_sidebar';
-import { useDatabaseHealth } from '../hooks/use_database_health';
 import { useProfile } from '../hooks/use_profile';
 import { useTodoFlyoutContext } from '../hooks/use_todo_flyout';
-import { usePouchDb } from '../pouch_db';
 import { TodosView } from './todos_view';
 import { UserProfile } from './user_profile';
 
@@ -141,14 +139,11 @@ function useChatNavigation(
 
 /** Main page wrapper component */
 export const PageWrapper: FC<PageWrapperProps> = ({ children, logout, isAuthenticated }) => {
-  const { healthCheck } = useDatabaseHealth();
-  const { rawDb } = usePouchDb();
   const [currentView, setCurrentView] = useState<AppView>('todos');
   const activitySidebar = useActivitySidebar();
   const chatSidebar = useChatSidebar();
   const assistantSidebar = useAssistantSidebar();
   const { openTodoById } = useTodoFlyoutContext();
-  const databaseName = rawDb.name;
   const chatNav = useChatNavigation(chatSidebar, setCurrentView);
 
   const handleSelectTodo = useCallback(
@@ -180,8 +175,6 @@ export const PageWrapper: FC<PageWrapperProps> = ({ children, logout, isAuthenti
       activitySidebar={activitySidebar}
       assistantSidebar={assistantSidebar}
       chatSidebar={chatSidebar}
-      databaseName={databaseName}
-      healthCheck={healthCheck}
       isAuthenticated={isAuthenticated}
       logout={logout}
       onExpandChat={chatNav.handleExpandChat}

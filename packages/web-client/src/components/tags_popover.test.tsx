@@ -3,11 +3,9 @@
  */
 import '@testing-library/jest-dom';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import '../test-polyfill';
-import { createTestPouchDb, destroyTestPouchDb } from '../test-setup';
-import { createTestTodo, renderWithPouchDb } from '../test-utils';
+import { createTestTodo, renderWithProviders } from '../test-utils';
 import { TagsPopover } from './tags_popover';
 
 // Mock the useTags hook
@@ -59,16 +57,22 @@ vi.mock('./tags_popover_input', () => ({
   ),
 }));
 
-describe('TagsPopover', () => {
-  let testDb: ReturnType<typeof createTestPouchDb>;
-
-  beforeEach(() => {
-    testDb = createTestPouchDb();
-    vi.clearAllMocks();
+/** Creates a successful JSON fetch response */
+const jsonResponse = (body: unknown): Response =>
+  new Response(JSON.stringify(body), {
+    headers: { 'Content-Type': 'application/json' },
+    status: 200,
   });
 
-  afterEach(async () => {
-    await destroyTestPouchDb(testDb.db);
+/** Returns PUT calls to the todo API from a fetch mock */
+const putCalls = (fetchMock: ReturnType<typeof vi.fn>): string[] =>
+  fetchMock.mock.calls
+    .filter(([, init]) => (init as RequestInit | undefined)?.method === 'PUT')
+    .map(([, init]) => String((init as RequestInit).body));
+
+describe('TagsPopover', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
   });
 
   describe('rendering', () => {
@@ -79,7 +83,7 @@ describe('TagsPopover', () => {
         tags: ['work', 'urgent'],
       };
 
-      renderWithPouchDb(<TagsPopover todo={todo} />, { testDb: testDb.contextValue });
+      renderWithProviders(<TagsPopover todo={todo} />);
 
       expect(screen.getByText('work')).toBeInTheDocument();
       expect(screen.getByText('urgent')).toBeInTheDocument();
@@ -92,7 +96,7 @@ describe('TagsPopover', () => {
         tags: [],
       };
 
-      renderWithPouchDb(<TagsPopover todo={todo} />, { testDb: testDb.contextValue });
+      renderWithProviders(<TagsPopover todo={todo} />);
 
       expect(screen.getByText('Add tags...')).toBeInTheDocument();
     });
@@ -104,7 +108,7 @@ describe('TagsPopover', () => {
         tags: ['tag1', 'tag2', 'tag3', 'tag4', 'tag5'],
       };
 
-      renderWithPouchDb(<TagsPopover todo={todo} />, { testDb: testDb.contextValue });
+      renderWithProviders(<TagsPopover todo={todo} />);
 
       expect(screen.getByText('tag1')).toBeInTheDocument();
       expect(screen.getByText('tag2')).toBeInTheDocument();
@@ -121,7 +125,7 @@ describe('TagsPopover', () => {
         tags: ['work'],
       };
 
-      renderWithPouchDb(<TagsPopover todo={todo} />, { testDb: testDb.contextValue });
+      renderWithProviders(<TagsPopover todo={todo} />);
 
       const trigger = screen.getByTitle('Edit tags');
       fireEvent.click(trigger);
@@ -138,7 +142,7 @@ describe('TagsPopover', () => {
         tags: ['work'],
       };
 
-      renderWithPouchDb(<TagsPopover todo={todo} />, { testDb: testDb.contextValue });
+      renderWithProviders(<TagsPopover todo={todo} />);
 
       const trigger = screen.getByTitle('Edit tags');
       fireEvent.click(trigger);
@@ -155,18 +159,17 @@ describe('TagsPopover', () => {
     });
 
     it('should call mutation when tags change on close', async () => {
-      const safePutSpy = vi.spyOn(testDb.contextValue.safeDb, 'safePut').mockResolvedValue({
-        _id: '2025-01-15T10:00:00.000Z',
-        _rev: '2-def',
-      } as never);
-
       const todo = {
         ...createTestTodo({ _id: '2025-01-15T10:00:00.000Z' }),
         _rev: '1-abc',
         tags: ['work'],
       };
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValue(jsonResponse({ ...todo, tags: ['work', 'newtag'] }));
+      vi.stubGlobal('fetch', fetchMock);
 
-      renderWithPouchDb(<TagsPopover todo={todo} />, { testDb: testDb.contextValue });
+      renderWithProviders(<TagsPopover todo={todo} />);
 
       const trigger = screen.getByTitle('Edit tags');
       fireEvent.click(trigger);
@@ -183,24 +186,22 @@ describe('TagsPopover', () => {
       fireEvent.keyDown(document, { key: 'Escape' });
 
       await waitFor(() => {
-        expect(safePutSpy).toHaveBeenCalledWith(
-          expect.objectContaining({
-            tags: ['work', 'newtag'],
-          }),
-        );
+        const bodies = putCalls(fetchMock);
+        expect(bodies).toHaveLength(1);
+        expect(JSON.parse(bodies[0]!)).toMatchObject({ tags: ['work', 'newtag'] });
       });
     });
 
     it('should not save if tags unchanged', async () => {
-      const safePutSpy = vi.spyOn(testDb.contextValue.safeDb, 'safePut');
-
       const todo = {
         ...createTestTodo({ _id: '2025-01-15T10:00:00.000Z' }),
         _rev: '1-abc',
         tags: ['work'],
       };
+      const fetchMock = vi.fn().mockResolvedValue(jsonResponse(todo));
+      vi.stubGlobal('fetch', fetchMock);
 
-      renderWithPouchDb(<TagsPopover todo={todo} />, { testDb: testDb.contextValue });
+      renderWithProviders(<TagsPopover todo={todo} />);
 
       const trigger = screen.getByTitle('Edit tags');
       fireEvent.click(trigger);
@@ -216,8 +217,8 @@ describe('TagsPopover', () => {
         expect(screen.queryByTestId('inline-tag-input')).not.toBeInTheDocument();
       });
 
-      // Should not have called safePut since tags didn't change
-      expect(safePutSpy).not.toHaveBeenCalled();
+      // No todo update should have been sent since tags didn't change
+      expect(putCalls(fetchMock)).toHaveLength(0);
     });
   });
 });

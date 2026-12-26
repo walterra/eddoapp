@@ -38,16 +38,10 @@ For reference date `2026-10-05`, the initial day is `2026-07-05`, followed by 92
 Kanban and table use fresh browser sessions and identical fixture data.
 Database preparation and application warm-up are excluded from paging timings.
 
-Default `--warmup-mode bootstrap` prepares the local database before mounting the application,
-using one-shot 500-document replication batches and establishing both push/pull checkpoints.
-Preparation version 2 also initializes the existing production design documents and Mango indexes.
-Table-only sessions otherwise lack indexes normally initialized by kanban.
-Measured paging retains the application's normal live-sync settings.
-Version 1 prepared documents in roughly four seconds. Version 2 prepared documents and indexes in roughly twelve seconds.
-The application then requires three consecutive idle query observations before measured clicks.
-
-Use `--warmup-mode replication` to retain the slow first-run application synchronization path for diagnostics.
-The report records the preparation mode and version. Compare runs with identical preparation.
+Server-side seeding prepares the fixture data in CouchDB; the application fetches todos from the
+server REST APIs after authenticating in-browser.
+The report records the preparation version. Compare runs with identical preparation.
+The application requires three consecutive idle query observations before measured clicks.
 
 ```bash
 # Both views, visible browser
@@ -99,7 +93,7 @@ Existing updates change titles and metadata, not IDs or due dates. RSS-style add
 This preserves the exact expected-ID contract. Visible additions and actual RSS fetching remain separate workloads.
 
 Read-only client diagnostics record local change arrival timestamps and revisions without document contents.
-Each acknowledged revision must match local PouchDB after paging. Visible updates also require rendered title verification.
+Each acknowledged revision must match server data after paging. Visible updates also require rendered title verification.
 Arrival timestamps measure local change notifications, not rendered update latency.
 Sustained writes can outlast the measured clicks; reports separate overlap counts from total verified writes.
 
@@ -110,8 +104,7 @@ Incomplete cases return a nonzero exit code. Their failed clicks are not latency
 Do not interpret incomplete-case percentiles as a successful workload result.
 
 The writer simulates server database ingestion, not RSS network fetching or scheduler internals.
-Catch-up cases pause browser replication, write the complete remote backlog, then resume replication immediately before paging.
-Sync control exists only in explicit benchmark sessions and does not change production sync settings.
+Catch-up cases write the complete remote backlog, then page immediately before measuring.
 
 ## Reports
 
@@ -121,7 +114,6 @@ Results appear in `benchmark-results/day-paging-<timestamp>/`:
 - `report.json`: raw samples, summaries, and environment/workload metadata.
 - `daily.csv`: per-click timing and todo-count data.
 - `calibration.json`: matched reference dimensions, document-size difference, and limitations.
-- Per-view `bootstrap.jsonl`, `warmup.jsonl`, and `application-warmup.jsonl`: preparation progress.
 - Per-view `samples.jsonl`: each measurement persisted before the next click.
 - `server.log`: isolated backend diagnostics.
 - Per-view failure snapshots and browser errors when a run fails.
@@ -147,20 +139,6 @@ It is not INP, guaranteed paint timing, or server durability.
 
 The current view loading state includes activity reads. Later background subtask-count updates are not included.
 The production prefetching behavior stays enabled.
-
-## Replication visibility
-
-Print document count, percentage, elapsed time, throughput, completed buffered database requests,
-and recent request paths every two seconds. Exclude design documents from the count.
-Exit when the expected count and final seeded document exist locally, then check view readiness.
-Reject replication stalled for 120 seconds. The default maximum duration is 900 seconds, not a fixed sleep:
-
-```bash
-pnpm benchmark:day-paging --headed --warmup-timeout 1200
-```
-
-Visible-content readiness has a separate 60-second timeout.
-Monitoring occurs outside measured paging timings and persists on failure.
 
 ## Calibration and limitations
 

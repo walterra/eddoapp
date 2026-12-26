@@ -12,9 +12,7 @@ import type { TimeTrackingStatus } from './components/time_tracking_filter';
 import { TodoFilters } from './components/todo_filters';
 import { createQueryClient } from './config/query_client';
 import { AuthProvider, useAuth } from './hooks/use_auth';
-import { useCouchDbSync } from './hooks/use_couchdb_sync';
 import { DatabaseChangesProvider } from './hooks/use_database_changes';
-import { useDatabaseHealth } from './hooks/use_database_health';
 import { useFilterPreferences } from './hooks/use_filter_preferences';
 import { HighlightProvider } from './hooks/use_highlight_context';
 import { usePreferencesStream } from './hooks/use_preferences_stream';
@@ -22,8 +20,6 @@ import { initializeTheme } from './hooks/use_theme';
 import { TodoFlyoutProvider } from './hooks/use_todo_flyout';
 import { UserTimeZoneProvider } from './hooks/use_user_timezone';
 import { useViewPreferences } from './hooks/use_view_preferences';
-import { createUserPouchDbContext } from './pouch_db';
-import { PouchDbContext } from './pouch_db_types';
 
 // Lazy load view components - loaded only when user navigates to that view
 const TodoBoard = lazy(() =>
@@ -36,19 +32,8 @@ const TodoGraph = lazy(() =>
   import('./components/todo_graph').then((m) => ({ default: m.TodoGraph })),
 );
 
-function CouchdbSyncProvider() {
-  useCouchDbSync();
-  return null;
-}
 function PreferencesStreamProvider() {
   usePreferencesStream();
-  return null;
-}
-function HealthMonitor() {
-  const { startMonitoring } = useDatabaseHealth();
-  useEffect(() => {
-    startMonitoring();
-  }, [startMonitoring]);
   return null;
 }
 
@@ -242,9 +227,7 @@ function AuthenticatedApp({
     <DatabaseChangesProvider>
       <HighlightProvider>
         <TodoFlyoutProvider>
-          <CouchdbSyncProvider />
           <PreferencesStreamProvider />
-          <HealthMonitor />
           <TodoApp logout={logout} />
         </TodoFlyoutProvider>
       </HighlightProvider>
@@ -255,28 +238,18 @@ function AuthenticatedApp({
 function EddoContent() {
   const { username, isAuthenticated, authenticate, register, logout, isAuthenticating } = useAuth();
 
-  // Create PouchDB context - recreated when username changes
-  // Note: We don't close the old database here because PouchDB handles
-  // multiple instances gracefully, and closing causes issues with in-flight operations
-  const pouchDbContext = useMemo(
-    () => (isAuthenticated && username ? createUserPouchDbContext(username) : null),
-    [isAuthenticated, username],
-  );
-
   // Recreate queryClient when username changes to clear cache between users
   const queryClient = useMemo(() => createQueryClient(), [username]);
 
   return (
     <QueryClientProvider client={queryClient}>
-      <PouchDbContext.Provider value={pouchDbContext}>
-        <AuthenticatedApp
-          authenticate={authenticate}
-          isAuthenticated={isAuthenticated}
-          isAuthenticating={isAuthenticating}
-          logout={logout}
-          register={register}
-        />
-      </PouchDbContext.Provider>
+      <AuthenticatedApp
+        authenticate={authenticate}
+        isAuthenticated={isAuthenticated}
+        isAuthenticating={isAuthenticating}
+        logout={logout}
+        register={register}
+      />
       <ReactQueryDevtools buttonPosition="bottom-left" initialIsOpen={false} />
     </QueryClientProvider>
   );

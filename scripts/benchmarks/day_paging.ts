@@ -6,12 +6,9 @@ import { createServer } from 'node:net';
 import { telemetryEnvironment, telemetryImports } from './benchmark_telemetry';
 import { getOptions, type BenchmarkOptions } from './day_paging_options';
 
-import { waitForBootstrap } from './day_paging_bootstrap';
 import { browser, type PagingSample } from './day_paging_browser';
 import { collectSamples } from './day_paging_collect';
-import { generateFixture } from './day_paging_fixture';
 import { writeReport, type BenchmarkFailure } from './day_paging_report';
-import { waitForReplication } from './day_paging_warmup';
 
 import { BENCHMARK_PASSWORD, resetBenchmarkDatabase, seedDatabase } from './day_paging_seed';
 
@@ -108,31 +105,15 @@ async function stopServer(child: ChildProcess | undefined): Promise<void> {
   });
 }
 
-/** Warms the real replicated browser database before measured navigation. */
+/** Opens the app in a fresh browser session and authenticates. */
 async function prepareBrowser(
   session: string,
   options: BenchmarkOptions,
   url: string,
 ): Promise<void> {
-  const docs = generateFixture(options.profile);
-  const warmup = {
-    session,
-    totalTodos: docs.length,
-    lastId: docs[docs.length - 1]._id,
-    directory: options.directory,
-    timeoutSeconds: options.warmupTimeout,
-  };
-  const firstUrl =
-    options.warmupMode === 'bootstrap'
-      ? `${url}/benchmark/bootstrap?telemetry=${options.telemetry ? '1' : '0'}&runId=${options.runId}&scenario=${options.background}`
-      : url;
-  browser(session, [...(options.headed ? ['--headed'] : []), 'open', firstUrl]);
+  browser(session, [...(options.headed ? ['--headed'] : []), 'open', url]);
   browser(session, ['set', 'viewport', '1440', '1000']);
-  if (options.warmupMode === 'bootstrap') {
-    await waitForBootstrap(warmup);
-    browser(session, ['open', url]);
-  } else authenticate(session, options);
-  await waitForReplication(warmup);
+  authenticate(session, options);
 }
 
 /** Saves failure evidence without replacing the original error. */
@@ -243,22 +224,10 @@ async function runViews(
   return results;
 }
 
-/** Builds preparation assets without changing the measured production frontend. */
-function buildBootstrap(options: BenchmarkOptions): void {
-  if (options.warmupMode !== 'bootstrap') return;
-  console.log('setup: building benchmark-only database preparation bundle');
-  execFileSync(
-    'pnpm',
-    ['exec', 'vite', 'build', '--config', 'scripts/benchmarks/browser_bootstrap.config.ts'],
-    { stdio: 'inherit' },
-  );
-}
-
 /** Runs a disposable CouchDB and browser benchmark, cleaning only owned resources. */
 async function main(): Promise<void> {
   const options = getOptions();
   const { profile, headed, directory, couchImage } = options;
-  buildBootstrap(options);
   console.log(`setup: starting ${couchImage}`);
   const container = await new CouchDBContainer(couchImage)
     .withUsername('admin')
@@ -279,7 +248,6 @@ async function main(): Promise<void> {
     writeReport(directory, {
       commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
       headed,
-      warmupMode: options.warmupMode,
       background: options.background,
       preparationVersion: 2,
       telemetry: options.telemetry,

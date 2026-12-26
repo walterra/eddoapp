@@ -16,7 +16,6 @@ import { jwt } from 'hono/jwt';
 import { logger as honoLogger } from 'hono/logger';
 import nano from 'nano';
 import path from 'path';
-
 import { assistantHttpBoundary } from './assistant/assistant_access';
 import { createAssistantRoutes } from './assistant/assistant_routes';
 import { createAssistantService } from './assistant/assistant_service';
@@ -29,18 +28,21 @@ import {
 } from './elasticsearch';
 import { createEmailSyncScheduler } from './email/sync-scheduler';
 import { createGithubSyncScheduler } from './github/sync-scheduler';
-import { attachmentsDbProxyRoutes } from './routes/attachments-db-proxy';
+import { attachmentsRoutes } from './routes/attachments';
 import { auditLogRoutes } from './routes/audit-log';
 import { authRoutes } from './routes/auth';
-import { dbProxyRoutes } from './routes/db-proxy';
+import { changesStreamRoutes } from './routes/changes-stream';
 import { emailRoutes } from './routes/email';
 import { graphvizLayoutRoutes } from './routes/graphviz-layout';
 import { rssRoutes } from './routes/rss';
 import { searchRoutes } from './routes/search';
 import { telemetryRoutes } from './routes/telemetry';
+import { todosRoutes } from './routes/todos';
 import { userRoutes } from './routes/users';
 import { createRssSyncScheduler } from './rss/sync-scheduler';
+import { createBootstrapUserDatabases } from './utils/bootstrap-user-databases';
 import { logger } from './utils/logger';
+import { createMigrateLegacyTodos } from './utils/migrate-legacy-todos';
 
 const app = new Hono();
 
@@ -90,12 +92,13 @@ app.use('/api/*', async (c, next) => {
   const jwtMiddleware = jwt({ secret: config.jwtSecret, alg: 'HS256' });
   return jwtMiddleware(c, next);
 });
-app.route('/api/db', dbProxyRoutes);
-app.route('/api/attachments-db', attachmentsDbProxyRoutes);
+app.route('/api/attachments', attachmentsRoutes);
+app.route('/api/changes', changesStreamRoutes);
 app.route('/api/users', userRoutes);
 app.route('/api/rss', rssRoutes);
 app.route('/api/audit-log', auditLogRoutes);
 app.route('/api/search', searchRoutes);
+app.route('/api/todos', todosRoutes);
 app.route('/api/graphviz', graphvizLayoutRoutes);
 
 // Chat service and routes
@@ -291,6 +294,16 @@ initializeDatabase().then(async () => {
   const couch = nano(env.COUCHDB_URL);
 
   initializeSyncSchedulers(couch);
+
+  // Idempotent schema bootstrap for existing users (design docs + Mango indexes),
+  // then legacy alpha1-alpha3 todo migration; both non-fatal
+  void createBootstrapUserDatabases()()
+    .catch((error) => logger.error({ error }, 'User database bootstrap pass failed'))
+    .then(() =>
+      createMigrateLegacyTodos()().catch((error) =>
+        logger.error({ error }, 'Legacy todo migration pass failed'),
+      ),
+    );
 
   // Initialize Elasticsearch sync (async, non-blocking)
   await initializeElasticsearchSync(couch);

@@ -10,7 +10,6 @@ const limits = {
   index: 1100,
   // Includes the React DOM renderer alongside React in the production bundle.
   'vendor-react': 210,
-  'vendor-pouchdb': 200,
   'vendor-ui': 100,
   'vendor-flowbite': 500,
   'vendor-floating': 500,

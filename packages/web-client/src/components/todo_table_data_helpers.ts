@@ -121,14 +121,10 @@ export const useFilteredData = (
 export const useTableFlags = (
   groupedByContext: Array<[string, Todo[]]>,
   boardData: ReturnType<typeof useTodoBoardData>,
-  isInitialized: boolean,
   filters: FilterParams,
 ) => {
   const hasNoTodos =
-    groupedByContext.length === 0 &&
-    !boardData.isLoading &&
-    isInitialized &&
-    boardData.todosQuery.isFetched;
+    groupedByContext.length === 0 && !boardData.isLoading && boardData.todosQuery.isFetched;
 
   const hasActiveFilters =
     filters.selectedTags.length > 0 ||

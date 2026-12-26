@@ -1,9 +1,6 @@
 // Re-export everything from core-shared
 export {
-  DEFAULT_HEALTH_CONFIG,
   DatabaseErrorType,
-  // Database monitoring
-  DatabaseHealthMonitor,
   DatabaseOperationError,
   buildAttachmentDocId,
   createAuditLogEntry,
@@ -87,10 +84,6 @@ export {
   type CustomMessage,
   type CustomMessageEntry,
   type DatabaseError,
-  type DatabaseHealthCheck,
-  type DatabaseHealthConfig,
-  type DatabaseHealthIssue,
-  type DatabaseHealthMetrics,
   type ImageContent,
   type LabelEntry,
   type LinkTelegramRequest,
@@ -183,7 +176,6 @@ export {
 } from './api/audit-service';
 export { createChatDatabase } from './api/chat-database';
 export { setupChatDesignDocuments } from './api/chat-design-docs';
-export { createDatabase, type DatabaseConfig, type DatabaseFactory } from './api/database-factory';
 export { UserRegistry, createTestUserRegistry, createUserRegistry } from './api/user-registry';
 
 // Server-specific utilities

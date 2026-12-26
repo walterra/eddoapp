@@ -2,16 +2,15 @@
  * Collapsible sidebar for displaying audit log entries.
  * Shows recent todo operations with real-time updates via SSE.
  */
-import { type Todo } from '@eddo/core-client';
 import { type FC, useCallback, useState } from 'react';
 import { BiCloud, BiEnvelope, BiGitBranch, BiGlobe, BiRss, BiTerminal } from 'react-icons/bi';
 
 import type { AuditAction, AuditLogAlpha1, AuditSource } from '@eddo/core-shared';
 
+import { fetchTodo } from '../api/http';
 import { useAuditLog } from '../hooks/use_audit_log_data';
 import { useSetHighlightedTodoId } from '../hooks/use_highlight_context';
 import { useTodoFlyoutContext } from '../hooks/use_todo_flyout';
-import { usePouchDb } from '../pouch_db';
 
 import { formatRelativeTime, getDeletedEntityIds, getEntryTitle } from './audit_sidebar_helpers';
 
@@ -196,14 +195,17 @@ export interface AuditSidebarProps {
 }
 
 const useAuditEntryClick = () => {
-  const { safeDb } = usePouchDb();
   const { openTodo } = useTodoFlyoutContext();
   return useCallback(
     async (entityId: string) => {
-      const todo = await safeDb.safeGet<Todo>(entityId);
-      if (todo) openTodo(todo);
+      try {
+        const todo = await fetchTodo(entityId);
+        openTodo(todo);
+      } catch {
+        // Entity no longer exists; ignore click
+      }
     },
-    [safeDb, openTodo],
+    [openTodo],
   );
 };
 
