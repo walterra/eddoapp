@@ -29,9 +29,11 @@ import {
 } from './elasticsearch';
 import { createEmailSyncScheduler } from './email/sync-scheduler';
 import { createGithubSyncScheduler } from './github/sync-scheduler';
+import { attachmentsRoutes } from './routes/attachments';
 import { attachmentsDbProxyRoutes } from './routes/attachments-db-proxy';
 import { auditLogRoutes } from './routes/audit-log';
 import { authRoutes } from './routes/auth';
+import { changesStreamRoutes } from './routes/changes-stream';
 import { dbProxyRoutes } from './routes/db-proxy';
 import { emailRoutes } from './routes/email';
 import { graphvizLayoutRoutes } from './routes/graphviz-layout';
@@ -41,6 +43,7 @@ import { telemetryRoutes } from './routes/telemetry';
 import { todosRoutes } from './routes/todos';
 import { userRoutes } from './routes/users';
 import { createRssSyncScheduler } from './rss/sync-scheduler';
+import { createBootstrapUserDatabases } from './utils/bootstrap-user-databases';
 import { logger } from './utils/logger';
 
 const app = new Hono();
@@ -93,6 +96,8 @@ app.use('/api/*', async (c, next) => {
 });
 app.route('/api/db', dbProxyRoutes);
 app.route('/api/attachments-db', attachmentsDbProxyRoutes);
+app.route('/api/attachments', attachmentsRoutes);
+app.route('/api/changes', changesStreamRoutes);
 app.route('/api/users', userRoutes);
 app.route('/api/rss', rssRoutes);
 app.route('/api/audit-log', auditLogRoutes);
@@ -293,6 +298,11 @@ initializeDatabase().then(async () => {
   const couch = nano(env.COUCHDB_URL);
 
   initializeSyncSchedulers(couch);
+
+  // Idempotent schema bootstrap for existing users (design docs + Mango indexes)
+  void createBootstrapUserDatabases()().catch((error) =>
+    logger.error({ error }, 'User database bootstrap pass failed'),
+  );
 
   // Initialize Elasticsearch sync (async, non-blocking)
   await initializeElasticsearchSync(couch);
