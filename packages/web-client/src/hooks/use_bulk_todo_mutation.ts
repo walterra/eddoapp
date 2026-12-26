@@ -1,10 +1,10 @@
 /**
- * Mutation hook for bulk updating multiple todos
+ * Mutation hook for bulk updating multiple todos via the server bulk endpoint.
  */
 import type { Todo } from '@eddo/core-shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { usePouchDb } from '../pouch_db';
+import { bulkUpdateTodos, type BulkUpdateResponse } from '../api/http';
 import { recentMutations } from './use_recent_mutations';
 import {
   rollbackCache,
@@ -13,9 +13,18 @@ import {
   type UpdateTodoContext,
 } from './use_todo_mutations_helpers';
 
-interface BulkUpdateResult {
+/** Result of a bulk update: successful todos and per-todo failures. */
+export interface BulkUpdateResult {
   updated: Todo[];
   failed: Array<{ id: string; error: Error }>;
+}
+
+/** Maps the server bulk response to Error objects per failed todo. */
+function mapBulkResponse(response: BulkUpdateResponse): BulkUpdateResult {
+  return {
+    updated: response.updated,
+    failed: response.failed.map(({ id, error }) => ({ id, error: new Error(error) })),
+  };
 }
 
 /**
@@ -23,27 +32,12 @@ interface BulkUpdateResult {
  * Uses optimistic updates and rolls back on error.
  */
 export function useBulkTodoMutation() {
-  const { safeDb } = usePouchDb();
   const queryClient = useQueryClient();
 
   return useMutation<BulkUpdateResult, Error, Todo[], UpdateTodoContext>({
     mutationFn: async (todos: Todo[]) => {
-      const updated: Todo[] = [];
-      const failed: Array<{ id: string; error: Error }> = [];
-
-      // Update todos sequentially to avoid conflicts
-      for (const todo of todos) {
-        try {
-          const current = await safeDb.safeGet<Todo>(todo._id);
-          const todoToSave = current ? { ...todo, _rev: current._rev } : todo;
-          const result = await safeDb.safePut(todoToSave);
-          updated.push(result);
-        } catch (error) {
-          failed.push({ id: todo._id, error: error as Error });
-        }
-      }
-
-      return { updated, failed };
+      const response = await bulkUpdateTodos(todos);
+      return mapBulkResponse(response);
     },
 
     onMutate: async (todos) => {

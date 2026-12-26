@@ -10,14 +10,12 @@ import { type FC, useEffect, useMemo, useRef, useState } from 'react';
 import './todo_graph.css';
 
 import { useHighlightedTodoId } from '../hooks/use_highlight_context';
-import { usePouchDb } from '../pouch_db';
 import { DatabaseErrorFallback } from './database_error_fallback';
 import { DatabaseErrorMessage } from './database_error_message';
 import { EmptyState } from './empty_state';
 import type { CompletionStatus } from './status_filter';
 import type { TimeRange } from './time_range_filter';
 import type { TimeTrackingStatus } from './time_tracking_filter';
-import { useDbInitialization } from './todo_board_state';
 import { GraphThemeProvider, useGraphTheme } from './todo_graph/themes/context';
 import { type TodoGraphDataProps, useGraphData } from './todo_graph_data';
 import { ThemedLayoutContent } from './todo_graph_layout_content';
@@ -166,13 +164,11 @@ const getEmptyDescription = (
 
 /** Main TodoGraph component */
 export const TodoGraph: FC<TodoGraphProps> = (props) => {
-  const { safeDb, rawDb } = usePouchDb();
-  const { error, setError, isInitialized } = useDbInitialization(safeDb, rawDb);
-  const data = useGraphData(getGraphDataProps(props), isInitialized, error);
+  // Server guarantees the schema; queries always run.
+  const data = useGraphData(getGraphDataProps(props), true, null);
   const highlightedTodoId = useHighlightedTodoId();
 
   const handleRetry = () => {
-    setError(null);
     data.todosQuery.refetch();
     data.activitiesQuery.refetch();
   };
@@ -193,7 +189,7 @@ export const TodoGraph: FC<TodoGraphProps> = (props) => {
       {props.onBackToTable ? <BackToTableButton onBackToTable={props.onBackToTable} /> : null}
       {data.displayError && data.nodes.length > 0 ? (
         <div className="px-4 pt-2">
-          <DatabaseErrorMessage error={data.displayError} onDismiss={() => setError(null)} />
+          <DatabaseErrorMessage error={data.displayError} onDismiss={handleRetry} />
         </div>
       ) : null}
       {data.hasNoTodos ? (

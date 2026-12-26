@@ -7,7 +7,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Activity, NewTodo, Todo } from '@eddo/core-shared';
 import { getRepeatTodo } from '@eddo/core-shared';
 
-import { usePouchDb } from '../pouch_db';
+import { createTodo, deleteTodo, updateTodo } from '../api/http';
 import { withSpan } from '../telemetry';
 import { useAuditLog, type AuditAction } from './use_audit_log';
 import { recentMutations } from './use_recent_mutations';
@@ -23,58 +23,83 @@ import {
 // Re-export for backward compatibility
 export { recentMutations } from './use_recent_mutations';
 
+/** Persists a repeat successor todo after completing a repeating todo. */
+async function persistRepeatTodo(todo: Todo): Promise<void> {
+  if (typeof todo.repeat === 'number' && todo.completed) {
+    await createTodo(getRepeatTodo(todo));
+  }
+}
+
+/** Applies the optimistic todo cache update and returns the rollback context. */
+async function applyOptimisticUpdate(
+  queryClient: ReturnType<typeof useQueryClient>,
+  todo: Todo,
+): Promise<UpdateTodoContext> {
+  recentMutations.add(todo._id);
+  await queryClient.cancelQueries({ queryKey: ['todos'] });
+  await queryClient.cancelQueries({ queryKey: ['activities'] });
+
+  const context = snapshotCacheState(queryClient);
+  updateTodosCache(queryClient, todo);
+  updateActivitiesCache(queryClient, todo);
+  updateTimeTrackingCache(queryClient, todo);
+
+  return context;
+}
+
+/** Optimistically removes a todo from todos, activities and time-tracking caches. */
+function removeTodoFromCaches(queryClient: ReturnType<typeof useQueryClient>, todo: Todo): void {
+  queryClient.setQueriesData<Todo[]>({ queryKey: ['todos', 'byDueDate'] }, (old) => {
+    if (!old) return old;
+    return old.filter((t) => t._id !== todo._id);
+  });
+
+  queryClient.setQueriesData<Activity[]>({ queryKey: ['activities', 'byActive'] }, (old) => {
+    if (!old) return old;
+    return old.filter((a) => a.id !== todo._id);
+  });
+
+  queryClient.setQueryData<string[]>(['todos', 'byTimeTrackingActive'], (old) => {
+    if (!old) return old;
+    return old.filter((id) => id !== todo._id);
+  });
+}
+
+/** Resolves the audit action for a completion-state change. */
+function getCompletionAction(original: Todo, saved: Todo): AuditAction {
+  if (original.completed === null && saved.completed !== null) {
+    return 'complete';
+  }
+  if (original.completed !== null && saved.completed === null) {
+    return 'uncomplete';
+  }
+  return 'update';
+}
+
 /**
  * Audited mutation hook for updating todos with optimistic updates.
  * Logs 'update' action after successful save.
  */
 export function useAuditedTodoMutation() {
-  const { safeDb } = usePouchDb();
   const queryClient = useQueryClient();
   const { logAudit } = useAuditLog();
 
   return useMutation<Todo, Error, { todo: Todo; originalTodo: Todo }, UpdateTodoContext>({
     mutationFn: async ({ todo }) => {
-      return withSpan(
-        'todo.update',
-        { 'todo.id': todo._id, 'todo.title': todo.title },
-        async () => {
-          const current = await safeDb.safeGet<Todo>(todo._id);
-          const todoToSave = current ? { ...todo, _rev: current._rev } : todo;
-          return safeDb.safePut(todoToSave);
-        },
+      return withSpan('todo.update', { 'todo.id': todo._id, 'todo.title': todo.title }, async () =>
+        updateTodo(todo._id, todo),
       );
     },
 
-    onMutate: async ({ todo }) => {
-      recentMutations.add(todo._id);
-      await queryClient.cancelQueries({ queryKey: ['todos'] });
-      await queryClient.cancelQueries({ queryKey: ['activities'] });
-
-      const context = snapshotCacheState(queryClient);
-      updateTodosCache(queryClient, todo);
-      updateActivitiesCache(queryClient, todo);
-      updateTimeTrackingCache(queryClient, todo);
-
-      return context;
-    },
+    onMutate: async ({ todo }) => applyOptimisticUpdate(queryClient, todo),
 
     onError: (_err, _vars, context) => {
       if (context) rollbackCache(queryClient, context);
     },
 
     onSuccess: async (savedTodo, { originalTodo }) => {
-      // Determine the specific action
-      let action: AuditAction = 'update';
-
-      // Check for completion change
-      if (originalTodo.completed === null && savedTodo.completed !== null) {
-        action = 'complete';
-      } else if (originalTodo.completed !== null && savedTodo.completed === null) {
-        action = 'uncomplete';
-      }
-
       await logAudit({
-        action,
+        action: getCompletionAction(originalTodo, savedTodo),
         entityId: savedTodo._id,
         before: originalTodo,
         after: savedTodo,
@@ -88,15 +113,14 @@ export function useAuditedTodoMutation() {
  * Logs 'create' action after successful save.
  */
 export function useAuditedCreateTodoMutation() {
-  const { safeDb } = usePouchDb();
   const queryClient = useQueryClient();
   const { logAudit } = useAuditLog();
 
   return useMutation<Todo, Error, NewTodo>({
     mutationFn: async (newTodo: NewTodo) => {
-      return withSpan('todo.create', { 'todo.title': newTodo.title }, async () => {
-        return safeDb.safePut(newTodo);
-      });
+      return withSpan('todo.create', { 'todo.title': newTodo.title }, async () =>
+        createTodo(newTodo),
+      );
     },
 
     onSuccess: async (savedTodo) => {
@@ -117,7 +141,6 @@ export function useAuditedCreateTodoMutation() {
  * Logs 'delete' action after successful deletion.
  */
 export function useAuditedDeleteTodoMutation() {
-  const { safeDb } = usePouchDb();
   const queryClient = useQueryClient();
   const { logAudit } = useAuditLog();
 
@@ -127,7 +150,7 @@ export function useAuditedDeleteTodoMutation() {
         'todo.delete',
         { 'todo.id': todo._id, 'todo.title': todo.title },
         async () => {
-          await safeDb.safeRemove(todo);
+          await deleteTodo(todo._id);
           return todo; // Return the deleted todo for audit logging
         },
       );
@@ -137,21 +160,7 @@ export function useAuditedDeleteTodoMutation() {
       recentMutations.add(todo._id);
       await queryClient.cancelQueries({ queryKey: ['todos'] });
       await queryClient.cancelQueries({ queryKey: ['activities'] });
-
-      queryClient.setQueriesData<Todo[]>({ queryKey: ['todos', 'byDueDate'] }, (old) => {
-        if (!old) return old;
-        return old.filter((t) => t._id !== todo._id);
-      });
-
-      queryClient.setQueriesData<Activity[]>({ queryKey: ['activities', 'byActive'] }, (old) => {
-        if (!old) return old;
-        return old.filter((a) => a.id !== todo._id);
-      });
-
-      queryClient.setQueryData<string[]>(['todos', 'byTimeTrackingActive'], (old) => {
-        if (!old) return old;
-        return old.filter((id) => id !== todo._id);
-      });
+      removeTodoFromCaches(queryClient, todo);
     },
 
     onError: () => {
@@ -169,51 +178,31 @@ export function useAuditedDeleteTodoMutation() {
   });
 }
 
-/** Optimistic update handler for save mutation */
-async function handleSaveOnMutate(
-  queryClient: ReturnType<typeof useQueryClient>,
-  todo: Todo,
-): Promise<UpdateTodoContext> {
-  recentMutations.add(todo._id);
-  await queryClient.cancelQueries({ queryKey: ['todos'] });
-  await queryClient.cancelQueries({ queryKey: ['activities'] });
-
-  const context = snapshotCacheState(queryClient);
-  updateTodosCache(queryClient, todo);
-  updateActivitiesCache(queryClient, todo);
-  updateTimeTrackingCache(queryClient, todo);
-
-  return context;
-}
-
 /**
  * Audited mutation hook for saving/updating a todo with repeat handling.
  * Logs appropriate action after successful save.
  */
 export function useAuditedSaveTodoMutation() {
-  const { safeDb } = usePouchDb();
   const queryClient = useQueryClient();
   const { logAudit } = useAuditLog();
 
   return useMutation<Todo, Error, { todo: Todo; originalTodo: Todo }, UpdateTodoContext>({
     mutationFn: async ({ todo, originalTodo }) => {
       return withSpan('todo.save', { 'todo.id': todo._id, 'todo.title': todo.title }, async () => {
-        const current = await safeDb.safeGet<Todo>(todo._id);
-        const todoToSave = current ? { ...todo, _rev: current._rev } : todo;
-        const result = await safeDb.safePut(todoToSave);
+        const result = await updateTodo(todo._id, todo);
 
         if (
           typeof todo.repeat === 'number' &&
           todo.completed &&
           originalTodo.completed !== todo.completed
         ) {
-          await safeDb.safePut(getRepeatTodo(todo));
+          await createTodo(getRepeatTodo(todo));
         }
         return result;
       });
     },
 
-    onMutate: ({ todo }) => handleSaveOnMutate(queryClient, todo),
+    onMutate: ({ todo }) => applyOptimisticUpdate(queryClient, todo),
     onError: (_err, _vars, context) => {
       if (context) rollbackCache(queryClient, context);
     },
@@ -223,14 +212,12 @@ export function useAuditedSaveTodoMutation() {
       queryClient.invalidateQueries({ queryKey: ['todos'] });
       queryClient.invalidateQueries({ queryKey: ['activities'] });
 
-      const action: AuditAction =
-        originalTodo.completed === null && savedTodo.completed !== null
-          ? 'complete'
-          : originalTodo.completed !== null && savedTodo.completed === null
-            ? 'uncomplete'
-            : 'update';
-
-      await logAudit({ action, entityId: savedTodo._id, before: originalTodo, after: savedTodo });
+      await logAudit({
+        action: getCompletionAction(originalTodo, savedTodo),
+        entityId: savedTodo._id,
+        before: originalTodo,
+        after: savedTodo,
+      });
     },
   });
 }
@@ -240,7 +227,6 @@ export function useAuditedSaveTodoMutation() {
  * Logs 'complete' or 'uncomplete' action.
  */
 export function useAuditedToggleCompletionMutation() {
-  const { safeDb } = usePouchDb();
   const queryClient = useQueryClient();
   const auditedMutation = useAuditedTodoMutation();
 
@@ -261,9 +247,7 @@ export function useAuditedToggleCompletionMutation() {
             originalTodo: todo,
           });
 
-          if (typeof updatedTodo.repeat === 'number' && updatedTodo.completed) {
-            await safeDb.safePut(getRepeatTodo(updatedTodo));
-          }
+          await persistRepeatTodo(updatedTodo);
 
           return result;
         },
@@ -282,7 +266,6 @@ export function useAuditedToggleCompletionMutation() {
  * Logs 'time_tracking_start' or 'time_tracking_stop' action.
  */
 export function useAuditedToggleTimeTrackingMutation() {
-  const { safeDb } = usePouchDb();
   const queryClient = useQueryClient();
   const { logAudit } = useAuditLog();
 
@@ -312,11 +295,7 @@ export function useAuditedToggleTimeTrackingMutation() {
         }
 
         const updatedTodo = { ...todo, active: updatedActive };
-
-        // Get latest _rev
-        const current = await safeDb.safeGet<Todo>(todo._id);
-        const todoToSave = current ? { ...updatedTodo, _rev: current._rev } : updatedTodo;
-        const result = await safeDb.safePut(todoToSave);
+        const result = await updateTodo(todo._id, updatedTodo);
 
         // Log audit with the action we determined
         await logAudit({

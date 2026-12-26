@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type RenderOptions, render } from '@testing-library/react';
 import { type ReactElement, type ReactNode } from 'react';
 
+import { AuthProvider } from './hooks/use_auth';
 import { DatabaseChangesProvider } from './hooks/use_database_changes';
 import { TodoFlyoutProvider } from './hooks/use_todo_flyout';
 import { PouchDbContext, type PouchDbContextType } from './pouch_db_types';
@@ -59,9 +60,11 @@ export const TestWrapper = ({
   return (
     <QueryClientProvider client={queryClient}>
       <PouchDbContext.Provider value={contextValue}>
-        <DatabaseChangesProvider>
-          <TodoFlyoutProvider>{children}</TodoFlyoutProvider>
-        </DatabaseChangesProvider>
+        <AuthProvider>
+          <DatabaseChangesProvider>
+            <TodoFlyoutProvider>{children}</TodoFlyoutProvider>
+          </DatabaseChangesProvider>
+        </AuthProvider>
       </PouchDbContext.Provider>
     </QueryClientProvider>
   );

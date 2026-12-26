@@ -15,7 +15,7 @@ import {
   useState,
 } from 'react';
 
-import { usePouchDb } from '../pouch_db';
+import { fetchTodo } from '../api/http';
 
 interface TodoFlyoutContextValue {
   openTodoId: string | null;
@@ -36,8 +36,6 @@ interface TodoFlyoutProviderProps {
 
 type FlyoutMode = 'view' | 'edit';
 
-type RawDb = ReturnType<typeof usePouchDb>['rawDb'];
-
 type SetState<T> = Dispatch<SetStateAction<T>>;
 
 interface FlyoutSetters {
@@ -46,22 +44,22 @@ interface FlyoutSetters {
   setOpenTodoId: SetState<string | null>;
 }
 
-const useOpenTodoById = (rawDb: RawDb, setters: FlyoutSetters) =>
+const useOpenTodoById = (setters: FlyoutSetters) =>
   useCallback(
     async (todoId: string) => {
       try {
-        const todo = await rawDb.get(todoId);
+        const todo = await fetchTodo(todoId);
         setters.setFlyoutMode('view');
         setters.setOpenTodoId(todo._id);
-        setters.setCurrentTodo(todo as Todo);
+        setters.setCurrentTodo(todo);
       } catch (error) {
         console.error('Failed to open todo by ID:', error);
       }
     },
-    [rawDb, setters],
+    [setters],
   );
 
-const useTodoFlyoutProviderState = (rawDb: RawDb): TodoFlyoutContextValue => {
+const useTodoFlyoutProviderState = (): TodoFlyoutContextValue => {
   const [openTodoId, setOpenTodoId] = useState<string | null>(null);
   const [currentTodo, setCurrentTodo] = useState<Todo | null>(null);
   const [flyoutMode, setFlyoutMode] = useState<FlyoutMode>('view');
@@ -78,7 +76,7 @@ const useTodoFlyoutProviderState = (rawDb: RawDb): TodoFlyoutContextValue => {
     setCurrentTodo(todo);
   }, []);
 
-  const openTodoById = useOpenTodoById(rawDb, {
+  const openTodoById = useOpenTodoById({
     setCurrentTodo,
     setFlyoutMode,
     setOpenTodoId,
@@ -112,8 +110,7 @@ const useTodoFlyoutProviderState = (rawDb: RawDb): TodoFlyoutContextValue => {
 };
 
 export const TodoFlyoutProvider: FC<TodoFlyoutProviderProps> = ({ children }) => {
-  const { rawDb } = usePouchDb();
-  const value = useTodoFlyoutProviderState(rawDb);
+  const value = useTodoFlyoutProviderState();
 
   return <TodoFlyoutContext.Provider value={value}>{children}</TodoFlyoutContext.Provider>;
 };
