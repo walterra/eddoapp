@@ -1,5 +1,13 @@
 # @eddo/web-api
 
+## 0.13.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @eddo/core-server@0.13.0
+  - @eddo/core-shared@0.13.0
+
 ## 0.12.0
 
 ### Patch Changes
