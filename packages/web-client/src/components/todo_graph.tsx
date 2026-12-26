@@ -185,7 +185,7 @@ export const TodoGraph: FC<TodoGraphProps> = (props) => {
   const forcedThemeId = props.dependencyRootTodoId ? 'dependency_canvas' : undefined;
 
   return (
-    <div className="bg-neutral-50 dark:bg-neutral-800">
+    <div className={data.viewContainerClass}>
       {props.onBackToTable ? <BackToTableButton onBackToTable={props.onBackToTable} /> : null}
       {data.displayError && data.nodes.length > 0 ? (
         <div className="px-4 pt-2">

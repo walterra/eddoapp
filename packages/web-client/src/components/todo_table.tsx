@@ -53,10 +53,7 @@ const TableMainContent: FC<TableMainContentProps> = ({
   onDismissError,
   onShowDependencies,
 }) => (
-  <div
-    {...getTodoViewReadiness(currentDate, data, 'table')}
-    className="bg-neutral-50 dark:bg-neutral-800"
-  >
+  <div {...getTodoViewReadiness(currentDate, data, 'table')} className={data.viewContainerClass}>
     {data.displayError && data.todos.length > 0 ? (
       <div className="px-4 pt-2">
         <DatabaseErrorMessage error={data.displayError} onDismiss={onDismissError} />

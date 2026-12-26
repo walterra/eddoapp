@@ -100,11 +100,11 @@ interface ApiMocks {
 const mockApi = (mocks: ApiMocks = {}) => {
   const fetchMock = vi.fn().mockImplementation((url: unknown) => {
     const path = String(url);
-    if (path.startsWith('/api/todos/active')) {
-      return Promise.resolve(jsonResponse({ ids: mocks.activeIds ?? [] }));
-    }
     if (path.startsWith('/api/todos/activities')) {
       return Promise.resolve(jsonResponse({ todos: mocks.activityTodos ?? [] }));
+    }
+    if (path.startsWith('/api/todos/active')) {
+      return Promise.resolve(jsonResponse({ ids: mocks.activeIds ?? [] }));
     }
     if (path.startsWith('/api/todos?')) {
       return Promise.resolve(jsonResponse({ todos: mocks.todos ?? [] }));
@@ -198,7 +198,10 @@ describe('TodoBoard', () => {
       await waitFor(() => {
         const activeCalls = fetchMock.mock.calls
           .map(([url]) => String(url))
-          .filter((url) => url.startsWith('/api/todos/active'));
+          .filter(
+            (url) =>
+              url.startsWith('/api/todos/active') && !url.startsWith('/api/todos/activities'),
+          );
         expect(activeCalls).toHaveLength(1);
       });
     });
@@ -460,7 +463,7 @@ describe('TodoBoard', () => {
       });
     });
 
-    it('should show the loading spinner while cached placeholder data is being refreshed', async () => {
+    it('should keep placeholder content visible without a full-screen spinner while refreshing', async () => {
       // Keep every request pending to simulate slow server paging
       vi.stubGlobal('fetch', vi.fn().mockReturnValue(new Promise<Response>(() => {})));
 
@@ -484,14 +487,18 @@ describe('TodoBoard', () => {
 
       render(<TodoBoard {...defaultProps} />, { wrapper: Wrapper });
 
-      // The slow fetch is in flight: after the flicker-prevention delay the
-      // spinner replaces the partial placeholder data
+      // No full-screen spinner: the placeholder content must stay visible…
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(screen.getByTestId('todo-list-element-placeholder-1')).toBeInTheDocument();
+
+      // …and after the flicker guard the view marks itself busy/dimmed instead.
       await waitFor(
         () => {
-          expect(screen.getAllByRole('status').length).toBeGreaterThan(0);
+          expect(screen.getByTestId('todo-view')).toHaveClass('opacity-50');
         },
         { timeout: 3000 },
       );
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
     });
 
     it('should not show loading spinner immediately (delayed to prevent flicker)', async () => {

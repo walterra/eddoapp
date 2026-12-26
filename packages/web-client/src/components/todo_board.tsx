@@ -224,7 +224,7 @@ export const TodoBoard: FC<TodoBoardProps> = (props) => {
   return (
     <div
       {...getTodoViewReadiness(props.currentDate, data, 'kanban')}
-      className="bg-neutral-50 dark:bg-neutral-800"
+      className={data.viewContainerClass}
     >
       {data.displayError && data.todos.length > 0 && (
         <div className="px-4 pt-2">
