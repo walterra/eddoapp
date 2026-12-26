@@ -9,6 +9,7 @@ import {
   bulkTodoSchema,
   parseParentIds,
   removeClientRevision,
+  type ActivitiesWindowQuery,
   type ChildrenQuery,
   type DateRangeQuery,
   type TodoBody,
@@ -28,6 +29,20 @@ export interface BulkFailure {
 const RANGE_LIMIT = 10000;
 const AGGREGATION_PAGE_LIMIT = 1000;
 const MAX_AGGREGATION_PAGES = 20;
+/** Upper bound for view queries feeding aggregations and activities. */
+const VIEW_ROW_LIMIT = 100000;
+
+/** Activity window in UTC ISO key format for overlap filtering. */
+export interface ActivityWindow {
+  readonly startKey: string;
+  readonly endKey: string;
+}
+
+/** Row shape emitted by the todos_by_active/byActive view. */
+interface ActivityViewRow {
+  readonly id: string;
+  readonly value: { readonly from: string; readonly to: string | null };
+}
 
 /** Checks if a nano error is a 404 not found. */
 export function isNotFoundError(error: unknown): boolean {
@@ -118,8 +133,19 @@ export async function listChildrenByParents(
   return page.docs;
 }
 
-/** Lists distinct non-empty trimmed todo contexts. */
+/** Lists distinct non-empty trimmed todo contexts using the contexts reduce view. */
 export async function listContexts(db: TodoDb): Promise<string[]> {
+  try {
+    const result = await db.view('contexts', 'by_context', { group_level: 1 });
+    return result.rows.map((row) => String(row.key)).sort();
+  } catch (error) {
+    if (!isNotFoundError(error)) throw error;
+    return listContextsFallback(db);
+  }
+}
+
+/** Mango fallback for contexts when the reduce view does not exist yet. */
+async function listContextsFallback(db: TodoDb): Promise<string[]> {
   const docs = await collectPages(db, {
     fields: ['context'],
     selector: { version: 'alpha4' },
@@ -128,21 +154,94 @@ export async function listContexts(db: TodoDb): Promise<string[]> {
   return [...new Set(values)].sort();
 }
 
-/** Lists distinct non-empty trimmed tags across all todos. */
+/** Lists distinct non-empty trimmed tags using the tags reduce view. */
 export async function listTags(db: TodoDb): Promise<string[]> {
+  try {
+    const result = await db.view('tags', 'by_tag', { group_level: 1 });
+    return result.rows.map((row) => String(row.key)).sort();
+  } catch (error) {
+    if (!isNotFoundError(error)) throw error;
+    return listTagsFallback(db);
+  }
+}
+
+/** Mango fallback for tags when the reduce view does not exist yet. */
+async function listTagsFallback(db: TodoDb): Promise<string[]> {
   const docs = await collectPages(db, { fields: ['tags'], selector: { version: 'alpha4' } });
   const values = docs.flatMap((doc) => toTrimmedStrings(doc.tags));
   return [...new Set(values)].sort();
 }
 
-/** Lists ids of todos with at least one running activity. */
+/** Lists ids of todos with at least one running activity using the tracking view. */
 export async function listActiveIds(db: TodoDb): Promise<string[]> {
+  let ids: string[];
+  try {
+    const result = await db.view('todos_by_time_tracking_active', 'byTimeTrackingActive', {
+      limit: VIEW_ROW_LIMIT,
+    });
+    ids = [...new Set(result.rows.map((row) => row.id))];
+  } catch (error) {
+    if (!isNotFoundError(error)) throw error;
+    return listActiveIdsFallback(db);
+  }
+  if (ids.length === 0) return [];
+  const docs = await fetchAlpha4Docs(db, ids);
+  return docs.filter(hasOpenActivity).map((doc) => doc._id);
+}
+
+/** Mango fallback for running-activity ids when the tracking view does not exist yet. */
+async function listActiveIdsFallback(db: TodoDb): Promise<string[]> {
   const docs = await collectPages(db, { fields: ['active'], selector: { version: 'alpha4' } });
   return docs.filter(hasOpenActivity).map((doc) => doc._id);
 }
 
-/** Lists todos with any activity entries for time-tracking expansion. */
-export async function listActivityTodos(db: TodoDb): Promise<StoredTodo[]> {
+/** Fetches alpha4 todo documents for the given ids in one bulk request. */
+async function fetchAlpha4Docs(db: TodoDb, ids: readonly string[]): Promise<StoredTodo[]> {
+  const response = await db.fetch({ keys: [...ids] });
+  return response.rows.flatMap((row) => {
+    const doc = (row as { doc?: StoredTodo }).doc;
+    if (!doc || doc.version !== 'alpha4') return [];
+    return [doc];
+  });
+}
+
+/** Collects todo ids whose activity entries overlap the given UTC window. */
+function collectOverlappingIds(rows: readonly ActivityViewRow[], window: ActivityWindow): string[] {
+  const overlapping = new Set<string>();
+  for (const row of rows) {
+    const to = row.value?.to;
+    // Overlap: entry started at or before the window end and has not ended
+    // before the window start (null end means still running).
+    if (to === null || to >= window.startKey) overlapping.add(row.id);
+  }
+  return [...overlapping];
+}
+
+/** Lists todos with activity entries overlapping the UTC window, via the active view. */
+export async function listActivityTodos(
+  db: TodoDb,
+  query: ActivitiesWindowQuery,
+): Promise<StoredTodo[]> {
+  const window: ActivityWindow = { startKey: query.start, endKey: query.end };
+  let rows: ActivityViewRow[];
+  try {
+    const result = await db.view<{ from: string; to: string | null }>(
+      'todos_by_active',
+      'byActive',
+      { endkey: window.endKey, limit: VIEW_ROW_LIMIT },
+    );
+    rows = result.rows.map((row) => ({ id: row.id, value: row.value }));
+  } catch (error) {
+    if (!isNotFoundError(error)) throw error;
+    return listActivityTodosFallback(db);
+  }
+  const overlappingIds = collectOverlappingIds(rows, window);
+  if (overlappingIds.length === 0) return [];
+  return fetchAlpha4Docs(db, overlappingIds);
+}
+
+/** Mango fallback for activity todos when the active view does not exist yet. */
+async function listActivityTodosFallback(db: TodoDb): Promise<StoredTodo[]> {
   return collectPages(db, {
     fields: ['active'],
     selector: { version: 'alpha4', active: { $exists: true, $ne: {} } },

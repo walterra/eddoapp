@@ -10,7 +10,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const TEST_SECRET = 'test-secret-key-at-least-32-characters-long-for-testing';
 
 const { mockDb } = vi.hoisted(() => ({
-  mockDb: { destroy: vi.fn(), find: vi.fn(), get: vi.fn(), insert: vi.fn() },
+  mockDb: {
+    destroy: vi.fn(),
+    fetch: vi.fn(),
+    find: vi.fn(),
+    get: vi.fn(),
+    insert: vi.fn(),
+    view: vi.fn(),
+  },
 }));
 
 vi.mock('nano', () => ({
@@ -85,6 +92,14 @@ function newTodoBody(overrides: Record<string, unknown> = {}): Record<string, un
     ...overrides,
   };
 }
+
+/** Builds a 404 error mimicking a missing CouchDB view */
+const viewMissingError = (): Error => {
+  const error = new Error('missing') as Error & { statusCode: number; error: string };
+  error.statusCode = 404;
+  error.error = 'not_found';
+  return error;
+};
 
 const notFoundError = (): Error => {
   const error = new Error('not_found') as Error & { statusCode: number };
@@ -203,14 +218,11 @@ describe('todo REST routes', () => {
   });
 
   describe('GET /api/todos/contexts', () => {
-    it('returns distinct non-empty trimmed contexts sorted', async () => {
-      mockDb.find.mockResolvedValue({
-        docs: [
-          { _id: '1', _rev: '1-a', context: 'work' },
-          { _id: '2', _rev: '1-b', context: ' work ' },
-          { _id: '3', _rev: '1-c', context: '   ' },
-          { _id: '4', _rev: '1-d', context: 'alpha' },
-          { _id: '5', _rev: '1-e' },
+    it('returns grouped context keys from the reduce view', async () => {
+      mockDb.view.mockResolvedValue({
+        rows: [
+          { id: null, key: 'work', value: 3 },
+          { id: null, key: 'alpha', value: 1 },
         ],
       });
 
@@ -218,6 +230,23 @@ describe('todo REST routes', () => {
       const body = (await response.json()) as { contexts: string[] };
 
       expect(body.contexts).toEqual(['alpha', 'work']);
+      expect(mockDb.view).toHaveBeenCalledWith('contexts', 'by_context', { group_level: 1 });
+    });
+
+    it('falls back to Mango when the contexts view is missing', async () => {
+      mockDb.view.mockRejectedValue(viewMissingError());
+      mockDb.find.mockResolvedValue({
+        docs: [
+          { _id: '1', _rev: '1-a', context: 'work' },
+          { _id: '2', _rev: '1-b', context: ' work ' },
+          { _id: '3', _rev: '1-c' },
+        ],
+      });
+
+      const response = await app.request('/api/todos/contexts', { headers: authHeaders() });
+      const body = (await response.json()) as { contexts: string[] };
+
+      expect(body.contexts).toEqual(['work']);
       expect(mockDb.find).toHaveBeenCalledWith(
         expect.objectContaining({ fields: ['context'], selector: { version: 'alpha4' } }),
       );
@@ -225,12 +254,27 @@ describe('todo REST routes', () => {
   });
 
   describe('GET /api/todos/tags', () => {
-    it('returns distinct non-empty trimmed tags sorted', async () => {
+    it('returns grouped tag keys from the reduce view', async () => {
+      mockDb.view.mockResolvedValue({
+        rows: [
+          { id: null, key: 'gtd:next', value: 5 },
+          { id: null, key: 'urgent', value: 2 },
+        ],
+      });
+
+      const response = await app.request('/api/todos/tags', { headers: authHeaders() });
+      const body = (await response.json()) as { tags: string[] };
+
+      expect(body.tags).toEqual(['gtd:next', 'urgent']);
+      expect(mockDb.view).toHaveBeenCalledWith('tags', 'by_tag', { group_level: 1 });
+    });
+
+    it('falls back to Mango when the tags view is missing', async () => {
+      mockDb.view.mockRejectedValue(viewMissingError());
       mockDb.find.mockResolvedValue({
         docs: [
           { _id: '1', _rev: '1-a', tags: ['gtd:next', 'urgent'] },
-          { _id: '2', _rev: '1-b', tags: [' gtd:next ', ''] },
-          { _id: '3', _rev: '1-c' },
+          { _id: '2', _rev: '1-b', tags: ['gtd:next', ''] },
         ],
       });
 
@@ -245,14 +289,42 @@ describe('todo REST routes', () => {
   });
 
   describe('GET /api/todos/active', () => {
-    it('returns ids of todos with a running activity', async () => {
+    it('returns ids of todos with a running activity from the tracking view', async () => {
+      mockDb.view.mockResolvedValue({
+        rows: [
+          { id: 'running', key: null, value: null },
+          { id: 'running', key: null, value: null },
+        ],
+      });
+      mockDb.fetch.mockResolvedValue({
+        rows: [
+          {
+            id: 'running',
+            doc: todoFixture('running', { active: { '2026-01-05T09:00:00.000Z': null } }),
+          },
+        ],
+      });
+
+      const response = await app.request('/api/todos/active', { headers: authHeaders() });
+      const body = (await response.json()) as { ids: string[] };
+
+      expect(body.ids).toEqual(['running']);
+      expect(mockDb.view).toHaveBeenCalledWith(
+        'todos_by_time_tracking_active',
+        'byTimeTrackingActive',
+        {
+          limit: 100000,
+        },
+      );
+      expect(mockDb.fetch).toHaveBeenCalledWith({ keys: ['running'] });
+    });
+
+    it('falls back to Mango when the tracking view is missing', async () => {
+      mockDb.view.mockRejectedValue(viewMissingError());
       mockDb.find.mockResolvedValue({
         docs: [
           todoFixture('idle', { active: {} }),
           todoFixture('running', { active: { '2026-01-05T09:00:00.000Z': null } }),
-          todoFixture('stopped', {
-            active: { '2026-01-05T09:00:00.000Z': '2026-01-05T10:00:00.000Z' },
-          }),
         ],
       });
 
@@ -264,16 +336,100 @@ describe('todo REST routes', () => {
         expect.objectContaining({ fields: ['active'], selector: { version: 'alpha4' } }),
       );
     });
+
+    it('skips stale view rows without a running entry', async () => {
+      mockDb.view.mockResolvedValue({ rows: [{ id: 'stopped', key: null, value: null }] });
+      mockDb.fetch.mockResolvedValue({
+        rows: [
+          {
+            id: 'stopped',
+            doc: todoFixture('stopped', {
+              active: { '2026-01-05T09:00:00.000Z': '2026-01-05T10:00:00.000Z' },
+            }),
+          },
+        ],
+      });
+
+      const response = await app.request('/api/todos/active', { headers: authHeaders() });
+      const body = (await response.json()) as { ids: string[] };
+
+      expect(body.ids).toEqual([]);
+    });
   });
 
   describe('GET /api/todos/activities', () => {
-    it('returns todos with activity entries using the exists selector', async () => {
+    it('requires ISO window parameters', async () => {
+      const missing = await app.request('/api/todos/activities', { headers: authHeaders() });
+      expect(missing.status).toBe(400);
+
+      const malformed = await app.request(
+        '/api/todos/activities?start=not-a-date&end=2026-01-07T00:00:00.000Z',
+        { headers: authHeaders() },
+      );
+      expect(malformed.status).toBe(400);
+      expect(mockDb.view).not.toHaveBeenCalled();
+    });
+
+    it('queries the active view and returns only overlapping entries', async () => {
+      mockDb.view.mockResolvedValue({
+        rows: [
+          {
+            id: 'before',
+            key: '2026-01-01T08:00:00.000Z',
+            value: { from: '2026-01-01T08:00:00.000Z', to: '2026-01-01T09:00:00.000Z' },
+          },
+          {
+            id: 'tracked',
+            key: '2026-01-05T09:00:00.000Z',
+            value: { from: '2026-01-05T09:00:00.000Z', to: '2026-01-05T10:00:00.000Z' },
+          },
+          {
+            id: 'running',
+            key: '2026-01-06T09:00:00.000Z',
+            value: { from: '2026-01-06T09:00:00.000Z', to: null },
+          },
+        ],
+      });
+      mockDb.fetch.mockResolvedValue({
+        rows: [
+          {
+            id: 'tracked',
+            doc: todoFixture('tracked', {
+              active: { '2026-01-05T09:00:00.000Z': '2026-01-05T10:00:00.000Z' },
+            }),
+          },
+          {
+            id: 'running',
+            doc: todoFixture('running', { active: { '2026-01-06T09:00:00.000Z': null } }),
+          },
+        ],
+      });
+
+      const response = await app.request(
+        '/api/todos/activities?start=2026-01-05T00:00:00.000Z&end=2026-01-07T00:00:00.000Z',
+        { headers: authHeaders() },
+      );
+      const body = (await response.json()) as { todos: TodoFixture[] };
+
+      expect(body.todos.map((todo) => todo._id)).toEqual(['tracked', 'running']);
+      expect(mockDb.view).toHaveBeenCalledWith('todos_by_active', 'byActive', {
+        endkey: '2026-01-07T00:00:00.000Z',
+        limit: 100000,
+      });
+      expect(mockDb.fetch).toHaveBeenCalledWith({ keys: ['tracked', 'running'] });
+    });
+
+    it('falls back to Mango when the active view is missing', async () => {
+      mockDb.view.mockRejectedValue(viewMissingError());
       const withActivity = todoFixture('tracked', {
         active: { '2026-01-05T09:00:00.000Z': null },
       });
       mockDb.find.mockResolvedValue({ docs: [withActivity] });
 
-      const response = await app.request('/api/todos/activities', { headers: authHeaders() });
+      const response = await app.request(
+        '/api/todos/activities?start=2026-01-05T00:00:00.000Z&end=2026-01-07T00:00:00.000Z',
+        { headers: authHeaders() },
+      );
       const body = (await response.json()) as { todos: TodoFixture[] };
 
       expect(body.todos.map((todo) => todo._id)).toEqual(['tracked']);

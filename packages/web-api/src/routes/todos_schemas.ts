@@ -18,6 +18,7 @@ import {
 } from '@eddo/core-shared/validation/schema_parser';
 
 const DATE_PATTERN = '^\\d{4}-\\d{2}-\\d{2}$';
+const ISO_DATETIME_PATTERN = '^\\d{4}-\\d{2}-\\d{2}T';
 
 const noteSchema = obj({
   attachments: opt(arr(str())),
@@ -69,10 +70,19 @@ export const dateRangeQuerySchema = createSchemaParser(
 /** Children query schema for GET /api/todos/children; parents is a comma-separated id list. */
 export const childrenQuerySchema = createSchemaParser(obj({ parents: str() }));
 
+/** Activities window schema for GET /api/todos/activities; ISO UTC datetime keys. */
+export const activitiesWindowQuerySchema = createSchemaParser(
+  obj({
+    end: str({ pattern: ISO_DATETIME_PATTERN }),
+    start: str({ pattern: ISO_DATETIME_PATTERN }),
+  }),
+);
+
 export type TodoBody = ReturnType<typeof todoBodySchema.parse>;
 export type BulkTodo = ReturnType<typeof bulkTodoSchema.parse>;
 export type DateRangeQuery = ReturnType<typeof dateRangeQuerySchema.parse>;
 export type ChildrenQuery = ReturnType<typeof childrenQuerySchema.parse>;
+export type ActivitiesWindowQuery = ReturnType<typeof activitiesWindowQuerySchema.parse>;
 
 /** Splits a comma-separated parents query value into trimmed non-empty ids. */
 export function parseParentIds(query: ChildrenQuery): string[] {

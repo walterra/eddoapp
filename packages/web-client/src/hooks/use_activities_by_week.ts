@@ -2,10 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
 import { getUtcRangeForTimeZoneDate, type Activity, type Todo } from '@eddo/core-shared';
-import { fetchActivityTodos, type ActivityTodosResponse } from '../api/http';
-
-/** A todo document projected with only its activity entries */
-type ActivityTodo = ActivityTodosResponse['todos'][number];
+import { fetchActivityTodos } from '../api/http';
 
 /** Maximum number of activity range queries to keep in cache */
 const MAX_CACHED_RANGES = 5;
@@ -53,7 +50,7 @@ function buildActivityWindow(startDate: string, endDate: string, timeZone: strin
 }
 
 /** Expands activity entries overlapping the window and sorts by start time ascending */
-function expandActivities(todos: ActivityTodo[], window: ActivityWindow): Activity[] {
+function expandActivities(todos: Todo[], window: ActivityWindow): Activity[] {
   const activities: Activity[] = [];
   for (const todo of todos) {
     for (const [from, to] of Object.entries(todo.active)) {
@@ -77,8 +74,8 @@ function expandActivities(todos: ActivityTodo[], window: ActivityWindow): Activi
 
 /**
  * Fetches activities (time tracking entries) for a date range.
- * Fetches todos with activity entries from the server, then expands and filters client-side.
- * Converts local date boundaries to UTC for timezone-aware comparisons.
+ * Asks the server for todos whose activity entries overlap the UTC window,
+ * then expands entries client-side for timezone-aware rendering.
  *
  * @param startDate - Start date in YYYY-MM-DD format
  * @param endDate - End date in YYYY-MM-DD format
@@ -102,8 +99,8 @@ export function useActivitiesByWeek({
   return useQuery({
     queryKey: ['activities', 'byActive', startDate, endDate, timeZone],
     queryFn: async () => {
-      const todos = await fetchActivityTodos();
       const window = buildActivityWindow(startDate, endDate, timeZone);
+      const todos = await fetchActivityTodos(window.startKey, window.endKey);
       return expandActivities(todos, window);
     },
     enabled,
