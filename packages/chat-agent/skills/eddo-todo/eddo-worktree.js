@@ -237,7 +237,7 @@ PORT=${ports.api}
 MCP_SERVER_PORT=${ports.mcp}
 VITE_PORT=${ports.web}
 
-# Isolated database for this worktree (prevents PouchDB sync conflicts)
+# Isolated database for this worktree (prevents cross-worktree data conflicts)
 COUCHDB_DB_NAME=todos-dev-${slug}
 
 # Service URLs (for inter-service communication)

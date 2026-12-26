@@ -1,11 +1,9 @@
 import '@testing-library/jest-dom';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import '../test-polyfill';
-import { createTestPouchDb, destroyTestPouchDb } from '../test-setup';
-import { renderWithPouchDb } from '../test-utils';
+import { renderWithProviders } from '../test-utils';
 import { TodoFilters } from './todo_filters';
 
 // Mock hooks
@@ -46,7 +44,6 @@ vi.mock('date-fns', async () => {
 });
 
 describe('TodoFilters Component', () => {
-  let testDb: ReturnType<typeof createTestPouchDb>;
   const mockCurrentDate = new Date('2025-07-12T10:00:00.000Z');
   const defaultProps = {
     currentDate: mockCurrentDate,
@@ -69,31 +66,24 @@ describe('TodoFilters Component', () => {
   };
 
   beforeEach(() => {
-    testDb = createTestPouchDb();
     vi.clearAllMocks();
-  });
-
-  afterEach(async () => {
-    if (testDb?.db) {
-      await destroyTestPouchDb(testDb.db);
-    }
   });
 
   describe('Rendering', () => {
     it('should display current calendar week for current-week time range', () => {
-      renderWithPouchDb(<TodoFilters {...defaultProps} />, { testDb: testDb.contextValue });
+      renderWithProviders(<TodoFilters {...defaultProps} />);
 
       expect(screen.getByText('CW28')).toBeInTheDocument();
     });
 
     it('should render time-tracking filter control', () => {
-      renderWithPouchDb(<TodoFilters {...defaultProps} />, { testDb: testDb.contextValue });
+      renderWithProviders(<TodoFilters {...defaultProps} />);
 
       expect(screen.getByRole('button', { name: /Tracking: all/i })).toBeInTheDocument();
     });
 
     it('should display navigation buttons for current-week time range', () => {
-      renderWithPouchDb(<TodoFilters {...defaultProps} />, { testDb: testDb.contextValue });
+      renderWithProviders(<TodoFilters {...defaultProps} />);
 
       const buttons = screen.getAllByRole('button');
       const prevButton = buttons.find((button) => button.querySelector('svg'));
@@ -110,7 +100,7 @@ describe('TodoFilters Component', () => {
         ...defaultProps,
         selectedTimeRange: { type: 'all-time' as const },
       };
-      renderWithPouchDb(<TodoFilters {...props} />, { testDb: testDb.contextValue });
+      renderWithProviders(<TodoFilters {...props} />);
 
       expect(screen.queryByText(/CW/)).not.toBeInTheDocument();
     });
@@ -122,7 +112,7 @@ describe('TodoFilters Component', () => {
       const setCurrentDate = vi.fn();
       const props = { ...defaultProps, setCurrentDate };
 
-      renderWithPouchDb(<TodoFilters {...props} />, { testDb: testDb.contextValue });
+      renderWithProviders(<TodoFilters {...props} />);
 
       const buttons = screen.getAllByRole('button');
       const prevButton = buttons.find((button) => button.querySelector('svg path[d*="10.8284"]'));
@@ -138,7 +128,7 @@ describe('TodoFilters Component', () => {
       const setCurrentDate = vi.fn();
       const props = { ...defaultProps, setCurrentDate };
 
-      renderWithPouchDb(<TodoFilters {...props} />, { testDb: testDb.contextValue });
+      renderWithProviders(<TodoFilters {...props} />);
 
       const buttons = screen.getAllByRole('button');
       const nextButton = buttons.find((button) => button.querySelector('svg path[d*="13.1717"]'));
@@ -155,7 +145,7 @@ describe('TodoFilters Component', () => {
       const pastDate = new Date('2024-01-15T10:00:00.000Z');
       const props = { ...defaultProps, currentDate: pastDate, setCurrentDate };
 
-      renderWithPouchDb(<TodoFilters {...props} />, { testDb: testDb.contextValue });
+      renderWithProviders(<TodoFilters {...props} />);
 
       const periodLabel = screen.getByTitle('Return to current period');
       await user.click(periodLabel);
@@ -174,7 +164,7 @@ describe('TodoFilters Component', () => {
       const setSelectedTimeTracking = vi.fn();
       const props = { ...defaultProps, setSelectedTimeTracking };
 
-      renderWithPouchDb(<TodoFilters {...props} />, { testDb: testDb.contextValue });
+      renderWithProviders(<TodoFilters {...props} />);
 
       await user.click(screen.getByRole('button', { name: /Tracking: all/i }));
       await user.click(screen.getByRole('button', { name: 'Tracking: active' }));

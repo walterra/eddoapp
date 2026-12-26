@@ -4,11 +4,9 @@
 import '@testing-library/jest-dom';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { format } from 'date-fns';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import '../test-polyfill';
-import { createTestPouchDb, destroyTestPouchDb } from '../test-setup';
-import { renderWithPouchDb } from '../test-utils';
+import { renderWithProviders } from '../test-utils';
 import { AddTodoPopover } from './add_todo_popover';
 
 // Mock the useTags hook
@@ -28,27 +26,20 @@ vi.mock('../hooks/use_audit_log', () => ({
 }));
 
 describe('AddTodoPopover', () => {
-  let testDb: ReturnType<typeof createTestPouchDb>;
-
   beforeEach(() => {
-    testDb = createTestPouchDb();
     vi.clearAllMocks();
-  });
-
-  afterEach(async () => {
-    await destroyTestPouchDb(testDb.db);
   });
 
   describe('rendering', () => {
     it('should render trigger button with label', () => {
-      renderWithPouchDb(<AddTodoPopover />, { testDb: testDb.contextValue });
+      renderWithProviders(<AddTodoPopover />);
 
       expect(screen.getByRole('button', { name: /add todo/i })).toBeInTheDocument();
       expect(screen.getByText('Add todo')).toBeInTheDocument();
     });
 
     it('should show keyboard shortcut hint in title', () => {
-      renderWithPouchDb(<AddTodoPopover />, { testDb: testDb.contextValue });
+      renderWithProviders(<AddTodoPopover />);
 
       const button = screen.getByRole('button', { name: /add todo/i });
       expect(button).toHaveAttribute('title', 'Add todo (n)');
@@ -57,7 +48,7 @@ describe('AddTodoPopover', () => {
 
   describe('popover interactions', () => {
     it('should open popover when button clicked', async () => {
-      renderWithPouchDb(<AddTodoPopover />, { testDb: testDb.contextValue });
+      renderWithProviders(<AddTodoPopover />);
 
       const button = screen.getByRole('button', { name: /add todo/i });
       fireEvent.click(button);
@@ -68,7 +59,7 @@ describe('AddTodoPopover', () => {
     });
 
     it('should close popover on escape key', async () => {
-      renderWithPouchDb(<AddTodoPopover />, { testDb: testDb.contextValue });
+      renderWithProviders(<AddTodoPopover />);
 
       const button = screen.getByRole('button', { name: /add todo/i });
       fireEvent.click(button);
@@ -85,7 +76,7 @@ describe('AddTodoPopover', () => {
     });
 
     it('should close popover when cancel button clicked', async () => {
-      renderWithPouchDb(<AddTodoPopover />, { testDb: testDb.contextValue });
+      renderWithProviders(<AddTodoPopover />);
 
       const button = screen.getByRole('button', { name: /add todo/i });
       fireEvent.click(button);
@@ -104,7 +95,7 @@ describe('AddTodoPopover', () => {
 
   describe('keyboard shortcut', () => {
     it('should open popover when n key pressed', async () => {
-      renderWithPouchDb(<AddTodoPopover />, { testDb: testDb.contextValue });
+      renderWithProviders(<AddTodoPopover />);
 
       fireEvent.keyDown(document, { key: 'n' });
 
@@ -114,7 +105,7 @@ describe('AddTodoPopover', () => {
     });
 
     it('should not open when n pressed with modifier keys', async () => {
-      renderWithPouchDb(<AddTodoPopover />, { testDb: testDb.contextValue });
+      renderWithProviders(<AddTodoPopover />);
 
       fireEvent.keyDown(document, { key: 'n', ctrlKey: true });
       fireEvent.keyDown(document, { key: 'n', metaKey: true });
@@ -125,12 +116,11 @@ describe('AddTodoPopover', () => {
     });
 
     it('should not open when n pressed while typing in input', async () => {
-      renderWithPouchDb(
+      renderWithProviders(
         <div>
           <input data-testid="other-input" type="text" />
           <AddTodoPopover />
         </div>,
-        { testDb: testDb.contextValue },
       );
 
       const input = screen.getByTestId('other-input');
@@ -145,7 +135,7 @@ describe('AddTodoPopover', () => {
 
   describe('form submission', () => {
     it('should have disabled add button when title is empty', async () => {
-      renderWithPouchDb(<AddTodoPopover />, { testDb: testDb.contextValue });
+      renderWithProviders(<AddTodoPopover />);
 
       fireEvent.click(screen.getByRole('button', { name: /add todo/i }));
 
@@ -156,7 +146,7 @@ describe('AddTodoPopover', () => {
     });
 
     it('should enable add button when title is entered', async () => {
-      renderWithPouchDb(<AddTodoPopover />, { testDb: testDb.contextValue });
+      renderWithProviders(<AddTodoPopover />);
 
       fireEvent.click(screen.getByRole('button', { name: /add todo/i }));
 
@@ -172,12 +162,15 @@ describe('AddTodoPopover', () => {
     });
 
     it('should create todo and close popover on successful submission', async () => {
-      const safePutSpy = vi.spyOn(testDb.contextValue.safeDb, 'safePut').mockResolvedValue({
-        _id: '2026-01-08T10:00:00.000Z',
-        _rev: '1-abc',
-      } as never);
+      const fetchMock = vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ _id: '2026-01-08T10:00:00.000Z', _rev: '1-abc' }), {
+          headers: { 'Content-Type': 'application/json' },
+          status: 201,
+        }),
+      );
+      vi.stubGlobal('fetch', fetchMock);
 
-      renderWithPouchDb(<AddTodoPopover />, { testDb: testDb.contextValue });
+      renderWithProviders(<AddTodoPopover />);
 
       fireEvent.click(screen.getByRole('button', { name: /add todo/i }));
 
@@ -192,12 +185,16 @@ describe('AddTodoPopover', () => {
       fireEvent.submit(form);
 
       await waitFor(() => {
-        expect(safePutSpy).toHaveBeenCalledWith(
-          expect.objectContaining({
-            title: 'New todo item',
-            version: 'alpha4',
-          }),
+        const postCall = fetchMock.mock.calls.find(
+          ([url, init]) =>
+            String(url).includes('/api/todos') &&
+            (init as RequestInit | undefined)?.method === 'POST',
         );
+        expect(postCall).toBeDefined();
+        expect(JSON.parse(String((postCall![1] as RequestInit).body))).toMatchObject({
+          title: 'New todo item',
+          version: 'alpha4',
+        });
       });
 
       // Popover should close after successful submission
@@ -209,7 +206,7 @@ describe('AddTodoPopover', () => {
 
   describe('form fields', () => {
     it('should render base form fields', async () => {
-      renderWithPouchDb(<AddTodoPopover />, { testDb: testDb.contextValue });
+      renderWithProviders(<AddTodoPopover />);
 
       fireEvent.click(screen.getByRole('button', { name: /add todo/i }));
 
@@ -224,7 +221,7 @@ describe('AddTodoPopover', () => {
     });
 
     it('should render optional fields when expanded', async () => {
-      renderWithPouchDb(<AddTodoPopover />, { testDb: testDb.contextValue });
+      renderWithProviders(<AddTodoPopover />);
 
       fireEvent.click(screen.getByRole('button', { name: /add todo/i }));
       const toggle = await screen.findByRole('button', { name: /more options/i });
@@ -240,7 +237,7 @@ describe('AddTodoPopover', () => {
     });
 
     it('should have default context value', async () => {
-      renderWithPouchDb(<AddTodoPopover />, { testDb: testDb.contextValue });
+      renderWithProviders(<AddTodoPopover />);
 
       fireEvent.click(screen.getByRole('button', { name: /add todo/i }));
 
@@ -251,7 +248,7 @@ describe('AddTodoPopover', () => {
     });
 
     it('should have today as default due date', async () => {
-      renderWithPouchDb(<AddTodoPopover />, { testDb: testDb.contextValue });
+      renderWithProviders(<AddTodoPopover />);
 
       fireEvent.click(screen.getByRole('button', { name: /add todo/i }));
 

@@ -66,7 +66,6 @@ interface BuildTableDataResultParams {
   durationByContext: Record<string, string>;
   todoDurations: Map<string, number>;
   subtaskCounts: Map<string, SubtaskCount>;
-  error: DatabaseError | null;
   hasNoTodos: boolean;
   hasActiveFilters: boolean;
   dateRange: DateRange;
@@ -78,7 +77,6 @@ const buildTableDataResult = ({
   durationByContext,
   todoDurations,
   subtaskCounts,
-  error,
   hasNoTodos,
   hasActiveFilters,
   dateRange,
@@ -88,7 +86,7 @@ const buildTableDataResult = ({
   durationByContext,
   todoDurations,
   subtaskCounts,
-  displayError: error || (boardData.queryError as DatabaseError | null),
+  displayError: boardData.queryError as DatabaseError | null,
   hasNoTodos,
   hasActiveFilters,
   dateRange,
@@ -110,7 +108,6 @@ interface UseTableDerivedDataParams {
   selectedStatus: CompletionStatus;
   selectedTimeTracking: TimeTrackingStatus;
   dateRange: DateRange;
-  isInitialized: boolean;
 }
 
 const useTableDerivedData = ({
@@ -120,7 +117,6 @@ const useTableDerivedData = ({
   selectedStatus,
   selectedTimeTracking,
   dateRange,
-  isInitialized,
 }: UseTableDerivedDataParams): TableDerivedData => {
   const filterParams = buildFilterParams({
     selectedTags,
@@ -136,7 +132,7 @@ const useTableDerivedData = ({
   );
 
   const visibleParentIds = useMemo(() => filteredTodos.map((todo) => todo._id), [filteredTodos]);
-  const { data: subtaskCounts } = useSubtaskCountsForParents(visibleParentIds, isInitialized);
+  const { data: subtaskCounts } = useSubtaskCountsForParents(visibleParentIds);
 
   const filters: FilterParams = {
     selectedTags,
@@ -144,12 +140,7 @@ const useTableDerivedData = ({
     selectedStatus,
     selectedTimeTracking,
   };
-  const { hasNoTodos, hasActiveFilters } = useTableFlags(
-    groupedByContext,
-    boardData,
-    isInitialized,
-    filters,
-  );
+  const { hasNoTodos, hasActiveFilters } = useTableFlags(groupedByContext, boardData, filters);
 
   return {
     groupedByContext,
@@ -161,11 +152,7 @@ const useTableDerivedData = ({
   };
 };
 
-export const useTableData = (
-  props: TodoTableProps,
-  isInitialized: boolean,
-  error: DatabaseError | null,
-): TodoTableData => {
+export const useTableData = (props: TodoTableProps): TodoTableData => {
   const {
     currentDate,
     selectedTags,
@@ -183,7 +170,6 @@ export const useTableData = (
   const boardData = useTodoBoardData({
     startDate: dateRange.startDate,
     endDate: dateRange.endDate,
-    isInitialized,
   });
 
   const {
@@ -200,7 +186,6 @@ export const useTableData = (
     selectedStatus,
     selectedTimeTracking,
     dateRange,
-    isInitialized,
   });
 
   return buildTableDataResult({
@@ -209,7 +194,6 @@ export const useTableData = (
     durationByContext,
     todoDurations,
     subtaskCounts,
-    error,
     hasNoTodos,
     hasActiveFilters,
     dateRange,

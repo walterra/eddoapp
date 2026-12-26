@@ -24,7 +24,7 @@ This project includes automated security scanning:
 
 **Data Safety:** 
 - Avoid storing production or sensitive data
-- Local PouchDB storage is unencrypted by default
+- Local database storage is unencrypted by default
 - Telegram bot tokens should be kept secure
 
 **Deployment:**

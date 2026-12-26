@@ -326,14 +326,6 @@ function displayWarning(includeModules: boolean): void {
     : [chalk.white('  pnpm dev:setup')];
   printLines([chalk.cyan('After purge, you will need to run:'), ...restoreLines, '']);
 
-  printLines([
-    chalk.yellow('  ⚠ Browser data (PouchDB/IndexedDB) is NOT cleared by this script.'),
-    chalk.gray('    To fully reset, open localhost:3000 and run in DevTools Console:'),
-    chalk.white(
-      '    indexedDB.databases().then(r=>r.forEach(d=>indexedDB.deleteDatabase(d.name)))',
-    ),
-    '',
-  ]);
 }
 
 async function confirmPurge(): Promise<boolean> {
@@ -397,13 +389,6 @@ async function main(): Promise<void> {
     }
     console.log(chalk.cyan('  pnpm dev:setup'));
     console.log('');
-    console.log(chalk.yellow('⚠ Note: Browser data (PouchDB) was not cleared.'));
-    console.log(chalk.gray('  To fully reset, open localhost:3000 and run in DevTools Console:'));
-    console.log(
-      chalk.white(
-        '  indexedDB.databases().then(r=>r.forEach(d=>indexedDB.deleteDatabase(d.name)))\n',
-      ),
-    );
   }
 }
 

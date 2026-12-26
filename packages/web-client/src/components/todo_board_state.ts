@@ -18,25 +18,20 @@ import type { ActivityItem } from './todo_board_helpers';
 export function useTodoBoardData({
   startDate,
   endDate,
-  isInitialized = true,
 }: {
   /** Start date in YYYY-MM-DD format */
   startDate: string;
   /** End date in YYYY-MM-DD format */
   endDate: string;
-  /** @deprecated DB initialization gate; ignored, queries always run */
-  isInitialized?: boolean;
 }) {
   const timeZone = useUserTimeZone();
-  const isQueryEnabled = isInitialized ?? true;
-  const todosQuery = useTodosByDateRange({ startDate, endDate, enabled: isQueryEnabled });
+  const todosQuery = useTodosByDateRange({ startDate, endDate });
   const activitiesQuery = useActivitiesByWeek({
     startDate,
     endDate,
     timeZone,
-    enabled: isQueryEnabled,
   });
-  const timeTrackingQuery = useTimeTrackingActive({ enabled: isQueryEnabled });
+  const timeTrackingQuery = useTimeTrackingActive();
 
   const activities = useMemo(
     () => (activitiesQuery.data ?? []) as ActivityItem[],

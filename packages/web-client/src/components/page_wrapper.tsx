@@ -4,7 +4,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type FC } from 'react';
 
 import { useAssistantSidebar } from '../hooks/use_assistant_sidebar';
-import { useDatabaseHealth } from '../hooks/use_database_health';
 import { useProfile } from '../hooks/use_profile';
 import { useTodoFlyoutContext } from '../hooks/use_todo_flyout';
 import { TodosView } from './todos_view';
@@ -140,7 +139,6 @@ function useChatNavigation(
 
 /** Main page wrapper component */
 export const PageWrapper: FC<PageWrapperProps> = ({ children, logout, isAuthenticated }) => {
-  const { healthCheck } = useDatabaseHealth();
   const [currentView, setCurrentView] = useState<AppView>('todos');
   const activitySidebar = useActivitySidebar();
   const chatSidebar = useChatSidebar();
@@ -177,8 +175,6 @@ export const PageWrapper: FC<PageWrapperProps> = ({ children, logout, isAuthenti
       activitySidebar={activitySidebar}
       assistantSidebar={assistantSidebar}
       chatSidebar={chatSidebar}
-      databaseName=""
-      healthCheck={healthCheck}
       isAuthenticated={isAuthenticated}
       logout={logout}
       onExpandChat={chatNav.handleExpandChat}

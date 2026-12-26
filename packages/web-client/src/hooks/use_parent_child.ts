@@ -6,7 +6,7 @@ import { useMemo } from 'react';
 
 import type { Todo } from '@eddo/core-shared';
 
-import { usePouchDb } from '../pouch_db';
+import { fetchChildTodos, fetchTodo } from '../api/http';
 
 /** Subtask count info for a parent todo */
 export interface SubtaskCount {
@@ -14,30 +14,37 @@ export interface SubtaskCount {
   completed: number;
 }
 
+/** Counts completed and total children per parent id */
+export function countSubtasks(children: Todo[]): Map<string, SubtaskCount> {
+  const counts = new Map<string, SubtaskCount>();
+  for (const child of children) {
+    if (!child.parentId) continue;
+    const existing = counts.get(child.parentId) ?? { completed: 0, total: 0 };
+    existing.total += 1;
+    if (child.completed !== null) {
+      existing.completed += 1;
+    }
+    counts.set(child.parentId, existing);
+  }
+  return counts;
+}
+
 /**
- * Fetches children (subtasks) of a todo by parentId
+ * Fetches children (subtasks) of a todo by parentId from the server API.
  * @param parentId - The _id of the parent todo
  * @param enabled - Whether the query should run
  */
 export function useChildTodos(parentId: string | null | undefined, enabled = true) {
-  const { safeDb } = usePouchDb();
-
   return useQuery({
     queryKey: ['todos', 'children', parentId],
     queryFn: async () => {
       if (!parentId) return [];
 
-      const children = await safeDb.safeFind<Todo>(
-        {
-          version: 'alpha4',
-          parentId,
-        },
-        { limit: 100 },
-      );
+      const children = await fetchChildTodos([parentId]);
 
       return children.sort((a, b) => a.title.localeCompare(b.title));
     },
-    enabled: !!safeDb && !!parentId && enabled,
+    enabled: !!parentId && enabled,
   });
 }
 
@@ -47,44 +54,15 @@ export function useChildTodos(parentId: string | null | undefined, enabled = tru
  * @param enabled - Whether the query should run
  */
 export function useParentTodo(parentId: string | null | undefined, enabled = true) {
-  const { safeDb } = usePouchDb();
-
   return useQuery({
     queryKey: ['todos', 'parent', parentId],
     queryFn: async () => {
       if (!parentId) return null;
 
-      const parent = await safeDb.safeGet<Todo>(parentId);
+      const parent = await fetchTodo(parentId);
       return parent;
     },
-    enabled: !!safeDb && !!parentId && enabled,
-  });
-}
-
-/**
- * Counts children of a todo (for display in list views)
- * @param parentId - The _id of the parent todo
- * @param enabled - Whether the query should run
- */
-export function useChildCount(parentId: string | null | undefined, enabled = true) {
-  const { safeDb } = usePouchDb();
-
-  return useQuery({
-    queryKey: ['todos', 'childCount', parentId],
-    queryFn: async () => {
-      if (!parentId) return 0;
-
-      const children = await safeDb.safeFind<Todo>(
-        {
-          version: 'alpha4',
-          parentId,
-        },
-        { limit: 100 },
-      );
-
-      return children.length;
-    },
-    enabled: !!safeDb && !!parentId && enabled,
+    enabled: !!parentId && enabled,
   });
 }
 
@@ -94,17 +72,15 @@ export function useChildCount(parentId: string | null | undefined, enabled = tru
  * @param enabled - Whether the query should run
  */
 export function useTodoById(todoId: string | null | undefined, enabled = true) {
-  const { safeDb } = usePouchDb();
-
   return useQuery({
     queryKey: ['todos', 'byId', todoId],
     queryFn: async () => {
       if (!todoId) return null;
 
-      const todo = await safeDb.safeGet<Todo>(todoId);
+      const todo = await fetchTodo(todoId);
       return todo;
     },
-    enabled: !!safeDb && !!todoId && enabled,
+    enabled: !!todoId && enabled,
   });
 }
 
@@ -117,8 +93,6 @@ export function useTodoById(todoId: string | null | undefined, enabled = true) {
  * @returns Map<parentId, SubtaskCount>
  */
 export function useSubtaskCountsForParents(parentIds: string[], enabled = true) {
-  const { safeDb } = usePouchDb();
-
   // Create a stable key from sorted parent IDs
   const parentIdsKey = useMemo(() => [...parentIds].sort().join(','), [parentIds]);
 
@@ -129,30 +103,10 @@ export function useSubtaskCountsForParents(parentIds: string[], enabled = true) 
         return new Map<string, SubtaskCount>();
       }
 
-      // Query children where parentId is one of our visible parents
-      // PouchDB Mango supports $in operator for this
-      const children = await safeDb.safeFind<Todo>(
-        {
-          version: 'alpha4',
-          parentId: { $in: parentIds },
-        },
-        { limit: 10000 },
-      );
+      const children = await fetchChildTodos(parentIds);
 
-      // Compute counts per parent
-      const counts = new Map<string, SubtaskCount>();
-      for (const child of children) {
-        if (!child.parentId) continue;
-        const existing = counts.get(child.parentId) ?? { total: 0, completed: 0 };
-        existing.total += 1;
-        if (child.completed !== null) {
-          existing.completed += 1;
-        }
-        counts.set(child.parentId, existing);
-      }
-
-      return counts;
+      return countSubtasks(children);
     },
-    enabled: !!safeDb && enabled && parentIds.length > 0,
+    enabled: enabled && parentIds.length > 0,
   });
 }

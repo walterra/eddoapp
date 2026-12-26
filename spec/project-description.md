@@ -1,11 +1,11 @@
 # Project: Eddo App - GTD Todo & Time Tracking
 
-GTD-inspired todo and time tracking application with offline-first architecture.
+GTD-inspired todo and time tracking application with server-backed storage.
 TypeScript monorepo with React frontend, MCP server, and Telegram bot.
 
 ## Features
 
-- Offline-first PouchDB storage with CouchDB sync
+- CouchDB storage accessed from the web client over REST APIs
 - Calendar week-based task organization
 - GTD contexts (work, private, etc.) with Kanban layout
 - Time tracking with start/pause functionality

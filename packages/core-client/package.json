@@ -6,12 +6,10 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
-    ".": "./dist/index.js",
-    "./config": "./dist/config/index.js"
+    ".": "./dist/index.js"
   },
   "dependencies": {
-    "@eddo/core-shared": "workspace:*",
-    "pouchdb-browser": "^9.0.0"
+    "@eddo/core-shared": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^5.9.3",

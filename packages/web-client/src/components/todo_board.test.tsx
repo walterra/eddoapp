@@ -1,12 +1,10 @@
-import { type DatabaseError, DatabaseErrorType } from '@eddo/core-client';
+import { type DatabaseError, DatabaseErrorType, type TodoAlpha4 } from '@eddo/core-client';
 import '@testing-library/jest-dom';
 import { screen, waitFor } from '@testing-library/react';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import '../test-polyfill';
-import { createTestPouchDb, destroyTestPouchDb } from '../test-setup';
-import { createTestTodo, populateTestDatabase, renderWithPouchDb } from '../test-utils';
+import { createTestTodo, renderWithProviders } from '../test-utils';
 import { TodoBoard } from './todo_board';
 
 // Mock child components to isolate TodoBoard testing
@@ -74,25 +72,59 @@ vi.mock('./formatted_message', () => ({
   ),
 }));
 
-// Mock ensureDesignDocuments
-vi.mock('../database_setup', () => ({
-  ensureDesignDocuments: vi.fn().mockResolvedValue(undefined),
-}));
+/** Creates a successful JSON fetch response */
+const jsonResponse = (body: unknown, status = 200): Response =>
+  new Response(JSON.stringify(body), {
+    headers: { 'Content-Type': 'application/json' },
+    status,
+  });
 
-// Mock useDatabaseChanges hook
-vi.mock('../hooks/use_database_changes', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../hooks/use_database_changes')>();
-  return {
-    ...actual,
-    useDatabaseChanges: vi.fn().mockReturnValue({
-      changeCount: 0,
-      isListening: true,
-    }),
-  };
+interface ApiMocks {
+  /** Response for GET /api/todos/active */
+  activeIds?: string[];
+  /** Response for GET /api/todos/activities */
+  activityTodos?: Array<{ _id: string; active: Record<string, string | null> }>;
+  /** Response for GET /api/todos?start&end */
+  todos?: Array<Omit<TodoAlpha4, '_rev'>>;
+}
+
+/**
+ * Mocks global fetch for the todo REST endpoints.
+ * @param mocks - canned responses per endpoint
+ * @return the fetch mock for call assertions
+ */
+const mockApi = (mocks: ApiMocks = {}) => {
+  const fetchMock = vi.fn().mockImplementation((url: unknown) => {
+    const path = String(url);
+    if (path.startsWith('/api/todos/active')) {
+      return Promise.resolve(jsonResponse({ ids: mocks.activeIds ?? [] }));
+    }
+    if (path.startsWith('/api/todos/activities')) {
+      return Promise.resolve(jsonResponse({ todos: mocks.activityTodos ?? [] }));
+    }
+    if (path.startsWith('/api/todos?')) {
+      return Promise.resolve(jsonResponse({ todos: mocks.todos ?? [] }));
+    }
+    return Promise.resolve(jsonResponse({}));
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+};
+
+/** Builds a network error in the DatabaseError shape the fallback renders */
+const networkError = (): DatabaseError => ({
+  message: 'Network connection failed',
+  name: 'NetworkError',
+  originalError: new Error('Network error'),
+  retryable: true,
+  type: DatabaseErrorType.NETWORK_ERROR,
 });
 
+/** Returns range fetch calls from a fetch mock */
+const rangeCalls = (fetchMock: ReturnType<typeof vi.fn>): string[] =>
+  fetchMock.mock.calls.map(([url]) => String(url)).filter((url) => url.startsWith('/api/todos?'));
+
 describe('TodoBoard', () => {
-  let testDb: ReturnType<typeof createTestPouchDb>;
   const currentDate = new Date('2025-01-15T10:00:00.000Z'); // Wednesday
 
   const defaultProps = {
@@ -104,20 +136,17 @@ describe('TodoBoard', () => {
     selectedTimeRange: { type: 'current-week' as const },
   };
 
-  beforeEach(async () => {
+  beforeEach(() => {
     vi.clearAllMocks();
-    testDb = createTestPouchDb();
   });
 
-  afterEach(async () => {
-    if (testDb && testDb.db) {
-      await destroyTestPouchDb(testDb.db);
-    }
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   describe('Data Fetching', () => {
     it('should fetch and display todos for current week', async () => {
-      // Create todos within the current week
+      // Todos within the current week
       const todosInWeek = [
         createTestTodo({
           _id: '2025-01-13T10:00:00.000Z',
@@ -133,27 +162,9 @@ describe('TodoBoard', () => {
         }),
       ];
 
-      await populateTestDatabase(testDb.db, todosInWeek);
+      const fetchMock = mockApi({ todos: todosInWeek });
 
-      // Mock safeFind for todos (uses Mango query now)
-      testDb.contextValue.safeDb.safeFind = vi.fn().mockResolvedValue(todosInWeek);
-
-      // Mock safeQuery for activities and time tracking (still use MapReduce views)
-      testDb.contextValue.safeDb.safeQuery = vi
-        .fn()
-        .mockImplementation((_designDoc, viewName, _options) => {
-          if (viewName === 'byActive') {
-            return Promise.resolve([]);
-          }
-          if (viewName === 'byTimeTrackingActive') {
-            return Promise.resolve([]);
-          }
-          return Promise.resolve([]);
-        });
-
-      renderWithPouchDb(<TodoBoard {...defaultProps} />, {
-        testDb: testDb.contextValue,
-      });
+      renderWithProviders(<TodoBoard {...defaultProps} />);
 
       await waitFor(() => {
         expect(
@@ -164,83 +175,47 @@ describe('TodoBoard', () => {
         ).toBeInTheDocument();
       });
 
-      // Verify safeFind was called for todos with limit
+      // The todos endpoint is requested with a date range
       await waitFor(() => {
-        expect(testDb.contextValue.safeDb.safeFind).toHaveBeenCalledWith(
-          expect.objectContaining({
-            version: 'alpha4',
-            due: expect.objectContaining({
-              $gte: expect.any(String),
-              $lte: expect.any(String),
-            }),
-          }),
-          { limit: 10000 },
-        );
+        const calls = rangeCalls(fetchMock);
+        expect(calls.length).toBeGreaterThan(0);
+        expect(calls[0]).toContain('start=2025-');
+        expect(calls[0]).toContain('end=2025-01-');
       });
     });
 
     it('should fetch time tracking active todos', async () => {
-      // safeFind returns todos with active entries, hook filters for null end times
-      const activeTodos = [
-        { _id: '2025-01-15T10:00:00.000Z', active: { '2025-01-15T10:00:00Z': null } },
-        { _id: '2025-01-15T11:00:00.000Z', active: { '2025-01-15T11:00:00Z': null } },
-      ];
-
-      // Mock safeFind for both todos and time tracking active
-      testDb.contextValue.safeDb.safeFind = vi.fn().mockResolvedValue(activeTodos);
-
-      // Mock safeQuery for activities
-      testDb.contextValue.safeDb.safeQuery = vi
-        .fn()
-        .mockImplementation((_designDoc, viewName, _options) => {
-          if (viewName === 'byActive') {
-            return Promise.resolve([]);
-          }
-          return Promise.resolve([]);
-        });
-
-      renderWithPouchDb(<TodoBoard {...defaultProps} />, {
-        testDb: testDb.contextValue,
+      const fetchMock = mockApi({
+        activeIds: ['2025-01-15T10:00:00.000Z', '2025-01-15T11:00:00.000Z'],
       });
 
+      renderWithProviders(<TodoBoard {...defaultProps} />);
+
       await waitFor(() => {
-        expect(testDb.contextValue.safeDb.safeFind).toHaveBeenCalledWith(
-          expect.objectContaining({
-            version: 'alpha4',
-            active: { $exists: true, $ne: {} },
-          }),
-          { limit: 10000 },
-        );
+        const activeCalls = fetchMock.mock.calls
+          .map(([url]) => String(url))
+          .filter((url) => url.startsWith('/api/todos/active'));
+        expect(activeCalls).toHaveLength(1);
       });
     });
 
     it('should fetch activities for current week', async () => {
-      // Todos with active entries - safeFind returns these, hook expands to activities
-      const todosWithActive = [
-        createTestTodo({
-          _id: '2025-01-15T10:00:00.000Z',
-          title: 'Activity Todo',
-          context: 'work',
-          due: '2025-01-15T12:00:00.000Z',
-          active: { '2025-01-15T10:00:00.000Z': '2025-01-15T11:00:00.000Z' },
-        }),
-      ];
-
-      // Mock safeFind to return todos with active entries
-      testDb.contextValue.safeDb.safeFind = vi.fn().mockResolvedValue(todosWithActive);
-
-      renderWithPouchDb(<TodoBoard {...defaultProps} />, {
-        testDb: testDb.contextValue,
+      const fetchMock = mockApi({
+        activityTodos: [
+          {
+            _id: '2025-01-15T10:00:00.000Z',
+            active: { '2025-01-15T10:00:00.000Z': '2025-01-15T11:00:00.000Z' },
+          },
+        ],
       });
 
+      renderWithProviders(<TodoBoard {...defaultProps} />);
+
       await waitFor(() => {
-        expect(testDb.contextValue.safeDb.safeFind).toHaveBeenCalledWith(
-          expect.objectContaining({
-            version: 'alpha4',
-            active: { $exists: true, $ne: {} },
-          }),
-          { limit: 10000 },
-        );
+        const activityCalls = fetchMock.mock.calls
+          .map(([url]) => String(url))
+          .filter((url) => url.startsWith('/api/todos/activities'));
+        expect(activityCalls).toHaveLength(1);
       });
     });
   });
@@ -268,12 +243,10 @@ describe('TodoBoard', () => {
         }),
       ];
 
-      // Mock safeFind for todos and time tracking
-      testDb.contextValue.safeDb.safeFind = vi.fn().mockResolvedValue(todos);
+      mockApi({ todos });
 
-      const { rerender } = renderWithPouchDb(
+      const { rerender } = renderWithProviders(
         <TodoBoard {...defaultProps} selectedTags={['work']} />,
-        { testDb: testDb.contextValue },
       );
 
       // Should show only todos with 'work' tag
@@ -344,11 +317,9 @@ describe('TodoBoard', () => {
         }),
       ];
 
-      testDb.contextValue.safeDb.safeFind = vi.fn().mockResolvedValue(todos);
+      mockApi({ todos });
 
-      renderWithPouchDb(<TodoBoard {...defaultProps} />, {
-        testDb: testDb.contextValue,
-      });
+      renderWithProviders(<TodoBoard {...defaultProps} />);
 
       // Check that context headers are displayed
       await waitFor(() => {
@@ -373,26 +344,19 @@ describe('TodoBoard', () => {
     });
 
     it('should handle todos with null/undefined context using default', async () => {
-      // Create todo with actual null context, bypassing createTestTodo defaults
+      // Todo with explicitly null context
       const todoWithoutContext = {
-        _id: '2025-01-15T10:00:00.000Z',
-        title: 'Todo Without Context',
-        description: '',
-        completed: null,
-        due: '2025-01-15',
-        context: null, // Explicitly null context
-        tags: [],
-        active: {},
-        repeat: null,
-        link: null,
-        version: 'alpha4' as const,
+        ...createTestTodo({
+          _id: '2025-01-15T10:00:00.000Z',
+          title: 'Todo Without Context',
+          due: '2025-01-15',
+        }),
+        context: null,
       };
 
-      testDb.contextValue.safeDb.safeFind = vi.fn().mockResolvedValue([todoWithoutContext]);
+      mockApi({ todos: [todoWithoutContext as unknown as Omit<TodoAlpha4, '_rev'>] });
 
-      renderWithPouchDb(<TodoBoard {...defaultProps} />, {
-        testDb: testDb.contextValue,
-      });
+      renderWithProviders(<TodoBoard {...defaultProps} />);
 
       // Should use default context
       await waitFor(() => {
@@ -406,19 +370,9 @@ describe('TodoBoard', () => {
 
   describe('Error Handling', () => {
     it('should show error fallback when fetch fails and no data exists', async () => {
-      const error: DatabaseError = {
-        type: DatabaseErrorType.NETWORK_ERROR,
-        message: 'Network connection failed',
-        originalError: new Error('Network error'),
-        retryable: true,
-        name: 'NetworkError',
-      };
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(networkError()));
 
-      testDb.contextValue.safeDb.safeFind = vi.fn().mockRejectedValue(error);
-
-      renderWithPouchDb(<TodoBoard {...defaultProps} />, {
-        testDb: testDb.contextValue,
-      });
+      renderWithProviders(<TodoBoard {...defaultProps} />);
 
       await waitFor(() => {
         expect(screen.getByTestId('database-error-fallback')).toBeInTheDocument();
@@ -427,27 +381,17 @@ describe('TodoBoard', () => {
     });
 
     it('should handle error dismissal', async () => {
-      const error: DatabaseError = {
-        type: DatabaseErrorType.NETWORK_ERROR,
-        message: 'Network connection failed',
-        originalError: new Error('Network error'),
-        retryable: true,
-        name: 'NetworkError',
-      };
+      const fetchMock = vi.fn().mockRejectedValue(networkError());
+      vi.stubGlobal('fetch', fetchMock);
 
-      const mockSafeFind = vi.fn().mockRejectedValue(error);
-      testDb.contextValue.safeDb.safeFind = mockSafeFind;
-
-      renderWithPouchDb(<TodoBoard {...defaultProps} />, {
-        testDb: testDb.contextValue,
-      });
+      renderWithProviders(<TodoBoard {...defaultProps} />);
 
       await waitFor(() => {
         expect(screen.getByTestId('database-error-fallback')).toBeInTheDocument();
       });
 
       // After dismiss, mock should succeed so refetch works
-      mockSafeFind.mockResolvedValue([]);
+      vi.stubGlobal('fetch', mockApi({ todos: [] }));
 
       // Click dismiss
       const dismissButton = screen.getByTestId('dismiss-error');
@@ -460,25 +404,16 @@ describe('TodoBoard', () => {
     });
 
     it('should handle retry action', async () => {
-      const error: DatabaseError = {
-        type: DatabaseErrorType.NETWORK_ERROR,
-        message: 'Network connection failed',
-        originalError: new Error('Network error'),
-        retryable: true,
-        name: 'NetworkError',
-      };
-
       let shouldFail = true;
-      testDb.contextValue.safeDb.safeFind = vi.fn().mockImplementation(() => {
+      const fetchMock = vi.fn().mockImplementation(() => {
         if (shouldFail) {
-          return Promise.reject(error);
+          return Promise.reject(networkError());
         }
-        return Promise.resolve([]);
+        return Promise.resolve(jsonResponse({ todos: [] }));
       });
+      vi.stubGlobal('fetch', fetchMock);
 
-      renderWithPouchDb(<TodoBoard {...defaultProps} />, {
-        testDb: testDb.contextValue,
-      });
+      renderWithProviders(<TodoBoard {...defaultProps} />);
 
       await waitFor(() => {
         expect(screen.getByTestId('database-error-fallback')).toBeInTheDocument();
@@ -500,59 +435,55 @@ describe('TodoBoard', () => {
 
   describe('Loading States', () => {
     it('should show loading state during fetch', async () => {
-      let resolvePromise: (value: unknown) => void;
-      const fetchPromise = new Promise((resolve) => {
+      let resolvePromise: (value: Response) => void;
+      const fetchPromise = new Promise<Response>((resolve) => {
         resolvePromise = resolve;
       });
 
-      testDb.contextValue.safeDb.safeFind = vi.fn().mockReturnValue(fetchPromise);
+      const fetchMock = vi.fn().mockReturnValue(fetchPromise);
+      vi.stubGlobal('fetch', fetchMock);
 
-      renderWithPouchDb(<TodoBoard {...defaultProps} />, {
-        testDb: testDb.contextValue,
-      });
+      renderWithProviders(<TodoBoard {...defaultProps} />);
 
       // During loading, no error fallback should be shown
       expect(screen.queryByTestId('database-error-fallback')).not.toBeInTheDocument();
 
       // Resolve the promise
-      resolvePromise!([]);
+      resolvePromise!(jsonResponse({ todos: [] }));
 
       await waitFor(() => {
-        expect(testDb.contextValue.safeDb.safeFind).toHaveBeenCalled();
+        expect(fetchMock).toHaveBeenCalled();
       });
     });
 
     it('should not show loading spinner immediately (delayed to prevent flicker)', async () => {
-      let resolvePromise: (value: unknown) => void;
-      const fetchPromise = new Promise((resolve) => {
+      let resolvePromise: (value: Response) => void;
+      const fetchPromise = new Promise<Response>((resolve) => {
         resolvePromise = resolve;
       });
 
-      testDb.contextValue.safeDb.safeFind = vi.fn().mockReturnValue(fetchPromise);
+      const fetchMock = vi.fn().mockReturnValue(fetchPromise);
+      vi.stubGlobal('fetch', fetchMock);
 
-      renderWithPouchDb(<TodoBoard {...defaultProps} />, {
-        testDb: testDb.contextValue,
-      });
+      renderWithProviders(<TodoBoard {...defaultProps} />);
 
       // Loading spinner should NOT be visible immediately (delayed 200ms to prevent flicker)
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
 
       // Resolve the promise to clean up
-      resolvePromise!([]);
+      resolvePromise!(jsonResponse({ todos: [] }));
 
       await waitFor(() => {
-        expect(testDb.contextValue.safeDb.safeFind).toHaveBeenCalled();
+        expect(fetchMock).toHaveBeenCalled();
       });
     });
   });
 
   describe('Empty State', () => {
     it('should show empty state when no todos exist', async () => {
-      testDb.contextValue.safeDb.safeFind = vi.fn().mockResolvedValue([]);
+      mockApi({ todos: [] });
 
-      renderWithPouchDb(<TodoBoard {...defaultProps} />, {
-        testDb: testDb.contextValue,
-      });
+      renderWithProviders(<TodoBoard {...defaultProps} />);
 
       await waitFor(() => {
         expect(screen.getByText('No todos found')).toBeInTheDocument();
@@ -563,11 +494,9 @@ describe('TodoBoard', () => {
     });
 
     it('should show filter-specific message when filters are applied but no results', async () => {
-      testDb.contextValue.safeDb.safeFind = vi.fn().mockResolvedValue([]);
+      mockApi({ todos: [] });
 
-      renderWithPouchDb(<TodoBoard {...defaultProps} selectedTags={['non-existent-tag']} />, {
-        testDb: testDb.contextValue,
-      });
+      renderWithProviders(<TodoBoard {...defaultProps} selectedTags={['non-existent-tag']} />);
 
       await waitFor(() => {
         expect(screen.getByText('No todos found')).toBeInTheDocument();
@@ -587,16 +516,9 @@ describe('TodoBoard', () => {
         }),
       ];
 
-      testDb.contextValue.safeDb.safeQuery = vi.fn().mockImplementation((_designDoc, viewName) => {
-        if (viewName === 'byDueDate') {
-          return Promise.resolve(todos);
-        }
-        return Promise.resolve([]);
-      });
+      mockApi({ todos });
 
-      renderWithPouchDb(<TodoBoard {...defaultProps} />, {
-        testDb: testDb.contextValue,
-      });
+      renderWithProviders(<TodoBoard {...defaultProps} />);
 
       await waitFor(() => {
         const downloadLink = screen.getByText('download json');
@@ -609,41 +531,35 @@ describe('TodoBoard', () => {
 
   describe('Date Change Handling', () => {
     it('should refetch data when current date changes week', async () => {
-      const mockSafeFind = vi.fn().mockResolvedValue([]);
-      testDb.contextValue.safeDb.safeFind = mockSafeFind;
+      const fetchMock = mockApi({ todos: [] });
 
-      const { rerender } = renderWithPouchDb(<TodoBoard {...defaultProps} />, {
-        testDb: testDb.contextValue,
-      });
+      const { rerender } = renderWithProviders(<TodoBoard {...defaultProps} />);
 
       await waitFor(() => {
-        expect(mockSafeFind).toHaveBeenCalled();
+        expect(rangeCalls(fetchMock).length).toBeGreaterThan(0);
       });
 
-      const initialCallCount = mockSafeFind.mock.calls.length;
+      const initialCallCount = rangeCalls(fetchMock).length;
 
       // Change to different week
       const newDate = new Date('2025-01-22T10:00:00.000Z'); // Next week
       rerender(<TodoBoard {...defaultProps} currentDate={newDate} />);
 
       await waitFor(() => {
-        expect(mockSafeFind.mock.calls.length).toBeGreaterThan(initialCallCount);
+        expect(rangeCalls(fetchMock).length).toBeGreaterThan(initialCallCount);
       });
     });
 
     it('should not refetch when date changes within same week', async () => {
-      const mockSafeFind = vi.fn().mockResolvedValue([]);
-      testDb.contextValue.safeDb.safeFind = mockSafeFind;
+      const fetchMock = mockApi({ todos: [] });
 
-      const { rerender } = renderWithPouchDb(<TodoBoard {...defaultProps} />, {
-        testDb: testDb.contextValue,
-      });
+      const { rerender } = renderWithProviders(<TodoBoard {...defaultProps} />);
 
       await waitFor(() => {
-        expect(mockSafeFind).toHaveBeenCalled();
+        expect(rangeCalls(fetchMock).length).toBeGreaterThan(0);
       });
 
-      const initialCallCount = mockSafeFind.mock.calls.length;
+      const initialCallCount = rangeCalls(fetchMock).length;
 
       // Change to different day in same week
       const newDate = new Date('2025-01-16T10:00:00.000Z'); // Thursday, same week
@@ -655,7 +571,7 @@ describe('TodoBoard', () => {
       // Allow for some variance in call count due to component lifecycle and prefetch calls
       // The hook prefetches adjacent weeks in background (up to +2 calls for prev/next week)
       // The important thing is it shouldn't increase dramatically (like +6 for fetching new data)
-      expect(mockSafeFind.mock.calls.length).toBeLessThanOrEqual(initialCallCount + 5);
+      expect(rangeCalls(fetchMock).length).toBeLessThanOrEqual(initialCallCount + 5);
     });
   });
 });

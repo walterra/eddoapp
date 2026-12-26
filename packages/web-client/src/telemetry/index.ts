@@ -25,7 +25,6 @@
 export { createTelemetryConfig } from './config';
 export type { TelemetryConfig } from './config';
 export { useRecordAction, useTelemetryAction } from './hooks';
-export { recordSyncEvent, withSpan } from './spans';
-export type { SyncStatus } from './spans';
+export { withSpan } from './spans';
 export { getTracer, initTelemetry, shutdownTelemetry } from './tracer';
 export { clearTelemetryUser, getTelemetryUser, setTelemetryUser } from './user_context';

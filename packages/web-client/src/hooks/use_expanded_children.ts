@@ -7,8 +7,8 @@ import { useMemo } from 'react';
 
 import type { Todo } from '@eddo/core-shared';
 
-import { usePouchDb } from '../pouch_db';
-import { type SubtaskCount } from './use_parent_child';
+import { fetchChildTodos } from '../api/http';
+import { countSubtasks, type SubtaskCount } from './use_parent_child';
 
 /** Plain object result to avoid Map comparison issues */
 interface ExpandedChildrenData {
@@ -38,25 +38,15 @@ const groupChildrenByParent = (
   return { record, ids };
 };
 
-/** Count children per parent ID into a plain object */
-const countChildrenPerParent = (children: Todo[]): Record<string, SubtaskCount> => {
-  const counts: Record<string, SubtaskCount> = {};
-  for (const child of children) {
-    if (!child.parentId) continue;
-    if (!counts[child.parentId]) counts[child.parentId] = { total: 0, completed: 0 };
-    counts[child.parentId].total++;
-    if (child.completed) counts[child.parentId].completed++;
-  }
-  return counts;
-};
+/** Convert per-parent subtask counts into a plain object */
+const countsToRecord = (counts: Map<string, SubtaskCount>): Record<string, SubtaskCount> =>
+  Object.fromEntries(counts);
 
 /**
  * Fetches children for expanded parent IDs and subtask counts for those children.
  * Returns plain objects that are converted to Maps in useMemo for stable references.
  */
 export function useExpandedChildren(expandedIds: Set<string>) {
-  const { safeDb } = usePouchDb();
-
   // Create stable array from expanded IDs for the query
   const expandedIdsArray = useMemo(() => [...expandedIds].sort(), [expandedIds]);
   const hasExpandedIds = expandedIdsArray.length > 0;
@@ -65,29 +55,23 @@ export function useExpandedChildren(expandedIds: Set<string>) {
     queryKey: ['todos', 'expandedChildren', expandedIdsArray],
     queryFn: async (): Promise<ExpandedChildrenData> => {
       // Fetch children of expanded parents
-      const children = await safeDb.safeFind<Todo>(
-        { version: 'alpha4', parentId: { $in: expandedIdsArray } },
-        { limit: 10000 },
-      );
+      const children = await fetchChildTodos(expandedIdsArray);
 
       const { record: childrenByParent, ids: childIds } = groupChildrenByParent(children);
 
       // Fetch grandchildren to count them (for showing expand icons on children)
       if (childIds.length === 0) {
-        return { childrenByParent, childSubtaskCounts: {} };
+        return { childSubtaskCounts: {}, childrenByParent };
       }
 
-      const grandchildren = await safeDb.safeFind<Todo>(
-        { version: 'alpha4', parentId: { $in: childIds } },
-        { limit: 10000 },
-      );
+      const grandchildren = await fetchChildTodos(childIds);
 
       return {
+        childSubtaskCounts: countsToRecord(countSubtasks(grandchildren)),
         childrenByParent,
-        childSubtaskCounts: countChildrenPerParent(grandchildren),
       };
     },
-    enabled: !!safeDb && hasExpandedIds,
+    enabled: hasExpandedIds,
     staleTime: Infinity, // Never mark as stale
     gcTime: Infinity, // Never garbage collect
     refetchOnWindowFocus: false,

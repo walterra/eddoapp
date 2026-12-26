@@ -66,9 +66,21 @@ export const dateRangeQuerySchema = createSchemaParser(
   }),
 );
 
+/** Children query schema for GET /api/todos/children; parents is a comma-separated id list. */
+export const childrenQuerySchema = createSchemaParser(obj({ parents: str() }));
+
 export type TodoBody = ReturnType<typeof todoBodySchema.parse>;
 export type BulkTodo = ReturnType<typeof bulkTodoSchema.parse>;
 export type DateRangeQuery = ReturnType<typeof dateRangeQuerySchema.parse>;
+export type ChildrenQuery = ReturnType<typeof childrenQuerySchema.parse>;
+
+/** Splits a comma-separated parents query value into trimmed non-empty ids. */
+export function parseParentIds(query: ChildrenQuery): string[] {
+  return query.parents
+    .split(',')
+    .map((id) => id.trim())
+    .filter((id) => id !== '');
+}
 
 /** Removes a client-supplied `_rev` so the server revision always wins. */
 export function removeClientRevision(body: unknown): unknown {

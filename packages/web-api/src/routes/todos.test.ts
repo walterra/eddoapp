@@ -166,6 +166,42 @@ describe('todo REST routes', () => {
     });
   });
 
+  describe('GET /api/todos/children', () => {
+    it('queries mango with the parent id $in selector', async () => {
+      mockDb.find.mockResolvedValue({ docs: [todoFixture('2026-01-02T00:00:00.000Z')] });
+      const response = await app.request('/api/todos/children?parents=parent-a,parent-b', {
+        headers: authHeaders(),
+      });
+      const body = (await response.json()) as { todos: TodoFixture[] };
+
+      expect(response.status).toBe(200);
+      expect(mockDb.find).toHaveBeenCalledWith(
+        expect.objectContaining({
+          limit: 10000,
+          selector: { parentId: { $in: ['parent-a', 'parent-b'] }, version: 'alpha4' },
+        }),
+      );
+      expect(body.todos).toHaveLength(1);
+    });
+
+    it('returns no todos and skips the query for empty parent lists', async () => {
+      const response = await app.request('/api/todos/children?parents=%20', {
+        headers: authHeaders(),
+      });
+      const body = (await response.json()) as { todos: TodoFixture[] };
+
+      expect(response.status).toBe(200);
+      expect(body.todos).toEqual([]);
+      expect(mockDb.find).not.toHaveBeenCalled();
+    });
+
+    it('rejects missing parents parameter with 400', async () => {
+      const response = await app.request('/api/todos/children', { headers: authHeaders() });
+      expect(response.status).toBe(400);
+      expect(mockDb.find).not.toHaveBeenCalled();
+    });
+  });
+
   describe('GET /api/todos/contexts', () => {
     it('returns distinct non-empty trimmed contexts sorted', async () => {
       mockDb.find.mockResolvedValue({

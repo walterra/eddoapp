@@ -87,7 +87,7 @@ const TableMainContent: FC<TableMainContentProps> = ({
 
 export const TodoTable: FC<TodoTableProps> = (props) => {
   // Server guarantees the schema; queries always run.
-  const data = useTableData(props, true, null);
+  const data = useTableData(props);
   const [dependencyRootTodoId, setDependencyRootTodoId] = useState<string | null>(null);
 
   const handleShowDependencies = useCallback(

@@ -29,11 +29,9 @@ import {
 import { createEmailSyncScheduler } from './email/sync-scheduler';
 import { createGithubSyncScheduler } from './github/sync-scheduler';
 import { attachmentsRoutes } from './routes/attachments';
-import { attachmentsDbProxyRoutes } from './routes/attachments-db-proxy';
 import { auditLogRoutes } from './routes/audit-log';
 import { authRoutes } from './routes/auth';
 import { changesStreamRoutes } from './routes/changes-stream';
-import { dbProxyRoutes } from './routes/db-proxy';
 import { emailRoutes } from './routes/email';
 import { graphvizLayoutRoutes } from './routes/graphviz-layout';
 import { rssRoutes } from './routes/rss';
@@ -94,8 +92,6 @@ app.use('/api/*', async (c, next) => {
   const jwtMiddleware = jwt({ secret: config.jwtSecret, alg: 'HS256' });
   return jwtMiddleware(c, next);
 });
-app.route('/api/db', dbProxyRoutes);
-app.route('/api/attachments-db', attachmentsDbProxyRoutes);
 app.route('/api/attachments', attachmentsRoutes);
 app.route('/api/changes', changesStreamRoutes);
 app.route('/api/users', userRoutes);

@@ -36,8 +36,6 @@ function props(): TodosViewProps {
       close: vi.fn(),
     },
     onExpandChat: vi.fn(),
-    databaseName: 'test',
-    healthCheck: null,
     onSelectTodo: vi.fn(),
   };
 }

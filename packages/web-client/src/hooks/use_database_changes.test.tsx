@@ -7,9 +7,10 @@ import type { ChangeEvent, ChangesStream, ChangesStreamHandlers } from '../api/c
 
 import { recentMutations } from './use_recent_mutations';
 
-const { openChangesStreamMock, isAuthenticatedMock } = vi.hoisted(() => ({
+const { openChangesStreamMock, isAuthenticatedMock, logoutMock } = vi.hoisted(() => ({
   openChangesStreamMock: vi.fn(),
   isAuthenticatedMock: { current: true },
+  logoutMock: vi.fn(),
 }));
 
 vi.mock('../api/changes_stream', () => ({
@@ -17,7 +18,7 @@ vi.mock('../api/changes_stream', () => ({
 }));
 
 vi.mock('./use_auth', () => ({
-  useAuth: () => ({ isAuthenticated: isAuthenticatedMock.current }),
+  useAuth: () => ({ isAuthenticated: isAuthenticatedMock.current, logout: logoutMock }),
 }));
 
 import { DatabaseChangesProvider, useDatabaseChanges } from './use_database_changes';
@@ -157,5 +158,31 @@ describe('DatabaseChangesProvider', () => {
 
     expect(result.current.isListening).toBe(true);
     expect(stream.close).not.toHaveBeenCalled();
+  });
+
+  it('logs out when the stream reports an error and the stored token is expired', () => {
+    const expiredToken = `header.${btoa(JSON.stringify({ exp: 1 }))}.sig`;
+    localStorage.setItem('authToken', JSON.stringify({ token: expiredToken }));
+    renderHook(() => useDatabaseChanges(), { wrapper: createWrapper() });
+    const stream = capturedStreams[0]!;
+
+    act(() => {
+      stream.handlers.onError?.();
+    });
+
+    expect(logoutMock).toHaveBeenCalledOnce();
+  });
+
+  it('does not log out on stream error while the stored token is valid', () => {
+    const validToken = `header.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 }))}.sig`;
+    localStorage.setItem('authToken', JSON.stringify({ token: validToken }));
+    renderHook(() => useDatabaseChanges(), { wrapper: createWrapper() });
+    const stream = capturedStreams[0]!;
+
+    act(() => {
+      stream.handlers.onError?.();
+    });
+
+    expect(logoutMock).not.toHaveBeenCalled();
   });
 });

@@ -7,7 +7,9 @@ import type { DocumentScope, MangoQuery } from 'nano';
 
 import {
   bulkTodoSchema,
+  parseParentIds,
   removeClientRevision,
+  type ChildrenQuery,
   type DateRangeQuery,
   type TodoBody,
 } from './todos_schemas';
@@ -100,6 +102,20 @@ export async function listTodosInRange(db: TodoDb, query: DateRangeQuery): Promi
     use_index: 'version-due-index',
   });
   return sortByDueThenId(page.docs);
+}
+
+/** Lists direct children of the given parent todo ids. */
+export async function listChildrenByParents(
+  db: TodoDb,
+  query: ChildrenQuery,
+): Promise<TodoAlpha4[]> {
+  const parentIds = parseParentIds(query);
+  if (parentIds.length === 0) return [];
+  const page = await db.find({
+    limit: RANGE_LIMIT,
+    selector: { parentId: { $in: parentIds }, version: 'alpha4' },
+  });
+  return page.docs;
 }
 
 /** Lists distinct non-empty trimmed todo contexts. */

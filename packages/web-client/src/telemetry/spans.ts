@@ -8,7 +8,7 @@ import type { Attributes, Span } from '@opentelemetry/api';
 import { SpanStatusCode } from '@opentelemetry/api';
 
 import { getTracer } from './tracer';
-import { addUserToActiveSpan, getTelemetryUser } from './user_context';
+import { getTelemetryUser } from './user_context';
 
 /**
  * Executes a function within a custom span.
@@ -64,28 +64,4 @@ export function withSpan<T>(name: string, attributes: Attributes, fn: (span: Spa
       throw error;
     }
   });
-}
-
-/** PouchDB sync status for telemetry */
-export type SyncStatus = 'started' | 'active' | 'paused' | 'complete' | 'error' | 'cancelled';
-
-/**
- * Records a PouchDB sync event as a span event on the active span.
- * @param status - Sync status
- * @param details - Optional details
- */
-export function recordSyncEvent(status: SyncStatus, details?: Record<string, unknown>): void {
-  addUserToActiveSpan();
-
-  const tracer = getTracer();
-  const span = tracer.startSpan(`pouchdb.sync.${status}`, {
-    attributes: {
-      'db.system': 'pouchdb',
-      'db.operation': 'sync',
-      'sync.status': status,
-      ...details,
-    },
-  });
-
-  span.end();
 }

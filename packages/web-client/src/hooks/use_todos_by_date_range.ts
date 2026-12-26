@@ -189,19 +189,16 @@ function usePrefetchAdjacentRanges(config: PrefetchConfig): void {
     // Clean up old queries to prevent memory bloat
     cleanupOldQueries(queryClient);
 
+    // Track scheduled tasks so unmount cancels pending prefetches
+    const cancelTasks: Array<() => void> = [];
+
     const prefetchRange = (start: string, end: string) => {
       const queryKey = ['todos', 'byDueDate', start, end];
 
       // Skip if already cached
       if (queryClient.getQueryData(queryKey)) return;
 
-      // Use requestIdleCallback to avoid blocking main thread
-      const scheduleTask =
-        typeof requestIdleCallback !== 'undefined'
-          ? (cb: () => void) => requestIdleCallback(cb, { timeout: 3000 })
-          : (cb: () => void) => setTimeout(cb, 100);
-
-      scheduleTask(() => {
+      const runPrefetch = () => {
         queryClient
           .prefetchQuery({
             queryKey,
@@ -211,12 +208,23 @@ function usePrefetchAdjacentRanges(config: PrefetchConfig): void {
           .catch(() => {
             // Ignore prefetch errors - not critical
           });
-      });
+      };
+
+      // Use requestIdleCallback to avoid blocking main thread
+      if (typeof requestIdleCallback !== 'undefined') {
+        const idleId = requestIdleCallback(runPrefetch, { timeout: 3000 });
+        cancelTasks.push(() => cancelIdleCallback(idleId));
+      } else {
+        const timerId = setTimeout(runPrefetch, 100);
+        cancelTasks.push(() => clearTimeout(timerId));
+      }
     };
 
     // Get adjacent ranges based on current range type (day/week/month)
     const adjacentRanges = getAdjacentRanges(startDate, endDate);
     adjacentRanges.forEach((range) => prefetchRange(range.start, range.end));
+
+    return () => cancelTasks.forEach((cancel) => cancel());
   }, [queryClient, startDate, endDate, enabled, isLoading]);
 }
 

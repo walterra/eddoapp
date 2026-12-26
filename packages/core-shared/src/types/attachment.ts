@@ -1,12 +1,12 @@
 /**
  * Attachment document stored in the separate attachments database.
- * Each attachment is a standalone document with the blob stored as a PouchDB attachment.
- * Note: _attachments is managed by PouchDB and not included in this type.
+ * Each attachment is a standalone document with the blob stored as a CouchDB attachment.
+ * Note: _attachments is managed by CouchDB and not included in this type.
  */
 export interface AttachmentDoc {
   /** Document ID format: {todoId}/{type}/{filename} or {todoId}/{type}/{noteId}/{filename} */
   _id: string;
-  /** PouchDB revision */
+  /** CouchDB revision */
   _rev?: string;
   /** Parent todo ID */
   todoId: string;

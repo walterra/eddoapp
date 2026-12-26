@@ -8,7 +8,6 @@ import type { AuditLogAlpha1, AuditSource } from '@eddo/core-shared';
 
 import { HighlightProvider } from '../hooks/use_highlight_context';
 import { TodoFlyoutProvider } from '../hooks/use_todo_flyout';
-import { PouchDbContext, type PouchDbContextType } from '../pouch_db_types';
 
 import { AuditSidebar } from './audit_sidebar';
 
@@ -64,25 +63,6 @@ vi.mock('../hooks/use_auth', () => ({
   })),
 }));
 
-const mockSafeGet = vi.fn();
-
-const mockPouchDbContext = {
-  safeDb: {
-    safeGet: mockSafeGet,
-    safePut: vi.fn(),
-    safeRemove: vi.fn(),
-    safeAllDocs: vi.fn(),
-    safeBulkDocs: vi.fn(),
-    safeQuery: vi.fn(),
-    safeFind: vi.fn(),
-  },
-  changes: vi.fn(),
-  sync: vi.fn(),
-  healthMonitor: {} as PouchDbContextType['healthMonitor'],
-  rawDb: { name: 'test-db' } as unknown as PouchDB.Database,
-  attachmentsDb: { name: 'test-attachments-db' } as unknown as PouchDB.Database,
-} as PouchDbContextType;
-
 const createTestQueryClient = () =>
   new QueryClient({
     defaultOptions: {
@@ -94,11 +74,9 @@ const renderWithProviders = (ui: React.ReactElement) => {
   const queryClient = createTestQueryClient();
   return render(
     <QueryClientProvider client={queryClient}>
-      <PouchDbContext.Provider value={mockPouchDbContext}>
-        <HighlightProvider>
-          <TodoFlyoutProvider>{ui}</TodoFlyoutProvider>
-        </HighlightProvider>
-      </PouchDbContext.Provider>
+      <HighlightProvider>
+        <TodoFlyoutProvider>{ui}</TodoFlyoutProvider>
+      </HighlightProvider>
     </QueryClientProvider>,
   );
 };
@@ -221,7 +199,13 @@ describe('AuditSidebar with entries', () => {
       version: 'alpha4',
     };
 
-    mockSafeGet.mockResolvedValue(mockTodo);
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(mockTodo), {
+        headers: { 'Content-Type': 'application/json' },
+        status: 200,
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
 
     const mockEntries: AuditLogAlpha1[] = [
       {
@@ -245,7 +229,9 @@ describe('AuditSidebar with entries', () => {
     fireEvent.click(entryButton);
 
     await waitFor(() => {
-      expect(mockSafeGet).toHaveBeenCalledWith('2026-01-07T11:00:00.000Z');
+      const url = String(fetchMock.mock.calls[0]?.[0]);
+      expect(url).toContain('/api/todos/');
+      expect(decodeURIComponent(url)).toContain('2026-01-07T11:00:00.000Z');
     });
   });
 

@@ -1,4 +1,4 @@
-// Test utilities for React component testing with real PouchDB
+// Test utilities for React component testing against the server REST API
 import type { TodoAlpha4 } from '@eddo/core-client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type RenderOptions, render } from '@testing-library/react';
@@ -7,8 +7,6 @@ import { type ReactElement, type ReactNode } from 'react';
 import { AuthProvider } from './hooks/use_auth';
 import { DatabaseChangesProvider } from './hooks/use_database_changes';
 import { TodoFlyoutProvider } from './hooks/use_todo_flyout';
-import { PouchDbContext, type PouchDbContextType } from './pouch_db_types';
-import { createTestPouchDb } from './test-setup';
 
 const defaultTestTodo: Omit<TodoAlpha4, '_id' | '_rev'> = {
   title: 'Test Todo',
@@ -37,18 +35,9 @@ export const createTestTodo = (
   };
 };
 
-// Test wrapper component that provides PouchDB context and QueryClient
-export const TestWrapper = ({
-  children,
-  testDb,
-}: {
-  children: ReactNode;
-  testDb?: PouchDbContextType;
-}) => {
-  const { contextValue } = testDb ? { contextValue: testDb } : createTestPouchDb();
-
-  // Create a new QueryClient for each test to avoid state leakage
-  const queryClient = new QueryClient({
+/** Creates an isolated QueryClient per test to avoid state leakage */
+const createTestQueryClient = (): QueryClient =>
+  new QueryClient({
     defaultOptions: {
       queries: {
         retry: false, // Disable retries in tests
@@ -57,31 +46,26 @@ export const TestWrapper = ({
     },
   });
 
+// Test wrapper component that provides auth, changes stream and QueryClient
+export const TestWrapper = ({ children }: { children: ReactNode }) => {
+  const queryClient = createTestQueryClient();
+
   return (
     <QueryClientProvider client={queryClient}>
-      <PouchDbContext.Provider value={contextValue}>
-        <AuthProvider>
-          <DatabaseChangesProvider>
-            <TodoFlyoutProvider>{children}</TodoFlyoutProvider>
-          </DatabaseChangesProvider>
-        </AuthProvider>
-      </PouchDbContext.Provider>
+      <AuthProvider>
+        <DatabaseChangesProvider>
+          <TodoFlyoutProvider>{children}</TodoFlyoutProvider>
+        </DatabaseChangesProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 };
 
-// Custom render function with real PouchDB context
-export const renderWithPouchDb = (
+/** Renders UI wrapped in the standard test providers */
+export const renderWithProviders = (
   ui: ReactElement,
-  options?: RenderOptions & { testDb?: PouchDbContextType },
-): ReturnType<typeof render> => {
-  const { testDb, ...renderOptions } = options || {};
-
-  return render(ui, {
-    wrapper: ({ children }) => <TestWrapper testDb={testDb}>{children}</TestWrapper>,
-    ...renderOptions,
-  });
-};
+  options?: RenderOptions,
+): ReturnType<typeof render> => render(ui, { wrapper: TestWrapper, ...options });
 
 // Create multiple test todos
 export const createTestTodos = (
@@ -95,23 +79,6 @@ export const createTestTodos = (
       ...baseOverrides,
     }),
   );
-};
-
-// Helper to populate database with test data
-export const populateTestDatabase = async (
-  db: PouchDB.Database,
-  todos: Omit<TodoAlpha4, '_rev'>[],
-) => {
-  for (const todo of todos) {
-    await db.put(todo);
-  }
-};
-
-// Helper to setup design documents for testing
-export const setupTestDesignDocuments = async (_db: PouchDB.Database) => {
-  // For testing, we can skip design document setup
-  // or import the actual ensureDesignDocuments function if needed
-  console.log('Design documents setup skipped in tests');
 };
 
 // Common test data using the shared factory

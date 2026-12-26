@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import nano from 'nano';
 import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import {
   createBackgroundPlan,
@@ -18,11 +19,6 @@ export interface BackgroundRun {
 interface LocalRevision {
   id: string;
   rev: string | null;
-}
-interface LocalChange {
-  id: string;
-  rev: string;
-  at: number;
 }
 
 /** Launches the owned writer with optional SDK preloading and isolated service metadata. */
@@ -96,10 +92,11 @@ export async function waitForRemoteWrites(run: BackgroundRun | undefined): Promi
   await run?.finished;
 }
 
-/** Verifies every acknowledged revision reached the local PouchDB, not just the server. */
+/** Verifies every acknowledged revision persisted in the benchmark CouchDB database. */
 export async function finishBackgroundWrites(
   run: BackgroundRun | undefined,
   session: string,
+  couchUrl: string,
   verifyRendered: boolean = true,
 ): Promise<void> {
   if (!run) return;
@@ -112,21 +109,7 @@ export async function finishBackgroundWrites(
   const expected = receipts.flatMap((receipt) => receipt.revisions);
   if (expected.length !== run.plan.count * run.plan.batches)
     throw new Error('Background write count mismatch');
-  await verifyRevisions(session, expected);
-  const changes: LocalChange[] = JSON.parse(
-    browser(session, ['eval', 'window.__eddoBenchmarkChanges']),
-  );
-  const arrivals = receipts.flatMap((receipt) =>
-    receipt.revisions.map((revision) => ({
-      ...revision,
-      acknowledgedAt: receipt.acknowledgedAt,
-      arrivedAt:
-        changes.find((change) => change.id === revision.id && change.rev === revision.rev)?.at ??
-        null,
-    })),
-  );
-  if (arrivals.some((arrival) => arrival.arrivedAt === null))
-    throw new Error('Missing client arrival observation for acknowledged revision');
+  await verifyRevisions(couchUrl, expected);
   if (verifyRendered && run.plan.scenario === 'visible-updates')
     verifyVisibleUpdates(session, run.plan);
   writeFileSync(
@@ -135,7 +118,6 @@ export async function finishBackgroundWrites(
       {
         plan: run.plan,
         receipts,
-        arrivals,
         verifiedRevisions: expected.length,
         visibleUpdatesVerified: verifyRendered && run.plan.scenario === 'visible-updates',
       },
@@ -143,25 +125,23 @@ export async function finishBackgroundWrites(
       2,
     ),
   );
-  console.log(`background: verified ${expected.length} client revisions for ${run.plan.scenario}`);
+  console.log(`background: verified ${expected.length} server revisions for ${run.plan.scenario}`);
 }
 
-/** Polls revision equality only after measured paging and the scheduled writes finish. */
-async function verifyRevisions(session: string, expected: readonly LocalRevision[]): Promise<void> {
+/** Polls revision equality in CouchDB after measured paging and the scheduled writes finish. */
+async function verifyRevisions(couchUrl: string, expected: readonly LocalRevision[]): Promise<void> {
+  const db = nano(couchUrl).db.use<{ _id: string; _rev?: string }>('eddo_user_benchmark');
   const started = Date.now();
-  const ids = expected.map((revision) => revision.id);
   while (Date.now() - started < 120000) {
-    const local: LocalRevision[] = JSON.parse(
-      browser(session, ['eval', `window.__eddoBenchmarkRevisions(${JSON.stringify(ids)})`]),
-    );
-    if (
-      local.length === expected.length &&
-      local.every((revision, index) => revision.rev === expected[index].rev)
-    )
-      return;
+    let pending = 0;
+    for (const revision of expected) {
+      const doc = await db.get(revision.id);
+      if (doc._rev !== revision.rev) pending += 1;
+    }
+    if (pending === 0) return;
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
-  throw new Error('Acknowledged background revisions did not reach the client within 120s');
+  throw new Error('Acknowledged background revisions missing in CouchDB within 120s');
 }
 
 /** Checks rendered updated titles after measured navigation, without adding timing samples. */

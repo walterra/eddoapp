@@ -81,7 +81,7 @@ CRITICAL: Run `pnpm check:commit` to verify code before requesting a commit.
 
 This is a GTD-inspired todo and time tracking application built as a monorepo with multiple packages:
 
-- **web-client**: React/TypeScript frontend with PouchDB for offline-first storage (port 5173 in dev)
+- **web-client**: React/TypeScript frontend using TanStack Query against the web-api REST APIs (port 5173 in dev)
 - **web-api**: Hono API server for authentication and CouchDB proxy (port 3000)
 - **core**: Common types, utilities, and data models across packages
 - **mcp-server**: MCP (Model Context Protocol) server for external integrations (port 3002)
@@ -89,18 +89,18 @@ This is a GTD-inspired todo and time tracking application built as a monorepo wi
 
 ### Key Architectural Patterns
 
-- **Database-Centric**: PouchDB serves as both storage and state management (no Redux/Zustand)
-- **Offline-First**: Local browser storage with real-time sync via PouchDB changes feed
-- **Versioned Data Model**: Automatic migration system between schema versions (alpha1 → alpha2 → alpha3)
+- **Server-Centric**: Server-side CouchDB serves as storage; the client caches server responses in TanStack Query (no Redux/Zustand)
+- **Live Updates**: Real-time invalidation via the `/api/changes` SSE stream
+- **Versioned Data Model**: Automatic migration system between schema versions (alpha1 → alpha4), migrated server-side at startup
 - **Calendar Week View**: UI organized around calendar weeks with date-range queries
 - **GTD-Style Contexts**: Todos grouped by context (e.g., "work", "private") in Kanban-style layout
 
 ### Data Flow
 
-1. Components access PouchDB directly via `usePouchDb()` hook
-2. Database changes trigger React re-renders through changes feed
-3. No centralized state store - PouchDB is the source of truth
-4. Design documents provide MapReduce views for efficient querying
+1. Components call typed API helpers in `src/api/` (fetch against `/api/todos`, `/api/attachments`)
+2. TanStack Query caches responses; the `/api/changes` SSE stream invalidates affected queries
+3. No centralized client store - server data is the source of truth
+4. Server design documents and Mango indexes provide efficient querying
 
 ### Current Data Model (Alpha3)
 
@@ -866,7 +866,6 @@ OTEL_TLS_VERIFY=false
 │  ┌─────────────────────────┐│                                   │
 │  │   OpenTelemetry Web SDK ││                                   │
 │  │  • Fetch instrumentation││                                   │
-│  │  • PouchDB sync spans   ││                                   │
 │  │  • User context         ││                                   │
 │  └───────────┬─────────────┘│                                   │
 │              │    ┌─────────┴─────────┐                         │
@@ -943,11 +942,6 @@ Recovered work emits new spans; tracing does not persist active span ownership a
 | Span Name                  | Description             | Attributes                         |
 | -------------------------- | ----------------------- | ---------------------------------- |
 | `HTTP GET/POST/PUT`        | Fetch API requests      | http.url, http.method, http.status |
-| `pouchdb.sync.started`     | PouchDB sync initiated  | db.system, db.operation            |
-| `pouchdb.sync.active`      | Sync transferring data  | db.system, db.operation            |
-| `pouchdb.sync.paused`      | Sync idle (up to date)  | db.system, db.operation            |
-| `pouchdb.sync.complete`    | Sync finished           | db.system, db.operation            |
-| `pouchdb.sync.error`       | Sync encountered error  | db.system, db.operation, error     |
 | `todo.create`              | Create new todo         | todo.title                         |
 | `todo.update`              | Update existing todo    | todo.id, todo.title                |
 | `todo.save`                | Save todo (with repeat) | todo.id, todo.title                |
@@ -993,14 +987,6 @@ FROM traces-apm-default
 ```sql
 FROM traces-apm-default
 | WHERE service.name == "eddo-web-client" AND span.name LIKE "HTTP*"
-| SORT @timestamp DESC
-```
-
-**PouchDB sync events:**
-
-```sql
-FROM traces-apm-default
-| WHERE service.name == "eddo-web-client" AND span.name LIKE "pouchdb*"
 | SORT @timestamp DESC
 ```
 

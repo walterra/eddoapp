@@ -105,6 +105,19 @@ export async function fetchTodosByDateRange(startDate: string, endDate: string):
   return response.todos;
 }
 
+/**
+ * Fetches direct children of the given parent todo ids.
+ *
+ * @param parentIds parent todo document IDs
+ * @return child todos across all parents
+ */
+export async function fetchChildTodos(parentIds: string[]): Promise<Todo[]> {
+  if (parentIds.length === 0) return [];
+  const params = new URLSearchParams({ parents: parentIds.join(',') });
+  const response = await apiRequest<TodoRangeResponse>(`/api/todos/children?${params.toString()}`);
+  return response.todos;
+}
+
 /** Fetches all distinct contexts. @return sorted context names */
 export async function fetchContexts(): Promise<string[]> {
   const response = await apiRequest<ContextsResponse>('/api/todos/contexts');

@@ -2,7 +2,6 @@ import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import '../test-polyfill';
 import { TagDisplay } from './tag_display';
 
 describe('TagDisplay', () => {

@@ -82,13 +82,6 @@ export {
   DatabaseOperationError,
   type DatabaseError,
 } from './types/database-errors';
-export {
-  DEFAULT_HEALTH_CONFIG,
-  type DatabaseHealthCheck,
-  type DatabaseHealthConfig,
-  type DatabaseHealthIssue,
-  type DatabaseHealthMetrics,
-} from './types/database-health';
 export { type NewTodo, type Todo } from './types/todo';
 export {
   type CompletionStatus,
@@ -163,7 +156,6 @@ export {
 } from './versions/user_registry_alpha2';
 
 // Database monitoring
-export { DatabaseHealthMonitor } from './api/database-health-monitor';
 
 // Database structures
 export {

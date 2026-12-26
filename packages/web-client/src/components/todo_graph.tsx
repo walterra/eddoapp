@@ -165,7 +165,7 @@ const getEmptyDescription = (
 /** Main TodoGraph component */
 export const TodoGraph: FC<TodoGraphProps> = (props) => {
   // Server guarantees the schema; queries always run.
-  const data = useGraphData(getGraphDataProps(props), true, null);
+  const data = useGraphData(getGraphDataProps(props));
   const highlightedTodoId = useHighlightedTodoId();
 
   const handleRetry = () => {

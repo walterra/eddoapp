@@ -20,6 +20,7 @@ import {
   isNotFoundError,
   listActiveIds,
   listActivityTodos,
+  listChildrenByParents,
   listContexts,
   listTags,
   listTodosInRange,
@@ -27,6 +28,7 @@ import {
 } from './todos_handlers';
 import {
   bulkRequestSchema,
+  childrenQuerySchema,
   dateRangeQuerySchema,
   removeClientRevision,
   todoBodySchema,
@@ -105,6 +107,20 @@ function registerTodoReadRoutes(todosApp: Hono, dbProvider: TodoDbProvider): voi
           dateRangeQuerySchema.parse(c.req.query()),
         ),
       }),
+    ),
+  );
+
+  todosApp.get('/children', (c) =>
+    runTodoRoute(
+      c,
+      { operation: 'children', failureMessage: 'Invalid query parameters' },
+      async () =>
+        c.json({
+          todos: await listChildrenByParents(
+            userDb(c, dbProvider),
+            childrenQuerySchema.parse(c.req.query()),
+          ),
+        }),
     ),
   );
 

@@ -23,7 +23,7 @@ Manage todos through the web app, a Telegram assistant, or the Model Context Pro
 - **Calendar week view** — Review tasks and due dates by week.
 - **Task relationships** — Explore subtasks and blocking dependencies in a graph.
 - **Time tracking** — Start and pause timers, review summaries, and filter active tasks.
-- **Offline-first web app** — Work with local storage and sync changes through CouchDB.
+- **Live web app** — Server-side CouchDB storage with real-time updates over a changes stream.
 - **Shared assistant** — Continue the same conversation in the web sidebar and Telegram, with durable history and recovery.
 - **Telegram assistant** — Manage tasks in natural language with a configurable AI provider and model.
 - **Scheduled reports** — Receive daily briefings and recaps in your timezone.

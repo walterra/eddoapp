@@ -20,8 +20,6 @@ import { initializeTheme } from './hooks/use_theme';
 import { TodoFlyoutProvider } from './hooks/use_todo_flyout';
 import { UserTimeZoneProvider } from './hooks/use_user_timezone';
 import { useViewPreferences } from './hooks/use_view_preferences';
-import { createUserPouchDbContext } from './pouch_db';
-import { PouchDbContext } from './pouch_db_types';
 
 // Lazy load view components - loaded only when user navigates to that view
 const TodoBoard = lazy(() =>
@@ -240,28 +238,18 @@ function AuthenticatedApp({
 function EddoContent() {
   const { username, isAuthenticated, authenticate, register, logout, isAuthenticating } = useAuth();
 
-  // Create PouchDB context - recreated when username changes
-  // Note: We don't close the old database here because PouchDB handles
-  // multiple instances gracefully, and closing causes issues with in-flight operations
-  const pouchDbContext = useMemo(
-    () => (isAuthenticated && username ? createUserPouchDbContext(username) : null),
-    [isAuthenticated, username],
-  );
-
   // Recreate queryClient when username changes to clear cache between users
   const queryClient = useMemo(() => createQueryClient(), [username]);
 
   return (
     <QueryClientProvider client={queryClient}>
-      <PouchDbContext.Provider value={pouchDbContext}>
-        <AuthenticatedApp
-          authenticate={authenticate}
-          isAuthenticated={isAuthenticated}
-          isAuthenticating={isAuthenticating}
-          logout={logout}
-          register={register}
-        />
-      </PouchDbContext.Provider>
+      <AuthenticatedApp
+        authenticate={authenticate}
+        isAuthenticated={isAuthenticated}
+        isAuthenticating={isAuthenticating}
+        logout={logout}
+        register={register}
+      />
       <ReactQueryDevtools buttonPosition="bottom-left" initialIsOpen={false} />
     </QueryClientProvider>
   );

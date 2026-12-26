@@ -3,7 +3,6 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import '../test-polyfill';
 import { TagFilter } from './tag_filter';
 
 describe('TagFilter', () => {

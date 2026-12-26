@@ -1,9 +1,6 @@
 // Re-export everything from core-shared
 export {
-  DEFAULT_HEALTH_CONFIG,
   DatabaseErrorType,
-  // Database monitoring
-  DatabaseHealthMonitor,
   DatabaseOperationError,
   // Utils
   areTodosEqual,
@@ -47,10 +44,6 @@ export {
   type CreateUserRegistryEntry,
   type CreateUserRequest,
   type DatabaseError,
-  type DatabaseHealthCheck,
-  type DatabaseHealthConfig,
-  type DatabaseHealthIssue,
-  type DatabaseHealthMetrics,
   type LinkTelegramRequest,
   type LinkTelegramResponse,
   type LoginRequest,
@@ -77,12 +70,3 @@ export {
   type UserRegistryOperations,
   type UserStatus,
 } from '@eddo/core-shared';
-
-// Client-specific configuration
-export {
-  clientEnvSchema,
-  getAttachmentsDbName,
-  getUserDbName,
-  validateClientEnv,
-  type ClientEnv,
-} from './config';

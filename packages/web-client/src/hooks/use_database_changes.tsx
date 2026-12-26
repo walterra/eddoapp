@@ -2,6 +2,7 @@
  * Database changes provider - single SSE listener for the entire app
  * Skips invalidation for local changes that were already handled by mutations
  */
+import { isTokenExpired } from '@eddo/core-client';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import {
   type FC,
@@ -84,16 +85,28 @@ export function createInvalidationScheduler(
   return { flush, schedule };
 }
 
+/** Detects an expired auth token in localStorage */
+function hasExpiredStoredToken(): boolean {
+  const stored = localStorage.getItem('authToken');
+  if (!stored) return false;
+  try {
+    return isTokenExpired((JSON.parse(stored) as { token?: string }).token ?? '');
+  } catch {
+    return false;
+  }
+}
+
 interface ChangesStreamConfig {
   enabled: boolean;
   scheduleInvalidation: (docId: string) => void;
   setIsListening: (listening: boolean) => void;
   scheduler: InvalidationScheduler;
+  onExpiredToken: () => void;
 }
 
 /** Opens the changes stream and flushes pending invalidations on teardown */
 function useChangesStream(config: ChangesStreamConfig): void {
-  const { enabled, scheduleInvalidation, setIsListening, scheduler } = config;
+  const { enabled, scheduleInvalidation, setIsListening, scheduler, onExpiredToken } = config;
   useEffect(() => {
     if (!enabled) {
       setIsListening(false);
@@ -102,7 +115,10 @@ function useChangesStream(config: ChangesStreamConfig): void {
     const stream = openChangesStream({
       onChange: (event) => scheduleInvalidation(event.id),
       onError: () => {
-        // EventSource reconnects automatically; keep listening
+        // Log out when the auth token expired; otherwise EventSource reconnects
+        if (hasExpiredStoredToken()) {
+          onExpiredToken();
+        }
       },
     });
     setIsListening(true);
@@ -111,11 +127,11 @@ function useChangesStream(config: ChangesStreamConfig): void {
       stream.close();
       setIsListening(false);
     };
-  }, [enabled, scheduleInvalidation, setIsListening, scheduler]);
+  }, [enabled, scheduleInvalidation, setIsListening, scheduler, onExpiredToken]);
 }
 
 export const DatabaseChangesProvider: FC<{ children: ReactNode }> = ({ children }) => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, logout } = useAuth();
   const queryClient = useQueryClient();
   useEffect(() => exposeBenchmarkQueryStatus(queryClient), [queryClient]);
   const [changeCount, setChangeCount] = useState(0);
@@ -133,9 +149,13 @@ export const DatabaseChangesProvider: FC<{ children: ReactNode }> = ({ children 
     [queryClient],
   );
   const scheduleInvalidation = useCallback(scheduler.schedule, [scheduler]);
+  const handleExpiredToken = useCallback(() => {
+    logout();
+  }, [logout]);
 
   useChangesStream({
     enabled: isAuthenticated,
+    onExpiredToken: handleExpiredToken,
     scheduleInvalidation,
     setIsListening,
     scheduler,

@@ -59,7 +59,7 @@ The browser bundle supports static hosting. Authenticated integrations, includin
    - Deploy the contents of the `dist` directory to your chosen hosting
    - Ensure all routes are directed to `index.html` for client-side routing
 
-3. **PouchDB Considerations**:
-   - The app uses PouchDB to store data in the browser
-   - Data is persisted in the user's browser and doesn't require a server
-   - Consider syncing options if server-side persistence is needed in the future
+3. **Storage Considerations**:
+   - The web client fetches data from the web-api REST APIs; it holds no local database
+   - Deploy the web-api server with a reachable CouchDB instance
+   - CouchDB credentials live in server environment variables only
