@@ -1,361 +1,161 @@
-import { type Todo } from '@eddo/core-client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
-import { type ReactNode, createContext, useContext, useEffect, useState } from 'react';
+import { type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { type PouchDbContextType } from '../pouch_db_types';
-import '../test-polyfill';
-import { createTestPouchDb, destroyTestPouchDb } from '../test-setup';
-import { createTestTodo } from '../test-utils';
+import type { ChangeEvent, ChangesStream, ChangesStreamHandlers } from '../api/changes_stream';
 
-// Create a test version of the useDatabaseChanges hook and provider to avoid import issues
-interface DatabaseChangesContextType {
-  changeCount: number;
-  isListening: boolean;
+import { recentMutations } from './use_recent_mutations';
+
+const { openChangesStreamMock, isAuthenticatedMock } = vi.hoisted(() => ({
+  openChangesStreamMock: vi.fn(),
+  isAuthenticatedMock: { current: true },
+}));
+
+vi.mock('../api/changes_stream', () => ({
+  openChangesStream: openChangesStreamMock,
+}));
+
+vi.mock('./use_auth', () => ({
+  useAuth: () => ({ isAuthenticated: isAuthenticatedMock.current }),
+}));
+
+import { DatabaseChangesProvider, useDatabaseChanges } from './use_database_changes';
+
+const createChangeEvent = (id: string): ChangeEvent => ({
+  changes: [{ rev: '1-abc' }],
+  id,
+});
+
+interface StreamHarness {
+  close: ReturnType<typeof vi.fn>;
+  handlers: ChangesStreamHandlers;
 }
 
-const DatabaseChangesContext = createContext<DatabaseChangesContextType | null>(null);
+const capturedStreams: StreamHarness[] = [];
+let capturedQueryClient: QueryClient;
+let invalidateQueriesSpy: ReturnType<typeof vi.spyOn>;
 
-const TestDatabaseChangesProvider = ({
-  children,
-  pouchDbContext,
-}: {
-  children: ReactNode;
-  pouchDbContext: PouchDbContextType;
-}) => {
-  const [changeCount, setChangeCount] = useState(0);
-  const [isListening, setIsListening] = useState(false);
-
-  useEffect(() => {
-    const changesListener = pouchDbContext.changes({
-      live: true,
-      since: 'now',
-      include_docs: true,
+const createWrapper = () => {
+  const Wrapper = ({ children }: { children: ReactNode }) => {
+    capturedQueryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 } },
     });
-
-    changesListener.on('change', (d: { seq: string | number }) => {
-      setChangeCount(typeof d.seq === 'string' ? Number(d.seq) : d.seq);
-    });
-
-    changesListener.on('complete', () => {
-      setIsListening(false);
-    });
-
-    changesListener.on('error', (err: Error) => {
-      console.error('Database changes listener error:', err);
-      setIsListening(false);
-    });
-
-    setIsListening(true);
-
-    return () => {
-      changesListener.cancel();
-      setIsListening(false);
-    };
-  }, [pouchDbContext.changes]);
-
-  return (
-    <DatabaseChangesContext.Provider value={{ changeCount, isListening }}>
-      {children}
-    </DatabaseChangesContext.Provider>
-  );
+    invalidateQueriesSpy = vi.spyOn(capturedQueryClient, 'invalidateQueries');
+    return (
+      <QueryClientProvider client={capturedQueryClient}>
+        <DatabaseChangesProvider>{children}</DatabaseChangesProvider>
+      </QueryClientProvider>
+    );
+  };
+  Wrapper.displayName = 'DatabaseChangesTestWrapper';
+  return Wrapper;
 };
 
-const useDatabaseChanges = (): DatabaseChangesContextType => {
-  const context = useContext(DatabaseChangesContext);
-  if (!context) {
-    throw new Error('useDatabaseChanges must be used within a DatabaseChangesProvider');
-  }
-  return context;
+const emitChange = (stream: StreamHarness, id: string): void => {
+  act(() => {
+    stream.handlers.onChange(createChangeEvent(id));
+  });
 };
 
-describe('useDatabaseChanges Hook', () => {
-  let testContext: PouchDbContextType;
-  let testDb: PouchDB.Database;
-
+describe('DatabaseChangesProvider', () => {
   beforeEach(() => {
-    const { db, contextValue } = createTestPouchDb();
-    testDb = db;
-    testContext = contextValue;
-  });
-
-  afterEach(async () => {
-    // Clean up database after each test following best practices
-    if (testDb) {
-      await destroyTestPouchDb(testDb);
-    }
-  });
-
-  describe('useDatabaseChanges hook', () => {
-    it('should throw error when used outside provider', () => {
-      // We need to suppress console.error during this test since React will log the error
-      const originalError = console.error;
-      console.error = () => {};
-
-      try {
-        expect(() => {
-          renderHook(() => useDatabaseChanges());
-        }).toThrow('useDatabaseChanges must be used within a DatabaseChangesProvider');
-      } finally {
-        console.error = originalError;
-      }
-    });
-
-    it('should return initial state when used within provider', () => {
-      const wrapper = ({ children }: { children: React.ReactNode }) => (
-        <TestDatabaseChangesProvider pouchDbContext={testContext}>
-          {children}
-        </TestDatabaseChangesProvider>
-      );
-
-      const { result } = renderHook(() => useDatabaseChanges(), { wrapper });
-
-      expect(result.current.changeCount).toBe(0);
-      expect(result.current.isListening).toBe(true);
-    });
-
-    it('should detect database changes and update count', async () => {
-      const wrapper = ({ children }: { children: React.ReactNode }) => (
-        <TestDatabaseChangesProvider pouchDbContext={testContext}>
-          {children}
-        </TestDatabaseChangesProvider>
-      );
-
-      const { result } = renderHook(() => useDatabaseChanges(), { wrapper });
-
-      expect(result.current.changeCount).toBe(0);
-      expect(result.current.isListening).toBe(true);
-
-      // Add a document to trigger change
-      const testTodo = createTestTodo({
-        _id: '2025-07-12T10:00:00.000Z',
-        title: 'Change Detection Test',
-      });
-
-      await act(async () => {
-        await testContext.safeDb.safePut(testTodo);
-        // Give changes feed time to process
-        await new Promise((resolve) => setTimeout(resolve, 100));
-      });
-
-      // Change count should have updated
-      expect(result.current.changeCount).toBeGreaterThan(0);
-    });
-
-    it('should handle multiple document changes', async () => {
-      const wrapper = ({ children }: { children: React.ReactNode }) => (
-        <TestDatabaseChangesProvider pouchDbContext={testContext}>
-          {children}
-        </TestDatabaseChangesProvider>
-      );
-
-      const { result } = renderHook(() => useDatabaseChanges(), { wrapper });
-
-      const initialCount = result.current.changeCount;
-
-      // Add multiple documents
-      const todos = [
-        createTestTodo({ _id: '2025-07-12T10:00:00.000Z', title: 'Todo 1' }),
-        createTestTodo({ _id: '2025-07-12T11:00:00.000Z', title: 'Todo 2' }),
-        createTestTodo({ _id: '2025-07-12T12:00:00.000Z', title: 'Todo 3' }),
-      ];
-
-      await act(async () => {
-        for (const todo of todos) {
-          await testContext.safeDb.safePut(todo);
-        }
-        // Give changes feed time to process all changes
-        await new Promise((resolve) => setTimeout(resolve, 200));
-      });
-
-      // Change count should have increased from initial
-      expect(result.current.changeCount).toBeGreaterThan(initialCount);
-    });
-
-    it('should handle document updates', async () => {
-      const wrapper = ({ children }: { children: React.ReactNode }) => (
-        <TestDatabaseChangesProvider pouchDbContext={testContext}>
-          {children}
-        </TestDatabaseChangesProvider>
-      );
-
-      const { result } = renderHook(() => useDatabaseChanges(), { wrapper });
-
-      // Create initial document
-      const testTodo = createTestTodo({
-        _id: '2025-07-12T10:00:00.000Z',
-        title: 'Original Title',
-      });
-
-      await act(async () => {
-        await testContext.safeDb.safePut(testTodo);
-        await new Promise((resolve) => setTimeout(resolve, 100));
-      });
-
-      const countAfterCreate = result.current.changeCount;
-
-      // Update the document
-      await act(async () => {
-        const doc = await testContext.safeDb.safeGet(testTodo._id);
-        if (doc) {
-          await testContext.safeDb.safePut({
-            ...doc,
-            title: 'Updated Title',
-          } as Todo);
-        }
-        await new Promise((resolve) => setTimeout(resolve, 100));
-      });
-
-      // Change count should have increased again
-      expect(result.current.changeCount).toBeGreaterThan(countAfterCreate);
-    });
-
-    it('should cleanup changes listener on unmount', () => {
-      const mockCancel = vi.fn();
-      const mockChanges = vi.fn().mockReturnValue({
-        on: vi.fn(),
-        cancel: mockCancel,
-      });
-
-      const mockContext: PouchDbContextType = {
-        safeDb: testContext.safeDb,
-        changes: mockChanges,
-        sync: testContext.sync,
-        healthMonitor: testContext.healthMonitor,
-        rawDb: testContext.rawDb,
-        attachmentsDb: testContext.attachmentsDb,
-      };
-
-      const wrapper = ({ children }: { children: React.ReactNode }) => (
-        <TestDatabaseChangesProvider pouchDbContext={mockContext}>
-          {children}
-        </TestDatabaseChangesProvider>
-      );
-
-      const { unmount } = renderHook(() => useDatabaseChanges(), { wrapper });
-
-      unmount();
-
-      expect(mockCancel).toHaveBeenCalled();
+    vi.useFakeTimers();
+    vi.clearAllMocks();
+    capturedStreams.length = 0;
+    isAuthenticatedMock.current = true;
+    openChangesStreamMock.mockImplementation((handlers: ChangesStreamHandlers): ChangesStream => {
+      const close = vi.fn();
+      capturedStreams.push({ close, handlers });
+      return { close };
     });
   });
 
-  describe('DatabaseChangesProvider', () => {
-    it('should provide context to children', () => {
-      const wrapper = ({ children }: { children: React.ReactNode }) => (
-        <TestDatabaseChangesProvider pouchDbContext={testContext}>
-          {children}
-        </TestDatabaseChangesProvider>
-      );
-
-      const { result } = renderHook(() => useDatabaseChanges(), { wrapper });
-
-      expect(result.current).toBeDefined();
-      expect(typeof result.current.changeCount).toBe('number');
-      expect(typeof result.current.isListening).toBe('boolean');
-    });
-
-    it('should initialize with listening state', () => {
-      const wrapper = ({ children }: { children: React.ReactNode }) => (
-        <TestDatabaseChangesProvider pouchDbContext={testContext}>
-          {children}
-        </TestDatabaseChangesProvider>
-      );
-
-      const { result } = renderHook(() => useDatabaseChanges(), { wrapper });
-
-      expect(result.current.isListening).toBe(true);
-    });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
-  describe('Error handling', () => {
-    it('should handle changes listener errors gracefully', async () => {
-      const mockError = new Error('Changes listener failed');
-      const mockOn = vi.fn((event, callback) => {
-        if (event === 'error') {
-          // Simulate error after setup
-          setTimeout(() => callback(mockError), 50);
-        }
-      });
-
-      const mockChanges = vi.fn().mockReturnValue({
-        on: mockOn,
-        cancel: vi.fn(),
-      });
-
-      const mockContext: PouchDbContextType = {
-        safeDb: testContext.safeDb,
-        changes: mockChanges,
-        sync: testContext.sync,
-        healthMonitor: testContext.healthMonitor,
-        rawDb: testContext.rawDb,
-        attachmentsDb: testContext.attachmentsDb,
-      };
-
-      const wrapper = ({ children }: { children: React.ReactNode }) => (
-        <TestDatabaseChangesProvider pouchDbContext={mockContext}>
-          {children}
-        </TestDatabaseChangesProvider>
-      );
-
-      const { result } = renderHook(() => useDatabaseChanges(), { wrapper });
-
-      // Initially should be listening
-      expect(result.current.isListening).toBe(true);
-
-      // Wait for error callback to fire and verify state
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      expect(result.current.isListening).toBe(false);
-    });
+  it('throws when useDatabaseChanges is used outside the provider', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() => renderHook(() => useDatabaseChanges())).toThrow(
+      'useDatabaseChanges must be used within a DatabaseChangesProvider',
+    );
+    errorSpy.mockRestore();
   });
 
-  describe('Query Invalidation Debouncing', () => {
-    it('should debounce rapid invalidations', async () => {
-      const mockInvalidateQueries = vi.fn();
-      const mockQueryClient = {
-        invalidateQueries: mockInvalidateQueries,
-      };
+  it('opens the changes stream when authenticated', () => {
+    const { result } = renderHook(() => useDatabaseChanges(), { wrapper: createWrapper() });
 
-      // Test the debouncing logic directly
-      const DEBOUNCE_MS = 150;
-      let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-      let pendingInvalidation = false;
+    expect(result.current.isListening).toBe(true);
+    expect(openChangesStreamMock).toHaveBeenCalledOnce();
+    expect(result.current.changeCount).toBe(0);
+  });
 
-      const invalidateQueries = () => {
-        pendingInvalidation = true;
-        if (debounceTimer) {
-          clearTimeout(debounceTimer);
-        }
-        debounceTimer = setTimeout(() => {
-          if (pendingInvalidation) {
-            mockQueryClient.invalidateQueries({ queryKey: ['todos'] });
-            mockQueryClient.invalidateQueries({ queryKey: ['activities'] });
-            pendingInvalidation = false;
-          }
-          debounceTimer = null;
-        }, DEBOUNCE_MS);
-      };
+  it('does not open the stream when unauthenticated', () => {
+    isAuthenticatedMock.current = false;
+    const { result } = renderHook(() => useDatabaseChanges(), { wrapper: createWrapper() });
 
-      // Simulate 5 rapid changes
-      for (let i = 0; i < 5; i++) {
-        invalidateQueries();
-      }
+    expect(openChangesStreamMock).not.toHaveBeenCalled();
+    expect(result.current.isListening).toBe(false);
+  });
 
-      // Should not have called invalidateQueries yet
-      expect(mockInvalidateQueries).not.toHaveBeenCalled();
+  it('invalidates todo and activity queries after the debounce window', () => {
+    const { result } = renderHook(() => useDatabaseChanges(), { wrapper: createWrapper() });
+    const stream = capturedStreams[0]!;
 
-      // Wait for debounce to complete
-      await new Promise((resolve) => setTimeout(resolve, DEBOUNCE_MS + 50));
+    emitChange(stream, 'todo-1');
+    emitChange(stream, 'todo-2');
+    expect(invalidateQueriesSpy).not.toHaveBeenCalled();
 
-      // Should have called invalidateQueries only twice (once for 'todos', once for 'activities')
-      expect(mockInvalidateQueries).toHaveBeenCalledTimes(2);
-      expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['todos'] });
-      expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['activities'] });
-
-      // Cleanup
-      if (debounceTimer) {
-        clearTimeout(debounceTimer);
-      }
+    act(() => {
+      vi.advanceTimersByTime(150);
     });
+
+    expect(invalidateQueriesSpy).toHaveBeenCalledWith({ queryKey: ['todos'] });
+    expect(invalidateQueriesSpy).toHaveBeenCalledWith({ queryKey: ['activities'] });
+    expect(result.current.changeCount).toBe(2);
+  });
+
+  it('skips invalidation for recently mutated documents', () => {
+    const { result } = renderHook(() => useDatabaseChanges(), { wrapper: createWrapper() });
+    const stream = capturedStreams[0]!;
+
+    recentMutations.add('local-todo');
+    emitChange(stream, 'local-todo');
+    act(() => {
+      vi.advanceTimersByTime(150);
+    });
+
+    expect(invalidateQueriesSpy).not.toHaveBeenCalled();
+    expect(recentMutations.has('local-todo')).toBe(false);
+    expect(result.current.changeCount).toBe(0);
+    recentMutations.clear();
+  });
+
+  it('flushes pending changes and closes the stream on unmount', async () => {
+    const { unmount } = renderHook(() => useDatabaseChanges(), {
+      wrapper: createWrapper(),
+    });
+    const stream = capturedStreams[0]!;
+
+    emitChange(stream, 'todo-1');
+    unmount();
+
+    expect(stream.close).toHaveBeenCalledOnce();
+    expect(invalidateQueriesSpy).toHaveBeenCalledWith({ queryKey: ['todos'] });
+    expect(invalidateQueriesSpy).toHaveBeenCalledWith({ queryKey: ['activities'] });
+  });
+
+  it('keeps listening when the stream reports an error', () => {
+    const { result } = renderHook(() => useDatabaseChanges(), { wrapper: createWrapper() });
+    const stream = capturedStreams[0]!;
+
+    act(() => {
+      stream.handlers.onError?.();
+    });
+
+    expect(result.current.isListening).toBe(true);
+    expect(stream.close).not.toHaveBeenCalled();
   });
 });

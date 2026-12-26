@@ -12,9 +12,7 @@ import type { TimeTrackingStatus } from './components/time_tracking_filter';
 import { TodoFilters } from './components/todo_filters';
 import { createQueryClient } from './config/query_client';
 import { AuthProvider, useAuth } from './hooks/use_auth';
-import { useCouchDbSync } from './hooks/use_couchdb_sync';
 import { DatabaseChangesProvider } from './hooks/use_database_changes';
-import { useDatabaseHealth } from './hooks/use_database_health';
 import { useFilterPreferences } from './hooks/use_filter_preferences';
 import { HighlightProvider } from './hooks/use_highlight_context';
 import { usePreferencesStream } from './hooks/use_preferences_stream';
@@ -36,19 +34,8 @@ const TodoGraph = lazy(() =>
   import('./components/todo_graph').then((m) => ({ default: m.TodoGraph })),
 );
 
-function CouchdbSyncProvider() {
-  useCouchDbSync();
-  return null;
-}
 function PreferencesStreamProvider() {
   usePreferencesStream();
-  return null;
-}
-function HealthMonitor() {
-  const { startMonitoring } = useDatabaseHealth();
-  useEffect(() => {
-    startMonitoring();
-  }, [startMonitoring]);
   return null;
 }
 
@@ -242,9 +229,7 @@ function AuthenticatedApp({
     <DatabaseChangesProvider>
       <HighlightProvider>
         <TodoFlyoutProvider>
-          <CouchdbSyncProvider />
           <PreferencesStreamProvider />
-          <HealthMonitor />
           <TodoApp logout={logout} />
         </TodoFlyoutProvider>
       </HighlightProvider>

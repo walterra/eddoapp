@@ -1,382 +1,66 @@
-import { type TodoAlpha4 } from '@eddo/core-client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import '@testing-library/jest-dom';
 import { renderHook, waitFor } from '@testing-library/react';
-import { type ReactNode, createContext, useContext, useEffect, useState } from 'react';
+import { type ReactNode, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { PouchDbContext, type PouchDbContextType } from '../pouch_db_types';
-import '../test-polyfill';
-import { createTestIndexes, createTestPouchDb, destroyTestPouchDb } from '../test-setup';
+import { fetchTags } from '../api/http';
 import { useTags } from './use_tags';
 
-// Create a test version of the DatabaseChangesProvider for testing
-interface DatabaseChangesContextType {
-  changeCount: number;
-  isListening: boolean;
-}
-
-const DatabaseChangesContext = createContext<DatabaseChangesContextType | null>(null);
-
-const TestDatabaseChangesProvider = ({
-  children,
-  pouchDbContext,
-}: {
-  children: ReactNode;
-  pouchDbContext: PouchDbContextType;
-}) => {
-  const [changeCount, setChangeCount] = useState(0);
-  const [isListening, setIsListening] = useState(false);
-
-  useEffect(() => {
-    const changesListener = pouchDbContext.changes({
-      live: true,
-      since: 'now',
-      include_docs: true,
-    });
-
-    changesListener.on(
-      'change',
-      (d: PouchDB.Core.ChangesResponseChange<Record<string, unknown>>) => {
-        setChangeCount(typeof d.seq === 'string' ? Number(d.seq) : d.seq);
-      },
-    );
-
-    changesListener.on('complete', () => {
-      setIsListening(false);
-    });
-
-    changesListener.on('error', (err: Error) => {
-      console.error('Database changes listener error:', err);
-      setIsListening(false);
-    });
-
-    setIsListening(true);
-
-    return () => {
-      try {
-        changesListener.cancel();
-      } catch (error) {
-        console.warn('Error cancelling changes listener:', error);
-      }
-    };
-  }, [pouchDbContext]);
-
-  return (
-    <DatabaseChangesContext.Provider value={{ changeCount, isListening }}>
-      {children}
-    </DatabaseChangesContext.Provider>
-  );
-};
-
-// Mock the useDatabaseChanges hook to use our test context
-vi.mock('./use_database_changes', () => ({
-  useDatabaseChanges: () => {
-    const context = useContext(DatabaseChangesContext);
-    if (!context) {
-      throw new Error('useDatabaseChanges must be used within a DatabaseChangesProvider');
-    }
-    return context;
-  },
+vi.mock('../api/http', () => ({
+  fetchTags: vi.fn(),
 }));
 
 describe('useTags', () => {
-  let testDb: PouchDB.Database;
-  let contextValue: PouchDbContextType;
   let queryClient: QueryClient;
 
-  beforeEach(async () => {
-    const setup = createTestPouchDb();
-    testDb = setup.db;
-    contextValue = setup.contextValue;
+  beforeEach(() => {
     queryClient = new QueryClient({
       defaultOptions: {
         queries: { retry: false, gcTime: 0 },
       },
     });
-    await createTestIndexes(testDb);
+    vi.clearAllMocks();
   });
 
-  afterEach(async () => {
+  afterEach(() => {
     queryClient.clear();
-    await destroyTestPouchDb(testDb);
   });
 
-  const renderHookWithContext = () => {
-    return renderHook(() => useTags(), {
-      wrapper: ({ children }) => (
-        <QueryClientProvider client={queryClient}>
-          <PouchDbContext.Provider value={contextValue}>
-            <TestDatabaseChangesProvider pouchDbContext={contextValue}>
-              {children}
-            </TestDatabaseChangesProvider>
-          </PouchDbContext.Provider>
-        </QueryClientProvider>
-      ),
-    });
-  };
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(QueryClientProvider, { client: queryClient }, children);
 
-  const createTestTodo = (id: string, tags: string[] = [], title = 'Test Todo'): TodoAlpha4 =>
-    ({
-      _id: id,
-      active: {},
-      completed: null,
-      context: 'work',
-      description: '',
-      due: new Date().toISOString(),
-      link: null,
-      repeat: null,
-      tags,
-      title,
-      version: 'alpha4',
-    }) as TodoAlpha4;
+  it('returns sorted tags from the server', async () => {
+    vi.mocked(fetchTags).mockResolvedValue(['agent', 'gtd:next', 'source:rss']);
 
-  describe('Initial state', () => {
-    it('starts with loading state', () => {
-      const { result } = renderHookWithContext();
+    const { result } = renderHook(() => useTags(), { wrapper });
 
-      expect(result.current.isLoading).toBe(true);
-      expect(result.current.allTags).toEqual([]);
-      expect(result.current.error).toBeNull();
-    });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    expect(result.current.allTags).toEqual(['agent', 'gtd:next', 'source:rss']);
+    expect(result.current.error).toBeNull();
+    expect(fetchTags).toHaveBeenCalledOnce();
   });
 
-  describe('Tag fetching', () => {
-    it('fetches and returns unique sorted tags from todos', async () => {
-      // Add test todos with various tags
-      await testDb.put(createTestTodo('todo1', ['work', 'urgent']));
-      await testDb.put(createTestTodo('todo2', ['personal', 'shopping']));
-      await testDb.put(createTestTodo('todo3', ['work', 'meeting']));
+  it('returns an empty list when the server has no tags', async () => {
+    vi.mocked(fetchTags).mockResolvedValue([]);
 
-      const { result } = renderHookWithContext();
+    const { result } = renderHook(() => useTags(), { wrapper });
 
-      await waitFor(() => {
-        expect(result.current.isLoading).toBe(false);
-      });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
 
-      expect(result.current.allTags).toEqual(['meeting', 'personal', 'shopping', 'urgent', 'work']);
-      expect(result.current.error).toBeNull();
-    });
-
-    it('handles todos with no tags', async () => {
-      await testDb.put(createTestTodo('todo1', []));
-      await testDb.put(createTestTodo('todo2')); // No tags property
-
-      const { result } = renderHookWithContext();
-
-      await waitFor(() => {
-        expect(result.current.isLoading).toBe(false);
-      });
-
-      expect(result.current.allTags).toEqual([]);
-      expect(result.current.error).toBeNull();
-    });
-
-    it('removes duplicates and sorts tags alphabetically', async () => {
-      await testDb.put(createTestTodo('todo1', ['zebra', 'alpha', 'beta']));
-      await testDb.put(createTestTodo('todo2', ['alpha', 'gamma', 'beta']));
-      await testDb.put(createTestTodo('todo3', ['zebra', 'alpha']));
-
-      const { result } = renderHookWithContext();
-
-      await waitFor(() => {
-        expect(result.current.isLoading).toBe(false);
-      });
-
-      expect(result.current.allTags).toEqual(['alpha', 'beta', 'gamma', 'zebra']);
-    });
-
-    it('trims whitespace from tags', async () => {
-      await testDb.put(createTestTodo('todo1', ['  work  ', ' urgent', 'home ']));
-      await testDb.put(createTestTodo('todo2', [' work ', '  meeting  ']));
-
-      const { result } = renderHookWithContext();
-
-      await waitFor(() => {
-        expect(result.current.isLoading).toBe(false);
-      });
-
-      expect(result.current.allTags).toEqual(['home', 'meeting', 'urgent', 'work']);
-    });
-
-    it('filters out empty tags after trimming', async () => {
-      await testDb.put(createTestTodo('todo1', ['work', '', '   ', 'urgent']));
-      await testDb.put(createTestTodo('todo2', ['meeting', ' ', 'personal']));
-
-      const { result } = renderHookWithContext();
-
-      await waitFor(() => {
-        expect(result.current.isLoading).toBe(false);
-      });
-
-      expect(result.current.allTags).toEqual(['meeting', 'personal', 'urgent', 'work']);
-    });
-
-    it('handles non-array tags gracefully', async () => {
-      // Create todo with malformed tags
-      const malformedTodo = createTestTodo('todo1', ['work']);
-      (malformedTodo as unknown as { tags: string }).tags = 'not-an-array';
-      await testDb.put(malformedTodo);
-
-      await testDb.put(createTestTodo('todo2', ['personal', 'valid']));
-
-      const { result } = renderHookWithContext();
-
-      await waitFor(() => {
-        expect(result.current.isLoading).toBe(false);
-      });
-
-      expect(result.current.allTags).toEqual(['personal', 'valid']);
-    });
-
-    it('handles empty database', async () => {
-      const { result } = renderHookWithContext();
-
-      await waitFor(() => {
-        expect(result.current.isLoading).toBe(false);
-      });
-
-      expect(result.current.allTags).toEqual([]);
-      expect(result.current.error).toBeNull();
-    });
+    expect(result.current.allTags).toEqual([]);
+    expect(result.current.error).toBeNull();
   });
 
-  describe('Error handling', () => {
-    it('handles database errors gracefully', async () => {
-      const mockError = new Error('Database connection failed');
-      vi.spyOn(contextValue.safeDb, 'safeFind').mockRejectedValue(mockError);
+  it('exposes errors from the server', async () => {
+    vi.mocked(fetchTags).mockRejectedValue(new Error('Unauthorized'));
 
-      const { result } = renderHookWithContext();
+    const { result } = renderHook(() => useTags(), { wrapper });
 
-      await waitFor(() => {
-        expect(result.current.isLoading).toBe(false);
-      });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
 
-      // TanStack Query captures the error and exposes it via the error property
-      expect(result.current.allTags).toEqual([]);
-      expect(result.current.error).toEqual(mockError);
-    });
-
-    it.skip('resets error on successful refetch', async () => {
-      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-
-      // First, simulate an error
-      const mockError = new Error('Network error');
-      vi.spyOn(contextValue.rawDb!, 'query')
-        .mockRejectedValueOnce(mockError)
-        .mockResolvedValueOnce({
-          rows: [{ id: '1', key: 'work', value: 1 }],
-          total_rows: 1,
-          offset: 0,
-        });
-
-      const { result } = renderHookWithContext();
-
-      // Wait for error state
-      await waitFor(() => {
-        expect(result.current.isLoading).toBe(false);
-      });
-
-      expect(result.current.error).toEqual(mockError);
-
-      // Add a todo to the database to trigger a real change
-      await testDb.put(createTestTodo('todo1', ['work']));
-
-      // Wait for successful refetch
-      await waitFor(() => {
-        expect(result.current.error).toBeNull();
-      });
-
-      expect(result.current.allTags).toEqual(['work']);
-
-      consoleSpy.mockRestore();
-    });
-  });
-
-  describe('Database change caching', () => {
-    it('keeps cached tags while database changes arrive', async () => {
-      await testDb.put(createTestTodo('todo1', ['initial']));
-      const { result } = renderHookWithContext();
-
-      await waitFor(() => {
-        expect(result.current.allTags).toEqual(['initial']);
-      });
-      await testDb.put(createTestTodo('todo2', ['new']));
-      await new Promise((resolve) => setTimeout(resolve, 100));
-
-      expect(result.current.allTags).toEqual(['initial']);
-    });
-  });
-
-  describe('Performance and edge cases', () => {
-    it('handles large number of tags efficiently', async () => {
-      // Create many todos with various tags
-      const todos = Array.from({ length: 100 }, (_, i) =>
-        createTestTodo(`todo${i}`, [`tag${i % 10}`, `category${i % 5}`]),
-      );
-
-      for (const todo of todos) {
-        await testDb.put(todo);
-      }
-
-      const { result } = renderHookWithContext();
-
-      await waitFor(() => {
-        expect(result.current.isLoading).toBe(false);
-      });
-
-      // Should have unique tags only
-      const expectedTags = [
-        ...Array.from({ length: 5 }, (_, i) => `category${i}`),
-        ...Array.from({ length: 10 }, (_, i) => `tag${i}`),
-      ].sort();
-
-      expect(result.current.allTags).toEqual(expectedTags);
-    });
-
-    it('handles special characters in tags', async () => {
-      await testDb.put(
-        createTestTodo('todo1', [
-          'tag@symbol',
-          'tag#hash',
-          'tag$dollar',
-          'tag&amp',
-          'tag/slash',
-          'tag\\backslash',
-        ]),
-      );
-
-      const { result } = renderHookWithContext();
-
-      await waitFor(() => {
-        expect(result.current.isLoading).toBe(false);
-      });
-
-      expect(result.current.allTags).toEqual([
-        'tag#hash',
-        'tag$dollar',
-        'tag&amp',
-        'tag/slash',
-        'tag@symbol',
-        'tag\\backslash',
-      ]);
-    });
-
-    it('handles unicode and emoji tags', async () => {
-      await testDb.put(
-        createTestTodo('todo1', ['🔥urgent', '📝notes', 'français', '日本語', 'español']),
-      );
-
-      const { result } = renderHookWithContext();
-
-      await waitFor(() => {
-        expect(result.current.isLoading).toBe(false);
-      });
-
-      expect(result.current.allTags).toHaveLength(5);
-      expect(result.current.allTags).toContain('🔥urgent');
-      expect(result.current.allTags).toContain('📝notes');
-      expect(result.current.allTags).toContain('français');
-    });
+    expect(result.current.allTags).toEqual([]);
+    expect(result.current.error).toBeInstanceOf(Error);
+    expect(result.current.error?.message).toBe('Unauthorized');
   });
 });

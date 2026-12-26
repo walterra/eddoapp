@@ -1,5 +1,5 @@
 /**
- * Database changes provider - single PouchDB listener for the entire app
+ * Database changes provider - single SSE listener for the entire app
  * Skips invalidation for local changes that were already handled by mutations
  */
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
@@ -15,10 +15,9 @@ import {
   useState,
 } from 'react';
 
+import { openChangesStream } from '../api/changes_stream';
 import { exposeBenchmarkQueryStatus } from '../config/benchmark_query_status';
-import { exposeBenchmarkSyncStatus, recordBenchmarkChange } from '../config/benchmark_sync_status';
-import { usePouchDb } from '../pouch_db';
-import { isReplicationActive, subscribeToReplicationActivity } from './replication_activity';
+import { useAuth } from './use_auth';
 import { recentMutations } from './use_recent_mutations';
 
 /** Debounce delay for query invalidation (ms) */
@@ -44,21 +43,25 @@ interface InvalidationSchedulerConfig {
 
 export interface InvalidationScheduler {
   flush: () => void;
-  hold: () => void;
   schedule: (docId: string) => void;
 }
 
-/** Invalidate todo and activity queries */
+/** Invalidates todo and activity queries, then clears the pending set */
 function invalidateQueries(queryClient: QueryClient, pending: Set<string>): void {
   if (pending.size === 0) return;
-  console.time('invalidateQueries');
   queryClient.invalidateQueries({ queryKey: ['todos'] });
   queryClient.invalidateQueries({ queryKey: ['activities'] });
-  console.timeEnd('invalidateQueries');
   pending.clear();
 }
 
-/** Create replication-aware invalidation scheduler. */
+/**
+ * Creates the debounced invalidation scheduler.
+ * Batches changed document IDs and invalidates queries after a quiet period.
+ * Skips documents already handled by optimistic mutations.
+ *
+ * @param config query client, debounce refs and flush callback
+ * @return scheduler with schedule and flush methods
+ */
 export function createInvalidationScheduler(
   config: InvalidationSchedulerConfig,
 ): InvalidationScheduler {
@@ -69,10 +72,6 @@ export function createInvalidationScheduler(
     if (changeCount > 0) onFlush(changeCount);
     refs.timer.current = null;
   };
-  const hold = (): void => {
-    if (refs.timer.current) clearTimeout(refs.timer.current);
-    refs.timer.current = null;
-  };
   const schedule = (docId: string): void => {
     if (recentMutations.has(docId)) {
       recentMutations.delete(docId);
@@ -80,46 +79,43 @@ export function createInvalidationScheduler(
     }
     refs.pending.current.add(docId);
     if (refs.timer.current) clearTimeout(refs.timer.current);
-    refs.timer.current = null;
-    if (isReplicationActive()) return;
     refs.timer.current = setTimeout(flush, INVALIDATION_DEBOUNCE_MS);
   };
-  return { flush, hold, schedule };
+  return { flush, schedule };
 }
 
-interface ChangesListenerConfig {
-  changes: ReturnType<typeof usePouchDb>['changes'];
+interface ChangesStreamConfig {
+  enabled: boolean;
   scheduleInvalidation: (docId: string) => void;
   setIsListening: (listening: boolean) => void;
-  debounceTimerRef: React.MutableRefObject<ReturnType<typeof setTimeout> | null>;
+  scheduler: InvalidationScheduler;
 }
 
-/** Hook to manage PouchDB changes listener lifecycle */
-function useChangesListener(config: ChangesListenerConfig) {
-  const { changes, scheduleInvalidation, setIsListening, debounceTimerRef } = config;
+/** Opens the changes stream and flushes pending invalidations on teardown */
+function useChangesStream(config: ChangesStreamConfig): void {
+  const { enabled, scheduleInvalidation, setIsListening, scheduler } = config;
   useEffect(() => {
-    const listener = changes({ live: true, since: 'now', include_docs: false });
-    listener.on('change', (change) => {
-      recordBenchmarkChange(change.id, change.changes[0]?.rev ?? '');
-      scheduleInvalidation(change.id);
-    });
-    listener.on('complete', () => setIsListening(false));
-    listener.on('error', (err) => {
-      console.error('Database changes listener error:', err);
+    if (!enabled) {
       setIsListening(false);
+      return;
+    }
+    const stream = openChangesStream({
+      onChange: (event) => scheduleInvalidation(event.id),
+      onError: () => {
+        // EventSource reconnects automatically; keep listening
+      },
     });
     setIsListening(true);
     return () => {
-      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-      listener.cancel();
+      scheduler.flush();
+      stream.close();
       setIsListening(false);
     };
-  }, [changes, scheduleInvalidation, setIsListening, debounceTimerRef]);
+  }, [enabled, scheduleInvalidation, setIsListening, scheduler]);
 }
 
 export const DatabaseChangesProvider: FC<{ children: ReactNode }> = ({ children }) => {
-  const { changes, safeDb } = usePouchDb();
-  useEffect(() => exposeBenchmarkSyncStatus(safeDb), [safeDb]);
+  const { isAuthenticated } = useAuth();
   const queryClient = useQueryClient();
   useEffect(() => exposeBenchmarkQueryStatus(queryClient), [queryClient]);
   const [changeCount, setChangeCount] = useState(0);
@@ -137,17 +133,12 @@ export const DatabaseChangesProvider: FC<{ children: ReactNode }> = ({ children 
     [queryClient],
   );
   const scheduleInvalidation = useCallback(scheduler.schedule, [scheduler]);
-  useEffect(
-    () =>
-      subscribeToReplicationActivity((active) => (active ? scheduler.hold() : scheduler.flush())),
-    [scheduler],
-  );
 
-  useChangesListener({
-    changes,
+  useChangesStream({
+    enabled: isAuthenticated,
     scheduleInvalidation,
     setIsListening,
-    debounceTimerRef,
+    scheduler,
   });
 
   return (

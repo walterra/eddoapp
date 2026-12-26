@@ -1,12 +1,17 @@
 import { type QueryClient } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { setReplicationActive } from './replication_activity';
 import { createInvalidationScheduler } from './use_database_changes';
+import { recentMutations } from './use_recent_mutations';
+
+const createRefs = () => ({
+  timer: { current: null as ReturnType<typeof setTimeout> | null },
+  pending: { current: new Set<string>() },
+});
 
 describe('createInvalidationScheduler', () => {
   afterEach(() => {
-    setReplicationActive(false);
+    recentMutations.clear();
     vi.useRealTimers();
   });
 
@@ -14,13 +19,9 @@ describe('createInvalidationScheduler', () => {
     vi.useFakeTimers();
     const invalidateQueries = vi.fn();
     const onFlush = vi.fn();
-    const refs = {
-      timer: { current: null },
-      pending: { current: new Set<string>() },
-    };
     const scheduler = createInvalidationScheduler({
       queryClient: { invalidateQueries } as unknown as QueryClient,
-      refs,
+      refs: createRefs(),
       onFlush,
     });
 
@@ -36,30 +37,57 @@ describe('createInvalidationScheduler', () => {
     expect(onFlush).toHaveBeenCalledWith(200);
   });
 
-  it('holds invalidation until active replication pauses', () => {
+  it('skips documents marked as recently mutated', () => {
     vi.useFakeTimers();
     const invalidateQueries = vi.fn();
     const onFlush = vi.fn();
     const scheduler = createInvalidationScheduler({
       queryClient: { invalidateQueries } as unknown as QueryClient,
-      refs: {
-        timer: { current: null },
-        pending: { current: new Set<string>() },
-      },
+      refs: createRefs(),
       onFlush,
     });
-    setReplicationActive(true);
+
+    recentMutations.add('local-todo');
+    scheduler.schedule('local-todo');
+    vi.advanceTimersByTime(150);
+
+    expect(invalidateQueries).not.toHaveBeenCalled();
+    expect(onFlush).not.toHaveBeenCalled();
+    expect(recentMutations.has('local-todo')).toBe(false);
+  });
+
+  it('flushes pending changes immediately without waiting for the debounce', () => {
+    vi.useFakeTimers();
+    const invalidateQueries = vi.fn();
+    const onFlush = vi.fn();
+    const scheduler = createInvalidationScheduler({
+      queryClient: { invalidateQueries } as unknown as QueryClient,
+      refs: createRefs(),
+      onFlush,
+    });
 
     scheduler.schedule('todo-1');
     scheduler.schedule('todo-2');
-    vi.advanceTimersByTime(1000);
-
-    expect(invalidateQueries).not.toHaveBeenCalled();
-
-    setReplicationActive(false);
     scheduler.flush();
 
     expect(invalidateQueries).toHaveBeenCalledTimes(2);
     expect(onFlush).toHaveBeenCalledWith(2);
+    vi.advanceTimersByTime(150);
+    expect(invalidateQueries).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not invalidate when no changes are pending', () => {
+    const invalidateQueries = vi.fn();
+    const onFlush = vi.fn();
+    const scheduler = createInvalidationScheduler({
+      queryClient: { invalidateQueries } as unknown as QueryClient,
+      refs: createRefs(),
+      onFlush,
+    });
+
+    scheduler.flush();
+
+    expect(invalidateQueries).not.toHaveBeenCalled();
+    expect(onFlush).not.toHaveBeenCalled();
   });
 });
