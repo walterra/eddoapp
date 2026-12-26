@@ -16,7 +16,6 @@ import { jwt } from 'hono/jwt';
 import { logger as honoLogger } from 'hono/logger';
 import nano from 'nano';
 import path from 'path';
-
 import { assistantHttpBoundary } from './assistant/assistant_access';
 import { createAssistantRoutes } from './assistant/assistant_routes';
 import { createAssistantService } from './assistant/assistant_service';
@@ -45,6 +44,7 @@ import { userRoutes } from './routes/users';
 import { createRssSyncScheduler } from './rss/sync-scheduler';
 import { createBootstrapUserDatabases } from './utils/bootstrap-user-databases';
 import { logger } from './utils/logger';
+import { createMigrateLegacyTodos } from './utils/migrate-legacy-todos';
 
 const app = new Hono();
 
@@ -299,10 +299,15 @@ initializeDatabase().then(async () => {
 
   initializeSyncSchedulers(couch);
 
-  // Idempotent schema bootstrap for existing users (design docs + Mango indexes)
-  void createBootstrapUserDatabases()().catch((error) =>
-    logger.error({ error }, 'User database bootstrap pass failed'),
-  );
+  // Idempotent schema bootstrap for existing users (design docs + Mango indexes),
+  // then legacy alpha1-alpha3 todo migration; both non-fatal
+  void createBootstrapUserDatabases()()
+    .catch((error) => logger.error({ error }, 'User database bootstrap pass failed'))
+    .then(() =>
+      createMigrateLegacyTodos()().catch((error) =>
+        logger.error({ error }, 'Legacy todo migration pass failed'),
+      ),
+    );
 
   // Initialize Elasticsearch sync (async, non-blocking)
   await initializeElasticsearchSync(couch);
