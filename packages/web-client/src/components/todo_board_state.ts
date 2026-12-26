@@ -53,7 +53,11 @@ export function useTodoBoardData({
   );
 
   const isLoading = todosQuery.isLoading || activitiesQuery.isLoading;
-  const showLoadingSpinner = useDelayedLoading(isLoading && !todosQuery.data);
+  // Treat placeholder data (cached overlap) as loading: the real server fetch
+  // is still in flight and may return more todos than the placeholder shows.
+  const isRangeLoading =
+    todosQuery.isFetching && (!todosQuery.data || todosQuery.isPlaceholderData);
+  const showLoadingSpinner = useDelayedLoading(isLoading || isRangeLoading);
   const queryError = todosQuery.error || activitiesQuery.error;
 
   return {

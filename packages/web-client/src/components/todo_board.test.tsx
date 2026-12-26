@@ -1,9 +1,13 @@
 import { type DatabaseError, DatabaseErrorType, type TodoAlpha4 } from '@eddo/core-client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom';
-import { screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { AuthProvider } from '../hooks/use_auth';
+import { TodoFlyoutProvider } from '../hooks/use_todo_flyout';
 import { createTestTodo, renderWithProviders } from '../test-utils';
 import { TodoBoard } from './todo_board';
 
@@ -454,6 +458,40 @@ describe('TodoBoard', () => {
       await waitFor(() => {
         expect(fetchMock).toHaveBeenCalled();
       });
+    });
+
+    it('should show the loading spinner while cached placeholder data is being refreshed', async () => {
+      // Keep every request pending to simulate slow server paging
+      vi.stubGlobal('fetch', vi.fn().mockReturnValue(new Promise<Response>(() => {})));
+
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+      });
+      // Cache an adjacent week containing a todo due in the displayed week,
+      // so the query gets placeholder data instead of a cold start
+      queryClient.setQueryData(
+        ['todos', 'byDueDate', '2025-01-06', '2025-01-12'],
+        [createTestTodo({ _id: 'placeholder-1', title: 'Placeholder', due: '2025-01-15' })],
+      );
+
+      const Wrapper = ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider>
+            <TodoFlyoutProvider>{children}</TodoFlyoutProvider>
+          </AuthProvider>
+        </QueryClientProvider>
+      );
+
+      render(<TodoBoard {...defaultProps} />, { wrapper: Wrapper });
+
+      // The slow fetch is in flight: after the flicker-prevention delay the
+      // spinner replaces the partial placeholder data
+      await waitFor(
+        () => {
+          expect(screen.getAllByRole('status').length).toBeGreaterThan(0);
+        },
+        { timeout: 3000 },
+      );
     });
 
     it('should not show loading spinner immediately (delayed to prevent flicker)', async () => {
