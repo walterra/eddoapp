@@ -125,6 +125,14 @@ export async function listActiveIds(db: TodoDb): Promise<string[]> {
   return docs.filter(hasOpenActivity).map((doc) => doc._id);
 }
 
+/** Lists todos with any activity entries for time-tracking expansion. */
+export async function listActivityTodos(db: TodoDb): Promise<StoredTodo[]> {
+  return collectPages(db, {
+    fields: ['active'],
+    selector: { version: 'alpha4', active: { $exists: true, $ne: {} } },
+  });
+}
+
 /** Fetches a todo by id; throws the nano 404 when missing. */
 export async function getTodo(db: TodoDb, id: string): Promise<TodoAlpha4> {
   return db.get(id);

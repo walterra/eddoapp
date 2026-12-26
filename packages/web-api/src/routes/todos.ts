@@ -19,6 +19,7 @@ import {
   getTodo,
   isNotFoundError,
   listActiveIds,
+  listActivityTodos,
   listContexts,
   listTags,
   listTodosInRange,
@@ -122,6 +123,12 @@ function registerTodoReadRoutes(todosApp: Hono, dbProvider: TodoDbProvider): voi
   todosApp.get('/active', (c) =>
     runTodoRoute(c, { operation: 'active', failureMessage: 'Request failed' }, async () =>
       c.json({ ids: await listActiveIds(userDb(c, dbProvider)) }),
+    ),
+  );
+
+  todosApp.get('/activities', (c) =>
+    runTodoRoute(c, { operation: 'activities', failureMessage: 'Request failed' }, async () =>
+      c.json({ todos: await listActivityTodos(userDb(c, dbProvider)) }),
     ),
   );
 

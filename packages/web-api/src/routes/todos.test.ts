@@ -230,6 +230,26 @@ describe('todo REST routes', () => {
     });
   });
 
+  describe('GET /api/todos/activities', () => {
+    it('returns todos with activity entries using the exists selector', async () => {
+      const withActivity = todoFixture('tracked', {
+        active: { '2026-01-05T09:00:00.000Z': null },
+      });
+      mockDb.find.mockResolvedValue({ docs: [withActivity] });
+
+      const response = await app.request('/api/todos/activities', { headers: authHeaders() });
+      const body = (await response.json()) as { todos: TodoFixture[] };
+
+      expect(body.todos.map((todo) => todo._id)).toEqual(['tracked']);
+      expect(mockDb.find).toHaveBeenCalledWith(
+        expect.objectContaining({
+          fields: ['active'],
+          selector: { version: 'alpha4', active: { $exists: true, $ne: {} } },
+        }),
+      );
+    });
+  });
+
   describe('GET /api/todos/:id', () => {
     it('returns the todo document', async () => {
       const todo = todoFixture('todo-1');
