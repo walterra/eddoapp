@@ -38,6 +38,7 @@ import { graphvizLayoutRoutes } from './routes/graphviz-layout';
 import { rssRoutes } from './routes/rss';
 import { searchRoutes } from './routes/search';
 import { telemetryRoutes } from './routes/telemetry';
+import { todosRoutes } from './routes/todos';
 import { userRoutes } from './routes/users';
 import { createRssSyncScheduler } from './rss/sync-scheduler';
 import { logger } from './utils/logger';
@@ -96,6 +97,7 @@ app.route('/api/users', userRoutes);
 app.route('/api/rss', rssRoutes);
 app.route('/api/audit-log', auditLogRoutes);
 app.route('/api/search', searchRoutes);
+app.route('/api/todos', todosRoutes);
 app.route('/api/graphviz', graphvizLayoutRoutes);
 
 // Chat service and routes
