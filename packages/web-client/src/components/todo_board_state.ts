@@ -11,6 +11,12 @@ import { useTodosByDateRange } from '../hooks/use_todos_by_date_range';
 import { useUserTimeZone } from '../hooks/use_user_timezone';
 import type { ActivityItem } from './todo_board_helpers';
 
+/** Computes the todo view container classes, dimming content while a refresh is in flight. */
+export function getTodoViewContainerClass(isDimming: boolean): string {
+  const opacity = isDimming ? 'opacity-50' : 'opacity-100';
+  return `bg-neutral-50 dark:bg-neutral-800 transition-opacity duration-200 ${opacity}`;
+}
+
 /**
  * Hook for fetching and processing todo data.
  * Queries run against the server API; the server guarantees the schema.
@@ -53,11 +59,13 @@ export function useTodoBoardData({
   );
 
   const isLoading = todosQuery.isLoading || activitiesQuery.isLoading;
-  // Treat placeholder data (cached overlap) as loading: the real server fetch
-  // is still in flight and may return more todos than the placeholder shows.
-  const isRangeLoading =
-    todosQuery.isFetching && (!todosQuery.data || todosQuery.isPlaceholderData);
-  const showLoadingSpinner = useDelayedLoading(isLoading || isRangeLoading);
+  const hasTodosData = todosQuery.data !== undefined;
+  // Full-screen spinner only for cold loads without any data.
+  const showLoadingSpinner = useDelayedLoading(todosQuery.isLoading && !hasTodosData);
+  // Keep placeholder content visible while a range refresh is in flight;
+  // dim it after the flicker guard to signal loading without replacing content.
+  const isDimming = useDelayedLoading(todosQuery.isFetching && hasTodosData);
+  const viewContainerClass = getTodoViewContainerClass(isDimming);
   const queryError = todosQuery.error || activitiesQuery.error;
 
   return {
@@ -67,6 +75,8 @@ export function useTodoBoardData({
     outdatedTodosMemo,
     isLoading,
     showLoadingSpinner,
+    isDimming,
+    viewContainerClass,
     queryError,
     todosQuery,
     activitiesQuery,

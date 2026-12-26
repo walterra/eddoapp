@@ -83,7 +83,7 @@ export interface ActiveTodoIdsResponse {
 
 /** Response of the activities endpoint: todos carrying activity entries. */
 export interface ActivityTodosResponse {
-  todos: Array<Pick<Todo, '_id' | 'active'> & { _rev?: string }>;
+  todos: Todo[];
 }
 
 /** Response of the bulk update endpoint. */
@@ -137,8 +137,18 @@ export async function fetchActiveTodoIds(): Promise<string[]> {
 }
 
 /** Fetches todos carrying activity entries for time-tracking expansion. */
-export async function fetchActivityTodos(): Promise<ActivityTodosResponse['todos']> {
-  const response = await apiRequest<ActivityTodosResponse>('/api/todos/activities');
+/**
+ * Fetches todos with activity entries overlapping the UTC window.
+ *
+ * @param startKey window start in ISO UTC format
+ * @param endKey window end in ISO UTC format
+ * @return todos carrying the matching activity entries
+ */
+export async function fetchActivityTodos(startKey: string, endKey: string): Promise<Todo[]> {
+  const params = new URLSearchParams({ start: startKey, end: endKey });
+  const response = await apiRequest<ActivityTodosResponse>(
+    `/api/todos/activities?${params.toString()}`,
+  );
   return response.todos;
 }
 

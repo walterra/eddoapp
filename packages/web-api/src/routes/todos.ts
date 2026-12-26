@@ -27,6 +27,7 @@ import {
   updateTodo,
 } from './todos_handlers';
 import {
+  activitiesWindowQuerySchema,
   bulkRequestSchema,
   childrenQuerySchema,
   dateRangeQuerySchema,
@@ -97,6 +98,41 @@ function userDb(c: Context, dbProvider: TodoDbProvider): DocumentScope<TodoAlpha
   return dbProvider(getUserDatabaseContext(c).userDatabaseName);
 }
 
+/** Registers the aggregation endpoints fed by CouchDB views. */
+function registerTodoAggregationRoutes(todosApp: Hono, dbProvider: TodoDbProvider): void {
+  todosApp.get('/contexts', (c) =>
+    runTodoRoute(c, { operation: 'contexts', failureMessage: 'Request failed' }, async () =>
+      c.json({ contexts: await listContexts(userDb(c, dbProvider)) }),
+    ),
+  );
+
+  todosApp.get('/tags', (c) =>
+    runTodoRoute(c, { operation: 'tags', failureMessage: 'Request failed' }, async () =>
+      c.json({ tags: await listTags(userDb(c, dbProvider)) }),
+    ),
+  );
+
+  todosApp.get('/active', (c) =>
+    runTodoRoute(c, { operation: 'active', failureMessage: 'Request failed' }, async () =>
+      c.json({ ids: await listActiveIds(userDb(c, dbProvider)) }),
+    ),
+  );
+
+  todosApp.get('/activities', (c) =>
+    runTodoRoute(
+      c,
+      { operation: 'activities', failureMessage: 'Invalid window parameters' },
+      async () =>
+        c.json({
+          todos: await listActivityTodos(
+            userDb(c, dbProvider),
+            activitiesWindowQuerySchema.parse(c.req.query()),
+          ),
+        }),
+    ),
+  );
+}
+
 /** Registers the read endpoints; static paths register before /:id. */
 function registerTodoReadRoutes(todosApp: Hono, dbProvider: TodoDbProvider): void {
   todosApp.get('/', (c) =>
@@ -124,29 +160,7 @@ function registerTodoReadRoutes(todosApp: Hono, dbProvider: TodoDbProvider): voi
     ),
   );
 
-  todosApp.get('/contexts', (c) =>
-    runTodoRoute(c, { operation: 'contexts', failureMessage: 'Request failed' }, async () =>
-      c.json({ contexts: await listContexts(userDb(c, dbProvider)) }),
-    ),
-  );
-
-  todosApp.get('/tags', (c) =>
-    runTodoRoute(c, { operation: 'tags', failureMessage: 'Request failed' }, async () =>
-      c.json({ tags: await listTags(userDb(c, dbProvider)) }),
-    ),
-  );
-
-  todosApp.get('/active', (c) =>
-    runTodoRoute(c, { operation: 'active', failureMessage: 'Request failed' }, async () =>
-      c.json({ ids: await listActiveIds(userDb(c, dbProvider)) }),
-    ),
-  );
-
-  todosApp.get('/activities', (c) =>
-    runTodoRoute(c, { operation: 'activities', failureMessage: 'Request failed' }, async () =>
-      c.json({ todos: await listActivityTodos(userDb(c, dbProvider)) }),
-    ),
-  );
+  registerTodoAggregationRoutes(todosApp, dbProvider);
 
   todosApp.get('/:id', (c) =>
     runTodoRoute(c, { operation: 'get', failureMessage: 'Request failed' }, async () =>

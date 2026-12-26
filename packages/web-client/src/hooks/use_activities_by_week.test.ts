@@ -3,12 +3,31 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { type ReactNode, createElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { Todo } from '@eddo/core-shared';
+import { getUtcRangeForTimeZoneDate } from '@eddo/core-shared';
+
 import { fetchActivityTodos } from '../api/http';
 import { useActivitiesByWeek } from './use_activities_by_week';
 
 vi.mock('../api/http', () => ({
   fetchActivityTodos: vi.fn(),
 }));
+
+/** Builds an alpha4 todo fixture with the given activity entries */
+const activityTodo = (active: Record<string, string | null>): Todo => ({
+  _id: 'todo-1',
+  _rev: '1-abc',
+  active,
+  completed: null,
+  context: 'work',
+  description: '',
+  due: '2026-01-05',
+  link: null,
+  repeat: null,
+  tags: [],
+  title: 'Test todo',
+  version: 'alpha4',
+});
 
 describe('useActivitiesByWeek', () => {
   let queryClient: QueryClient;
@@ -27,14 +46,11 @@ describe('useActivitiesByWeek', () => {
 
   it('expands activity entries within the requested UTC week', async () => {
     vi.mocked(fetchActivityTodos).mockResolvedValue([
-      {
-        _id: 'todo-1',
-        active: {
-          '2026-01-04T22:00:00.000Z': '2026-01-04T23:00:00.000Z',
-          '2026-01-05T09:00:00.000Z': '2026-01-05T10:00:00.000Z',
-          '2026-02-01T10:00:00.000Z': '2026-02-01T11:00:00.000Z',
-        },
-      },
+      activityTodo({
+        '2026-01-04T22:00:00.000Z': '2026-01-04T23:00:00.000Z',
+        '2026-01-05T09:00:00.000Z': '2026-01-05T10:00:00.000Z',
+        '2026-02-01T10:00:00.000Z': '2026-02-01T11:00:00.000Z',
+      }),
     ]);
 
     const { result } = renderHook(
@@ -54,17 +70,17 @@ describe('useActivitiesByWeek', () => {
     expect(result.current.data?.[0]?.to).toBe('2026-01-05T10:00:00.000Z');
     expect(result.current.data?.[0]?.id).toBe('todo-1');
     expect(fetchActivityTodos).toHaveBeenCalledOnce();
+    const startWindow = getUtcRangeForTimeZoneDate('2026-01-05', 'UTC');
+    const endWindow = getUtcRangeForTimeZoneDate('2026-01-11', 'UTC');
+    expect(fetchActivityTodos).toHaveBeenCalledWith(startWindow.start, endWindow.end);
   });
 
   it('sorts expanded activities by start time ascending', async () => {
     vi.mocked(fetchActivityTodos).mockResolvedValue([
-      {
-        _id: 'todo-1',
-        active: {
-          '2026-01-06T14:00:00.000Z': '2026-01-06T15:00:00.000Z',
-          '2026-01-05T08:00:00.000Z': '2026-01-05T09:00:00.000Z',
-        },
-      },
+      activityTodo({
+        '2026-01-06T14:00:00.000Z': '2026-01-06T15:00:00.000Z',
+        '2026-01-05T08:00:00.000Z': '2026-01-05T09:00:00.000Z',
+      }),
     ]);
 
     const { result } = renderHook(
