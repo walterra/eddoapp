@@ -1,6 +1,9 @@
+import { effect, effectScope } from '@orditojs/core';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+
+import { type ViewMode } from '@eddo/core-shared';
 
 import { GlobalTodoFlyout } from './components/global_todo_flyout';
 import { Login } from './components/login';
@@ -9,18 +12,17 @@ import { Register } from './components/register';
 import type { CompletionStatus } from './components/status_filter';
 import type { TimeRange } from './components/time_range_filter';
 import type { TimeTrackingStatus } from './components/time_tracking_filter';
-import { TodoFilters } from './components/todo_filters';
 import { createQueryClient } from './config/query_client';
 import { AuthProvider, useAuth } from './hooks/use_auth';
 import { DatabaseChangesProvider } from './hooks/use_database_changes';
-import { useFilterPreferences } from './hooks/use_filter_preferences';
 import { HighlightProvider } from './hooks/use_highlight_context';
 import { usePreferencesStream } from './hooks/use_preferences_stream';
 import { initializeTheme } from './hooks/use_theme';
 import { TodoFlyoutProvider } from './hooks/use_todo_flyout';
 import { UserTimeZoneProvider } from './hooks/use_user_timezone';
-import { useViewPreferences } from './hooks/use_view_preferences';
 import { mountOrditoIslands } from './ordito/shell/ordito_islands';
+import { filterBar } from './ordito/views/filter_bar/filter_bar_state';
+import { mountFilterBar } from './ordito/views/filter_bar/filter_bar_view';
 import { type OrditoIslandSettings, setOrditoIslandSettings } from './ordito/views/island_settings';
 // Registers the migrated ordito islands (todo-board, todo-table); the view
 // chunks themselves load lazily on first marker mount.
@@ -49,78 +51,63 @@ interface AuthenticatedAppProps {
   isAuthenticating: boolean;
 }
 
-/** Hook for filter preference handlers */
-function useFilterHandlers() {
-  const prefs = useFilterPreferences();
-  const [selectedTimeTracking, setSelectedTimeTracking] = useState<TimeTrackingStatus>(
-    prefs.selectedTimeTracking,
-  );
+/** React mirror of the ordito filter-bar signals the content views consume. */
+interface FilterBarSnapshot {
+  currentDate: Date;
+  selectedContexts: string[];
+  selectedStatus: CompletionStatus;
+  selectedTags: string[];
+  selectedTimeRange: TimeRange;
+  selectedTimeTracking: TimeTrackingStatus;
+  timeZone: string;
+  viewMode: ViewMode;
+}
 
-  useEffect(() => {
-    setSelectedTimeTracking(prefs.selectedTimeTracking);
-  }, [prefs.selectedTimeTracking]);
-
+/** Reads every content-relevant filter-bar signal once. */
+function readFilterBarSnapshot(): FilterBarSnapshot {
   return {
-    prefs,
-    selectedTimeTracking,
-    handleCurrentDateChange: (date: Date) => {
-      prefs.setCurrentDate(date);
-    },
-    handleSelectedTagsChange: (tags: string[]) => {
-      prefs.setSelectedTags(tags);
-    },
-    handleSelectedContextsChange: (contexts: string[]) => {
-      prefs.setSelectedContexts(contexts);
-    },
-    handleSelectedStatusChange: (status: CompletionStatus) => {
-      prefs.setSelectedStatus(status);
-    },
-    handleSelectedTimeTrackingChange: (status: TimeTrackingStatus) => {
-      setSelectedTimeTracking(status);
-      prefs.setSelectedTimeTracking(status);
-    },
-    handleSelectedTimeRangeChange: (timeRange: TimeRange) => {
-      prefs.setSelectedTimeRange(timeRange);
-    },
+    currentDate: filterBar.currentDate(),
+    selectedContexts: filterBar.selectedContexts(),
+    selectedStatus: filterBar.status(),
+    selectedTags: filterBar.selectedTags(),
+    selectedTimeRange: filterBar.timeRange(),
+    selectedTimeTracking: filterBar.timeTracking(),
+    timeZone: filterBar.timeZone(),
+    viewMode: filterBar.viewMode(),
   };
 }
 
-/** Todo filters with view mode handling */
-function TodoFiltersSection({
-  handlers,
-  viewPrefs,
-}: {
-  handlers: ReturnType<typeof useFilterHandlers>;
-  viewPrefs: ReturnType<typeof useViewPreferences>;
-}) {
-  const { prefs, selectedTimeTracking, ...rest } = handlers;
-  const { viewMode, tableColumns, isLoading, setViewMode, setTableColumns } = viewPrefs;
-  return (
-    <TodoFilters
-      batchUpdateFilters={prefs.batchUpdate}
-      currentDate={prefs.currentDate}
-      isViewPrefsLoading={isLoading}
-      onTableColumnsChange={async (cols) => {
-        await setTableColumns(cols);
-      }}
-      onViewModeChange={async (mode) => {
-        await setViewMode(mode);
-      }}
-      selectedContexts={prefs.selectedContexts}
-      selectedStatus={prefs.selectedStatus}
-      selectedTags={prefs.selectedTags}
-      selectedTimeRange={prefs.selectedTimeRange}
-      selectedTimeTracking={selectedTimeTracking}
-      setCurrentDate={rest.handleCurrentDateChange}
-      setSelectedContexts={rest.handleSelectedContextsChange}
-      setSelectedStatus={rest.handleSelectedStatusChange}
-      setSelectedTags={rest.handleSelectedTagsChange}
-      setSelectedTimeRange={rest.handleSelectedTimeRangeChange}
-      setSelectedTimeTracking={rest.handleSelectedTimeTrackingChange}
-      tableColumns={tableColumns}
-      viewMode={viewMode}
-    />
-  );
+/**
+ * Mirrors the ordito filter-bar signals into React state.
+ *
+ * The filter bar (ordito) owns and persists all filter state; React views
+ * that still consume plain props (TodoGraph, UserTimeZoneProvider) read the
+ * mirrored snapshot. The ordito effect re-runs whenever any signal changes —
+ * including the async hydration from stored preferences — and the scope
+ * disposes the effect on unmount.
+ */
+function useFilterBarSnapshot(): FilterBarSnapshot {
+  const [snapshot, setSnapshot] = useState<FilterBarSnapshot>(readFilterBarSnapshot);
+  useEffect(() => {
+    const scope = effectScope();
+    scope.run(() => {
+      effect(() => {
+        setSnapshot(readFilterBarSnapshot());
+      });
+    });
+    return () => scope.dispose();
+  }, []);
+  return snapshot;
+}
+
+/** Ordito filter bar mounted into its placeholder (owns state + hydration). */
+function OrditoFilterBar() {
+  const containerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = containerRef.current;
+    return el === null ? undefined : mountFilterBar(el);
+  }, []);
+  return <div ref={containerRef} />;
 }
 
 /** Loading fallback for lazy-loaded views */
@@ -160,34 +147,17 @@ function OrditoIslandMarker({ name, settings }: { name: string; settings: Ordito
 }
 
 /** Todo content view (board or table islands, graph still React) */
-function TodoContentView({
-  prefs,
-  selectedTimeTracking,
-  timeZone,
-  viewMode,
-}: {
-  prefs: ReturnType<typeof useFilterPreferences>;
-  selectedTimeTracking: TimeTrackingStatus;
-  timeZone: string;
-  viewMode: string;
-}) {
-  const common = {
-    currentDate: prefs.currentDate,
-    selectedContexts: prefs.selectedContexts,
-    selectedStatus: prefs.selectedStatus,
-    selectedTags: prefs.selectedTags,
-    selectedTimeRange: prefs.selectedTimeRange,
-    selectedTimeTracking,
-  };
+function TodoContentView({ filters }: { filters: FilterBarSnapshot }) {
+  const { currentDate, selectedTimeRange, timeZone, viewMode } = filters;
 
   // Host settings the ordito islands mount with; the marker re-keys whenever
   // one of them changes, which remounts the island on the new snapshot.
   const islandSettings: OrditoIslandSettings = {
-    now: prefs.currentDate,
-    selectedTimeRange: prefs.selectedTimeRange,
+    now: currentDate,
+    selectedTimeRange,
     timeZone,
   };
-  const islandKey = `${timeZone}|${prefs.currentDate.toISOString()}|${prefs.selectedTimeRange.type}|${prefs.selectedTimeRange.startDate ?? ''}|${prefs.selectedTimeRange.endDate ?? ''}`;
+  const islandKey = `${timeZone}|${currentDate.toISOString()}|${selectedTimeRange.type}|${selectedTimeRange.startDate ?? ''}|${selectedTimeRange.endDate ?? ''}`;
 
   const renderView = () => {
     switch (viewMode) {
@@ -196,7 +166,7 @@ function TodoContentView({
       case 'table':
         return <OrditoIslandMarker key={islandKey} name="todo-table" settings={islandSettings} />;
       case 'graph':
-        return <TodoGraph {...common} />;
+        return <TodoGraph {...filters} />;
       default:
         return <OrditoIslandMarker key={islandKey} name="todo-board" settings={islandSettings} />;
     }
@@ -207,20 +177,13 @@ function TodoContentView({
 
 /** Authenticated todo app content */
 function TodoApp({ logout }: { logout: () => void }) {
-  const viewPrefs = useViewPreferences();
-  const handlers = useFilterHandlers();
-  const timeZone = handlers.prefs.timeZone;
+  const filters = useFilterBarSnapshot();
+  const timeZone = filters.timeZone;
   return (
     <UserTimeZoneProvider timeZone={timeZone}>
       <PageWrapper isAuthenticated={true} logout={logout}>
-        <TodoFiltersSection handlers={handlers} viewPrefs={viewPrefs} />
-        <TodoContentView
-          key={timeZone}
-          prefs={handlers.prefs}
-          selectedTimeTracking={handlers.selectedTimeTracking}
-          timeZone={timeZone}
-          viewMode={viewPrefs.viewMode}
-        />
+        <OrditoFilterBar />
+        <TodoContentView filters={filters} />
       </PageWrapper>
       <GlobalTodoFlyout key={timeZone} />
     </UserTimeZoneProvider>
