@@ -2,19 +2,20 @@
  * Drag-and-drop wiring for the ordito board view.
  *
  * Moves run through ordito's `draggable()`/`dropZone()` primitives
- * (@orditojs/core 0.10.0, walterra/ordito#92): cards are drag sources whose
- * payload is the todo id, date groups and column headers are drop zones.
- * The primitives ship the keyboard move mode for free — cards are focusable
- * (`tabindex="0"`), Space grabs, arrows walk the zones in document order
- * (highlighted with the zone's highlight class), Enter commits the same drop
- * a mouse drop performs, Escape cancels.
+ * (@orditojs/core): cards are drag sources whose payload is the todo id,
+ * date groups and column headers are drop zones. The primitives ship the
+ * keyboard move mode for free — cards are focusable (`tabindex="0"`),
+ * Space grabs, arrows walk the zones in document order (highlighted with
+ * the zone's highlight class), Enter commits the same drop a mouse drop
+ * performs, Escape cancels — and the keyboard handler only reacts to keys
+ * pressed on the draggable element itself, so Enter/Space on a card's
+ * inner buttons never start a grab.
  *
- * The board templates expose no post-render element hook (walterra/ordito#98),
- * so wiring is imperative: `wireBoardDnd` keeps element→binding maps and
- * re-syncs them whenever the merged columns change, binding freshly rendered
- * cards/zones and disposing bindings of removed elements. Move semantics stay
- * pure here: `applyDrop` computes the moved todo (due date + context) or null
- * for a no-op drop.
+ * Wiring is imperative: `wireBoardDnd` keeps element→binding maps and
+ * re-syncs them whenever the merged columns change, binding freshly
+ * rendered cards/zones and disposing bindings of removed elements. Move
+ * semantics stay pure here: `applyDrop` computes the moved todo (due date +
+ * context) or null for a no-op drop.
  */
 
 import {

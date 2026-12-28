@@ -461,13 +461,16 @@ describe('keyboard drag-and-drop fallback', () => {
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT')).toHaveLength(0);
   });
 
-  it('does not grab the card when Enter is pressed on an inner button', async () => {
+  it('does not grab the card when Enter or Space is pressed on an inner button', async () => {
     mountBoard({ todos: [makeTodo('k6')] });
     await settle();
     await waitFor(() => cardFor('k6') !== null);
 
     const card = cardFor('k6')!;
+    // Regression guard: keys pressed on nested controls belong to the
+    // control, never to the card's keyboard grab (@orditojs/core 0.11.0).
     press(card.querySelector('[role="checkbox"]')!, 'Enter');
+    press(card.querySelector('[role="checkbox"]')!, ' ');
     await settle();
 
     expect(card.getAttribute('aria-grabbed')).toBeNull();

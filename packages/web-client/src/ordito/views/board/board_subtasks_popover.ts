@@ -4,7 +4,8 @@
  * Mirrors subtasks_popover.tsx: the card indicator shows the completed/total
  * counts; clicking it opens a portalled popover anchored on the indicator.
  * Children load lazily through the per-parent keyed resource (one fetch per
- * parent, cached), and the popover dismisses on outside click or Escape.
+ * parent, cached), and the kit's built-in outside-click/Escape dismissal
+ * (@orditojs/core's `overlay()`) tears everything down.
  */
 
 import { computed, html, keyed, type Resource, type TemplateResult } from '@orditojs/core';
@@ -39,8 +40,9 @@ function subtaskPopoverContent(children: Resource<Todo[]>): TemplateResult {
 /**
  * Opens the subtasks popover for a parent todo.
  *
- * Fetches the children resource, portals the content next to the anchor, and
- * registers outside-click/Escape dismissal that tears everything down.
+ * Fetches the children resource and portals the content next to the anchor
+ * with the kit's built-in outside-click/Escape dismissal; the trigger anchor
+ * itself never dismisses, so its own click reopens the popover.
  *
  * @param todoId the parent todo whose children the popover lists
  * @param anchor the indicator element the popover positions against
@@ -49,26 +51,22 @@ function subtaskPopoverContent(children: Resource<Todo[]>): TemplateResult {
 export function openSubtasksPopover(todoId: string, anchor: Element): () => void {
   const children = childrenResource(todoId);
   void children.refresh();
+  let closed = false;
+  const close = (): void => {
+    if (closed) return;
+    closed = true;
+    pop.dispose();
+  };
   const pop = popover({
     anchor,
     content: subtaskPopoverContent(children),
     placement: 'bottom-start',
     class: 'ob-subtasks-popover',
+    dismissOnOutsideClick: true,
+    dismissOnEscape: true,
+    onDismiss: close,
+    isTargetOutside: (target): boolean =>
+      target instanceof Node && !anchor.contains(target) && !pop.element.contains(target),
   });
-
-  const onDocMouseDown = (event: Event): void => {
-    const target = event.target as Node;
-    if (!anchor.contains(target) && !pop.element.contains(target)) close();
-  };
-  const onKeyDown = (event: KeyboardEvent): void => {
-    if (event.key === 'Escape') close();
-  };
-  const close = (): void => {
-    document.removeEventListener('mousedown', onDocMouseDown);
-    document.removeEventListener('keydown', onKeyDown);
-    pop.dispose();
-  };
-  document.addEventListener('mousedown', onDocMouseDown);
-  document.addEventListener('keydown', onKeyDown);
   return close;
 }

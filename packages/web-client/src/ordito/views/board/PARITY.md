@@ -22,8 +22,7 @@ edge React feature.
 - **Drag-and-drop** between columns and dates, with a **keyboard fallback**
   (`board_dnd.ts`): cards are drag sources and date groups / column headers
   are drop zones, built on ordito's `draggable()`/`dropZone()` primitives
-  (@orditojs/core 0.10.0 shipped them; the old walterra/ordito#92 gap is
-  closed). Moves share one code path — a drop on a date group updates the due
+  (@orditojs/core). Moves share one code path — a drop on a date group updates the due
   date (keeping any time-of-day suffix) and the context when the target group
   lives in another column; a drop on a column header updates only the context.
   Moves run through `updateTodoMutation()` with optimistic cache writes and
@@ -33,11 +32,11 @@ edge React feature.
     `aria-grabbed="true"`), arrow keys walk the registered drop zones in
     document order highlighting them with `ob-board__drop-target`, Enter
     commits the same move a mouse drop performs, Escape (or Space again)
-    cancels. A guard in `board_card.ts` stops Enter/Space pressed on a card's
-    inner buttons from bubbling into the grab handler (the primitive's
-    keydown listener sits on the whole element — walterra/ordito#106 — and
-    ordito has no post-render element hook to scope it, walterra/ordito#98, so
-    wiring is an imperative element→binding sync in `wireBoardDnd`).
+    cancels. The primitive's keyboard handler only reacts to keys pressed on
+    the draggable element itself, so Enter/Space on a card's inner buttons
+    activates just that control (@orditojs/core 0.11.0); the element→binding
+    sync lives in `wireBoardDnd`, which rebinds cards and zones whenever the
+    merged columns change.
 - **Error banner** (`board_errors.ts` + `board_error_banner.ts`): the board
   keeps one reactive error slot; completion toggle, time-tracking, and move
   failures report into it (plus `console.error`) and render as a dismissible
@@ -63,7 +62,9 @@ edge React feature.
   `n/m` count indicator on cards (single request for all visible parents, like
   `useSubtaskCountsForParents`); clicking it opens a ui-components popover
   backed by the per-parent `orditoKey('todos','children',…)` resource (like
-  `useChildTodos`, sorted by title). Dismissal: outside click or Escape.
+  `useChildTodos`, sorted by title). Dismissal: the `popover()` built-in outside-click and
+  Escape dismissal (@orditojs/core 0.11.0), with the indicator button exempt
+  from the outside test.
 - **Tag filter UI** in the header: chips fed by `tagsResource()`, multi-select,
   wired into `BoardFilter.tags`.
 - **Card affordances** (`board_card.ts`): the external-link button React's
