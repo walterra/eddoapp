@@ -9,6 +9,7 @@ import {
   TABLE_COLUMNS,
   cellText,
   formatCompleted,
+  formatRepeat,
   formatTags,
   gridColumnDefs,
   hasRunningTracker,
@@ -49,6 +50,9 @@ describe('todoToRow', () => {
       tags: ['urgent', 'gtd:next'],
       due: '2026-12-28',
       completed: '2026-12-01T09:30:00.000Z',
+      repeat: null,
+      link: null,
+      description: '',
       active: 0,
       actions: '',
     });
@@ -102,11 +106,23 @@ describe('cellText', () => {
     expect(cellText('active', row)).toBe('');
   });
 
+  it('formats the repeat and description columns', () => {
+    expect(formatRepeat(null)).toBe('-');
+    expect(formatRepeat(7)).toBe('7 days');
+
+    const repeating = todoToRow(makeTodo({ repeat: 7, description: 'notes', link: 'x' }));
+    expect(cellText('repeat', repeating)).toBe('7 days');
+    expect(cellText('description', repeating)).toBe('notes');
+    expect(cellText('link', repeating)).toBe('');
+    expect(cellText('description', todoToRow(makeTodo()))).toBe('-');
+  });
+
   it('renders widget columns as empty text', () => {
     const row = todoToRow(makeTodo({ tags: ['x', 'y'] }));
 
     expect(cellText('status', row)).toBe('');
     expect(cellText('subtasks', row)).toBe('');
+    expect(cellText('link', row)).toBe('');
     expect(cellText('actions', row)).toBe('');
   });
 

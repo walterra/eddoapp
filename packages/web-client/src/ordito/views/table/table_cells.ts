@@ -86,10 +86,23 @@ function withTodo(
   return todo === undefined ? textCell(columnId, row) : widget(todo);
 }
 
+/** Link cell: external anchor mirroring the React Link column. */
+function linkCell(controller: TodoTableController, row: GridRow): TemplateResult {
+  const todo = todoFor(controller, row);
+  const link = todo?.link ?? (typeof row['link'] === 'string' ? row['link'] : null);
+  if (link === null || link === undefined || link === '') {
+    return html`<span class="table-cell cell-link">-</span>`;
+  }
+  return html`<a class="table-cell cell-link" href=${link} rel="noreferrer" target="_blank">
+    Link
+  </a>`;
+}
+
 /** Widget lookup for the interactive columns. */
 const WIDGETS: Partial<Record<TableColumnId, WidgetFactory>> = {
   status: (controller, _columnId, row) => statusCell(controller, row),
   active: (controller, _columnId, row) => activeDurationCell(controller, row),
+  link: (controller, _columnId, row) => linkCell(controller, row),
   title: (controller, columnId, row) => withTodo(controller, columnId, row, editableTitleCell),
   subtasks: (controller, columnId, row, context) =>
     withTodo(controller, columnId, row, (todo) => subtasksCell(controller, todo, context.manager)),

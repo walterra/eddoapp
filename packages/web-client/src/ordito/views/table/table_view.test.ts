@@ -137,6 +137,28 @@ describe('todoTableView', () => {
     dispose();
   });
 
+  it('renders the repeat, link and description columns', async () => {
+    const enriched = [
+      { ...makeTodo('a', 'beta'), repeat: 7, link: 'https://example.com/x', description: 'notes' },
+      makeTodo('b', 'alpha'),
+    ];
+    const { container, dispose } = await mountView(enriched);
+    await waitFor(() => container.querySelectorAll('.table-row').length === 2);
+
+    const first = container.querySelector<HTMLElement>('.table-row')!;
+    expect(first.querySelector('.cell-repeat')?.textContent?.trim()).toBe('7 days');
+    const link = first.querySelector<HTMLAnchorElement>('.cell-link')!;
+    expect(link.getAttribute('href')).toBe('https://example.com/x');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(first.querySelector('.cell-description')?.textContent?.trim()).toBe('notes');
+
+    const second = container.querySelectorAll<HTMLElement>('.table-row')[1]!;
+    expect(second.querySelector('.cell-repeat')?.textContent?.trim()).toBe('-');
+    expect(second.querySelector('.cell-link')?.textContent?.trim()).toBe('-');
+    expect(second.querySelector('.cell-description')?.textContent?.trim()).toBe('-');
+    dispose();
+  });
+
   it('shows the error state and recovers through retry', async () => {
     vi.stubGlobal(
       'fetch',

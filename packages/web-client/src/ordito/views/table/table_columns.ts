@@ -28,6 +28,9 @@ export const TABLE_COLUMN_IDS = [
   'tags',
   'due',
   'completed',
+  'repeat',
+  'link',
+  'description',
   'active',
   'actions',
 ] as const;
@@ -42,24 +45,29 @@ export const ROW_ID_COLUMN = '$rowId';
 /** A column id of the todo grid. */
 export type TableColumnId = (typeof TABLE_COLUMN_IDS)[number];
 
-/** A table column with its display label. */
+/** A table column with its display label and default width (px). */
 export interface TableColumnSpec {
   readonly id: TableColumnId;
   readonly label: string;
+  /** Default column width in pixels, mirroring the React column sizes. */
+  readonly width: number;
 }
 
 /** Column specs in display order. */
 export const TABLE_COLUMNS: readonly TableColumnSpec[] = [
-  { id: 'status', label: '' },
-  { id: 'id', label: 'ID' },
-  { id: 'title', label: 'Title' },
-  { id: 'context', label: 'Context' },
-  { id: 'subtasks', label: 'Subtasks' },
-  { id: 'tags', label: 'Tags' },
-  { id: 'due', label: 'Due' },
-  { id: 'completed', label: 'Completed' },
-  { id: 'active', label: 'Time' },
-  { id: 'actions', label: 'Actions' },
+  { id: 'status', label: '', width: 52 },
+  { id: 'id', label: 'ID', width: 200 },
+  { id: 'title', label: 'Title', width: 300 },
+  { id: 'context', label: 'Context', width: 128 },
+  { id: 'subtasks', label: 'Subtasks', width: 80 },
+  { id: 'tags', label: 'Tags', width: 192 },
+  { id: 'due', label: 'Due', width: 128 },
+  { id: 'completed', label: 'Completed', width: 160 },
+  { id: 'repeat', label: 'Repeat', width: 96 },
+  { id: 'link', label: 'Link', width: 80 },
+  { id: 'description', label: 'Description', width: 320 },
+  { id: 'active', label: 'Time', width: 112 },
+  { id: 'actions', label: 'Actions', width: 52 },
 ];
 
 /** Narrows a string to a table column id. */
@@ -83,6 +91,9 @@ export function todoToRow(todo: Todo): GridRow {
     tags: todo.tags,
     due: todo.due,
     completed: todo.completed,
+    repeat: todo.repeat,
+    link: todo.link,
+    description: todo.description,
     active: getActiveDuration(todo.active),
     actions: '',
   };
@@ -103,8 +114,19 @@ export function formatCompleted(completed: string | null): string {
   return completed === null ? '' : completed.replace('T', ' ').slice(0, 16);
 }
 
+/** Formats the repeat interval as 'N days', '-' when the todo does not repeat. */
+export function formatRepeat(repeat: number | null): string {
+  return repeat === null || repeat === 0 ? '-' : `${repeat} days`;
+}
+
 /** Columns whose cells render dedicated widgets, not text. */
-const WIDGET_COLUMNS: ReadonlySet<string> = new Set(['status', 'subtasks', 'active', 'actions']);
+const WIDGET_COLUMNS: ReadonlySet<string> = new Set([
+  'status',
+  'subtasks',
+  'link',
+  'active',
+  'actions',
+]);
 
 /** Renders the display text of one cell. */
 export function cellText(columnId: TableColumnId, row: GridRow): string {
@@ -115,6 +137,12 @@ export function cellText(columnId: TableColumnId, row: GridRow): string {
   }
   if (columnId === 'completed') {
     return formatCompleted(typeof value === 'string' ? value : null);
+  }
+  if (columnId === 'repeat') {
+    return formatRepeat(typeof value === 'number' ? value : null);
+  }
+  if (columnId === 'description') {
+    return value === null || value === undefined || value === '' ? '-' : String(value);
   }
   return value === null || value === undefined ? '' : String(value);
 }

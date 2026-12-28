@@ -94,6 +94,9 @@ describe('createTodoGrid', () => {
       'tags',
       'due',
       'completed',
+      'repeat',
+      'link',
+      'description',
       'active',
       'actions',
     ]);
