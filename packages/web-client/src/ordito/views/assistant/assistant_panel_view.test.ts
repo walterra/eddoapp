@@ -2,6 +2,7 @@
  * Tests for the ordito assistant panel view.
  */
 import type { TemplateResult } from '@orditojs/core';
+import { clearResourceCache, signal } from '@orditojs/core';
 import { render, settle, userEvent, waitFor, type RenderResult } from '@orditojs/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -100,13 +101,69 @@ function sendFrom(view: RenderResult, text: string): void {
 
 beforeEach(() => {
   vi.stubGlobal('localStorage', localStorageMock);
+  // Default thread router (404s every GET): keeps hydration deterministic
+  // for tests that do not stub their own fetch.
+  vi.stubGlobal('fetch', threadRouter({}).fetch);
 });
 
 afterEach(() => {
   for (const panel of panels.splice(0)) panel.dispose();
   localStorageMock.store = {};
+  clearResourceCache();
   vi.unstubAllGlobals();
 });
+
+/** A running session stub for the thread GET. */
+function sessionStub(id: string, patch: Record<string, unknown> = {}): Record<string, unknown> {
+  return { _id: id, containerState: 'running', worktreeState: 'ready', ...patch };
+}
+
+/** A persisted user message entry. */
+function persistedUser(id: string, text: string): unknown {
+  return {
+    type: 'message',
+    id,
+    parentId: null,
+    timestamp: '2026-01-01T00:00:00.000Z',
+    message: { role: 'user', content: text },
+  };
+}
+
+/** A persisted assistant message entry with block content. */
+function persistedAssistant(id: string, content: unknown[]): unknown {
+  return {
+    type: 'message',
+    id,
+    parentId: null,
+    timestamp: '2026-01-01T00:00:00.000Z',
+    message: { role: 'assistant', content },
+  };
+}
+
+/** JSON response helper for the thread GET stubs. */
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+/** Fetch router: per-session thread GETs plus a recorded call list. */
+function threadRouter(bodies: Record<string, unknown>): {
+  fetch: typeof fetch;
+  calls: string[];
+} {
+  const calls: string[] = [];
+  const fetchMock = vi.fn(async (input: RequestInfo | URL): Promise<Response> => {
+    const url = String(input);
+    calls.push(url);
+    const sessionId = url.split('/api/chat/sessions/')[1]?.split('?')[0] ?? '';
+    const body = bodies[sessionId];
+    if (body !== undefined) return jsonResponse(body);
+    return jsonResponse({ error: 'not found' }, 404);
+  });
+  return { fetch: fetchMock as unknown as typeof fetch, calls };
+}
 
 describe('assistant panel view', () => {
   it('renders composer, streams a markdown answer, and commits it', async () => {
@@ -227,5 +284,164 @@ describe('assistant panel view', () => {
         'boom',
       ),
     );
+  });
+
+  it('renders thinking blocks and images from message_end payloads', async () => {
+    const { body, queue } = controllableBody();
+    vi.stubGlobal('fetch', threadRouter({}).fetch);
+    const panel = createAssistantPanel({ sessionId: 's1', fetchImpl: panelFetch(body, queue) });
+    panels.push(panel);
+    const view = render((): TemplateResult => panel.result);
+
+    sendFrom(view, 'what do you see?');
+    queue.enqueue(
+      assistantMessageEnd('I see it.', [
+        { type: 'thinking', thinking: 'pondering the picture' },
+        { type: 'image', data: 'QUJD', mimeType: 'image/png' },
+      ]),
+    );
+    queue.enqueue(sseFrame('agent_end', { type: 'agent_end' }));
+    queue.close();
+    await settle();
+
+    await waitFor(
+      () =>
+        view.container.querySelector('.oc-assistant__thinking p')?.textContent ===
+        'pondering the picture',
+    );
+    const image = view.container.querySelector('.oc-assistant__image');
+    expect(image?.getAttribute('src')).toBe('data:image/png;base64,QUJD');
+  });
+});
+
+describe('assistant panel history hydration', () => {
+  it('hydrates persisted entries (user, assistant, tool card) on mount', async () => {
+    const router = threadRouter({
+      s1: {
+        session: sessionStub('s1'),
+        entries: [
+          persistedUser('e1', 'earlier question'),
+          persistedAssistant('e2', [
+            { type: 'text', text: 'earlier answer' },
+            { type: 'toolCall', id: 'call-9', name: 'read', arguments: { path: 'x' } },
+          ]),
+          {
+            type: 'message',
+            id: 'e3',
+            parentId: null,
+            timestamp: '2026-01-01T00:00:00.000Z',
+            message: {
+              role: 'toolResult',
+              toolCallId: 'call-9',
+              content: [{ type: 'text', text: 'file contents' }],
+              isError: false,
+            },
+          },
+        ],
+      },
+    });
+    vi.stubGlobal('fetch', router.fetch);
+    const { body, queue } = controllableBody();
+    const panel = createAssistantPanel({ sessionId: 's1', fetchImpl: panelFetch(body, queue) });
+    panels.push(panel);
+    const view = render((): TemplateResult => panel.result);
+
+    await waitFor(
+      () => view.container.querySelector('.oc-chat__msg--user')?.textContent === 'earlier question',
+    );
+    expect(view.container.textContent).toContain('earlier answer');
+    await waitFor(() => view.container.querySelector('.oc-tool__name')?.textContent === 'read');
+    await waitFor(() =>
+      expect(view.container.querySelector('.oc-tool__badge')?.textContent).toBe('Done'),
+    );
+    // The session is running: the status panel stays hidden.
+    const status = view.container.querySelector('.oc-session-status');
+    expect(status?.hasAttribute('hidden')).toBe(true);
+  });
+
+  it('re-keys and re-hydrates on switchSession', async () => {
+    const router = threadRouter({
+      s1: { session: sessionStub('s1'), entries: [persistedUser('e1', 'alpha thread')] },
+      s2: { session: sessionStub('s2'), entries: [persistedUser('e2', 'beta thread')] },
+    });
+    vi.stubGlobal('fetch', router.fetch);
+    const { body, queue } = controllableBody();
+    const fetchImpl = panelFetch(body, queue);
+    const panel = createAssistantPanel({ sessionId: 's1', fetchImpl });
+    panels.push(panel);
+    const view = render((): TemplateResult => panel.result);
+
+    await waitFor(() => view.container.textContent?.includes('alpha thread') ?? false);
+
+    panel.switchSession('s2');
+    await waitFor(() => view.container.textContent?.includes('beta thread') ?? false);
+    expect(view.container.textContent).not.toContain('alpha thread');
+    expect(panel.currentSessionId.peek()).toBe('s2');
+    // Switching aborts the previous session's in-flight request.
+    expect(router.calls.some((url) => url.includes('/api/chat/sessions/s2'))).toBe(true);
+  });
+
+  it('reacts to a signal session source', async () => {
+    const router = threadRouter({
+      s1: { session: sessionStub('s1'), entries: [persistedUser('e1', 'signal alpha')] },
+      s2: { session: sessionStub('s2'), entries: [persistedUser('e2', 'signal beta')] },
+    });
+    vi.stubGlobal('fetch', router.fetch);
+    const source = signal('s1');
+    const { body, queue } = controllableBody();
+    const panel = createAssistantPanel({ sessionId: source, fetchImpl: panelFetch(body, queue) });
+    panels.push(panel);
+    const view = render((): TemplateResult => panel.result);
+
+    await waitFor(() => view.container.textContent?.includes('signal alpha') ?? false);
+    source.set('s2');
+    await waitFor(() => view.container.textContent?.includes('signal beta') ?? false);
+    expect(view.container.textContent).not.toContain('signal alpha');
+  });
+
+  it('shows the session status panel with setup logs when not running', async () => {
+    const router = threadRouter({
+      s1: {
+        session: sessionStub('s1', {
+          containerState: 'pending',
+          setupLogs: [
+            {
+              step: 'install',
+              status: 'started',
+              message: 'Installing dependencies',
+              timestamp: '2026-01-01T00:00:00.000Z',
+            },
+          ],
+        }),
+        entries: [],
+      },
+    });
+    vi.stubGlobal('fetch', router.fetch);
+    const { body, queue } = controllableBody();
+    const panel = createAssistantPanel({ sessionId: 's1', fetchImpl: panelFetch(body, queue) });
+    panels.push(panel);
+    const view = render((): TemplateResult => panel.result);
+
+    await waitFor(() => view.container.textContent?.includes('Installing dependencies') ?? false);
+    expect(view.container.textContent).toContain('Session is pending');
+    expect(view.container.querySelector('.oc-session-status__start')).not.toBeNull();
+  });
+
+  it('skips hydration when hydrateHistory is false', async () => {
+    const router = threadRouter({
+      s1: { session: sessionStub('s1'), entries: [persistedUser('e1', 'never shown')] },
+    });
+    vi.stubGlobal('fetch', router.fetch);
+    const { body, queue } = controllableBody();
+    const panel = createAssistantPanel({
+      sessionId: 's1',
+      fetchImpl: panelFetch(body, queue),
+      hydrateHistory: false,
+    });
+    panels.push(panel);
+    const view = render((): TemplateResult => panel.result);
+    await settle();
+
+    expect(view.container.textContent).not.toContain('never shown');
   });
 });
