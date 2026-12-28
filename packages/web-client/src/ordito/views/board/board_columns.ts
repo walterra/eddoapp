@@ -10,6 +10,9 @@
 import { type Todo } from '@eddo/core-shared';
 
 import { CONTEXT_DEFAULT } from '../../../constants';
+import { shiftDays } from './time_range';
+
+export { weekRange } from './time_range';
 
 /** Completion filter shared by the board header and grouping logic. */
 export type CompletionStatus = 'all' | 'completed' | 'incomplete';
@@ -48,34 +51,10 @@ export interface BoardColumn {
   groups: BoardDateGroup[];
 }
 
-/** Formats a date as a local YYYY-MM-DD string. */
-function toDateString(date: Date): string {
-  const year = date.getFullYear().toString().padStart(4, '0');
-  const month = (date.getMonth() + 1).toString().padStart(2, '0');
-  const day = date.getDate().toString().padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-/** Shifts a date-only string by whole days using UTC arithmetic. */
-function shiftDateString(date: string, days: number): string {
-  const shifted = new Date(`${date}T00:00:00Z`);
-  shifted.setUTCDate(shifted.getUTCDate() + days);
-  return shifted.toISOString().slice(0, 10);
-}
-
-/** Returns the Monday-based week containing the reference date. */
-export function weekRange(reference: Date): DateRange {
-  const daysSinceMonday = (reference.getDay() + 6) % 7;
-  const monday = new Date(reference);
-  monday.setDate(reference.getDate() - daysSinceMonday);
-  const start = toDateString(monday);
-  return { start, end: shiftDateString(start, 6) };
-}
-
 /** Shifts a range by whole weeks (negative values move backwards). */
 export function shiftRange(range: DateRange, weeks: number): DateRange {
   const days = weeks * 7;
-  return { start: shiftDateString(range.start, days), end: shiftDateString(range.end, days) };
+  return { start: shiftDays(range.start, days), end: shiftDays(range.end, days) };
 }
 
 /** Checks whether a todo's context passes the filter. */
