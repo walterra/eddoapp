@@ -34,10 +34,10 @@ edge React feature.
     document order highlighting them with `ob-board__drop-target`, Enter
     commits the same move a mouse drop performs, Escape (or Space again)
     cancels. A guard in `board_card.ts` stops Enter/Space pressed on a card's
-    inner buttons from bubbling into the grab handler (ordito has no
-    post-render element hook to scope the primitive's keydown listener —
-    walterra/ordito#98 — so wiring is an imperative element→binding sync in
-    `wireBoardDnd`).
+    inner buttons from bubbling into the grab handler (the primitive's
+    keydown listener sits on the whole element — walterra/ordito#106 — and
+    ordito has no post-render element hook to scope it, walterra/ordito#98, so
+    wiring is an imperative element→binding sync in `wireBoardDnd`).
 - **Error banner** (`board_errors.ts` + `board_error_banner.ts`): the board
   keeps one reactive error slot; completion toggle, time-tracking, and move
   failures report into it (plus `console.error`) and render as a dismissible

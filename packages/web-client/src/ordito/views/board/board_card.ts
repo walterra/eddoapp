@@ -88,10 +88,11 @@ function linkButton(todo: Todo): TemplateResult {
 /**
  * Keeps grab keys out of the card's inner controls.
  *
- * The draggable primitive's keyboard handler listens on the card itself, so
- * Enter/Space pressed on an inner button would bubble up and start a keyboard
- * grab after the button click. This guard (registered before the primitive's
- * listener) stops those keys at the card for child-originated events only.
+ * The draggable primitive's keyboard handler listens on the card itself
+ * (walterra/ordito#106), so Enter/Space pressed on an inner button would
+ * bubble up and start a keyboard grab after the button click. This guard
+ * (registered before the primitive's listener) stops those keys at the card
+ * for child-originated events only.
  *
  * @param event the keydown event
  */
