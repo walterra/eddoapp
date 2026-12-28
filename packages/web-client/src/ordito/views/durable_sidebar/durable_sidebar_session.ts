@@ -1,25 +1,25 @@
 /**
  * Session composition for the ordito durable assistant sidebar.
  *
- * Reuses the framework-agnostic controllers under components/assistant/
- * unchanged: the browser client (JWT in HTTP headers, never in SSE URLs),
- * the account-scoped pending store, and the session that composes
- * presentation state, history, transport, and submission. Replaces the React
- * `useAssistantSession` hook: the session lifecycle binds to the sidebar
+ * Reuses the framework-agnostic controllers colocated in this directory
+ * (ported unchanged from the former React assistant cluster): the browser client (JWT
+ * in HTTP headers, never in SSE URLs), the account-scoped pending store, and
+ * the session that composes presentation state, history, transport, and
+ * submission. Replaces the React `useAssistantSession` hook: the session lifecycle binds to the sidebar
  * mount (start on open, stop on close) instead of a component effect.
  */
 
 import { batch, signal, type Signal } from '@orditojs/core';
 
-import { createAssistantBrowserClient } from '../../../components/assistant/assistant_api';
-import { createAssistantPendingStore } from '../../../components/assistant/assistant_pending';
-import { createAssistantSession } from '../../../components/assistant/assistant_session';
+import { createAssistantBrowserClient } from './assistant_api';
+import { createAssistantPendingStore } from './assistant_pending';
+import { createAssistantSession } from './assistant_session';
 import {
   AssistantClientError,
   type AssistantPendingStore,
   type AssistantSession,
   type AssistantSnapshot,
-} from '../../../components/assistant/assistant_types';
+} from './assistant_types';
 
 /** Account-scoped inputs for one durable assistant session. */
 export interface DurableSessionOptions {

@@ -4,10 +4,10 @@
  * the kit composer wired to the session's send path.
  *
  * Replaces the React `useExternalStoreRuntime` adapter
- * (components/assistant/assistant_runtime_provider.tsx): the message
+ * (the former React runtime provider): the message
  * projection, running, and send-disabled predicates are ported here as pure
  * functions; optimistic user text reconciles by exact projection ID, never
- * by message content. Copy actions replace assistant-ui's ActionBar.Copy.
+ * by message content. Copy actions replace the old library ActionBar.Copy.
  */
 
 import { computed, html, signal, type Signal, type TemplateResult } from '@orditojs/core';
@@ -15,12 +15,12 @@ import { composer, cx, messageList, type ChatMessage } from '@orditojs/ui-compon
 
 import type { AssistantConversationMessageDoc } from '@eddo/core-shared';
 
-import { isTerminalAssistantRequest } from '../../../components/assistant/assistant_state';
+import { isTerminalAssistantRequest } from './assistant_state';
 import type {
   AssistantPendingRequest,
   AssistantSession,
   AssistantSnapshot,
-} from '../../../components/assistant/assistant_types';
+} from './assistant_types';
 
 import { markdownView } from '../../markdown_view';
 import { copyToClipboard } from '../table/row_actions';

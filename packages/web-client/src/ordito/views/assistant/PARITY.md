@@ -1,7 +1,7 @@
 # Assistant panel — React → ordito parity notes
 
-Port of eddo's chat assistant UI (`packages/web-client/src/components/assistant/`
-and `packages/web-client/src/components/chat/` runtime) to ordito primitives.
+Port of eddo's former React chat runtime (`packages/web-client/src/components/chat/`)
+to ordito primitives.
 
 ## What was ported
 
@@ -58,8 +58,8 @@ The panel is mounted by the host. The container chat mounts (see
 `../chat/PARITY.md`, "Mounts") compose the chat sidebar with
 `createChatThreadView`, not this panel; `createAssistantWorkspaceView`
 (sidebar + panel) is not mounted anywhere yet. The React shell sidebar in
-`components/assistant/` is a different surface (`/api/assistant`) owned by
-the pi-durable port. Any host must provide:
+The former React assistant shell was a different surface (`/api/assistant`),
+now owned by the ordito durable port. Any host must provide:
 
 1. **Session identity** — `sessionId` (string, `Signal<string>`, or
    `Computed<string>`). Session selection/creation flows come from

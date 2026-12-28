@@ -11,7 +11,7 @@ import type {
   AssistantPendingRequest,
   AssistantSession,
   AssistantSnapshot,
-} from '../../../components/assistant/assistant_types';
+} from './assistant_types';
 
 /** Builds a connected, idle snapshot with defaults. */
 export function snapshotFixture(overrides: Partial<AssistantSnapshot> = {}): AssistantSnapshot {

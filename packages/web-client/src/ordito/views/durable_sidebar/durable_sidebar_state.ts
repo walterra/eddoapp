@@ -1,10 +1,10 @@
 /**
  * Open/closed visibility state for the ordito durable assistant sidebar.
  *
- * Port of the React `useAssistantSidebar` hook
- * (src/hooks/use_assistant_sidebar.ts): visibility starts closed, and the
- * mount bridge (durable_sidebar.ts) closes the sidebar when the
- * authenticated account changes. The React hook also persists the open flag
+ * Port of the former React assistant visibility hook
+ * (since deleted): visibility starts closed, and the mount bridge
+ * (durable_sidebar.ts) closes the sidebar when the authenticated account
+ * changes. The React hook also persists the open flag
  * in the user profile (assistantSidebarOpen); this port does not persist it
  * yet — see PARITY.md.
  *

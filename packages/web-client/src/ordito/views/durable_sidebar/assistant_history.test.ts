@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { mergeAssistantHistory } from './assistant_history';
-import { assistantThreadMessages } from './assistant_runtime_provider';
 import {
   historyPage,
   projectedMessage,
@@ -8,6 +7,7 @@ import {
   submissionId,
 } from './assistant_test_helpers';
 import type { AssistantPendingRequest, AssistantSnapshot } from './assistant_types';
+import { projectThreadMessages } from './durable_thread_view';
 
 function snapshot(): AssistantSnapshot {
   return {
@@ -66,15 +66,13 @@ describe('shared assistant history rendering', () => {
       projectionIds,
     };
     expect(
-      assistantThreadMessages(
+      projectThreadMessages(
         [{ ...projectedMessage('user', 1), _id: 'another-request' }],
         pending,
         'active',
       ),
     ).toHaveLength(2);
-    expect(assistantThreadMessages([projectedMessage('user', 1)], pending, 'active')).toHaveLength(
-      1,
-    );
-    expect(assistantThreadMessages([], pending, 'other')).toHaveLength(0);
+    expect(projectThreadMessages([projectedMessage('user', 1)], pending, 'active')).toHaveLength(1);
+    expect(projectThreadMessages([], pending, 'other')).toHaveLength(0);
   });
 });

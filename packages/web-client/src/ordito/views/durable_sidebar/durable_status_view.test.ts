@@ -7,7 +7,7 @@ import { mount, signal } from '@orditojs/core';
 import { userEvent } from '@orditojs/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { AssistantSnapshot } from '../../../components/assistant/assistant_types';
+import type { AssistantSnapshot } from './assistant_types';
 
 import { fakeSession, pendingFixture, snapshotFixture } from './durable_sidebar_test_helpers';
 import { createDurableStatusView } from './durable_status_view';

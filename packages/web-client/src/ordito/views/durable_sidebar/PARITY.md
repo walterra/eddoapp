@@ -1,12 +1,15 @@
 # Durable assistant sidebar: parity notes
 
-Port of the shared assistant sidebar (components/assistant/, concept "b" from
-the React/@assistant-ui implementation) to ordito. The API contract is
-unchanged: the view speaks `/api/assistant` (conversation projection,
-`/messages`, `/requests`, cancel, SSE stream with history invalidations and
-durable status snapshots — no token streaming). Transport, session, history,
-and submission controllers are **imported from components/assistant/
-unchanged**; only the presentation layer is reimplemented here.
+Port of the shared assistant sidebar (the former React assistant cluster,
+concept "b" from the old chat-UI library) to ordito. The API
+contract is unchanged: the view speaks `/api/assistant` (conversation
+projection, `/messages`, `/requests`, cancel, SSE stream with history
+invalidations and durable status snapshots — no token streaming). Transport,
+session, history, and submission controllers are **colocated in this
+directory unchanged** (ported from the former React cluster); only the
+presentation layer is reimplemented here. The host (todos_view.tsx,
+page_wrapper.tsx) drives the header toggle through the `durableSidebar`
+singleton and mounts the view into a slot element.
 
 ## Where each contract bullet lives
 
@@ -14,7 +17,7 @@ unchanged**; only the presentation layer is reimplemented here.
 
 | Contract                                                                 | Where                                                                                                                                                   |
 | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Separate Assistant toggle in the main header                             | `durable_sidebar_state.ts` (`durableSidebar` singleton: `open`, `toggle`); the host wires the header button (main agent's wave)                         |
+| Separate Assistant toggle in the main header                             | `durable_sidebar_state.ts` (`durableSidebar` singleton: `open`, `toggle`); `todos_view.tsx` wires the header button and mounts the view                 |
 | Visibility starts closed                                                 | `durable_sidebar_state.ts` — `createDurableSidebarVisibility()` initializes `open` to `false`                                                           |
 | Resets when the authenticated account changes                            | `durable_sidebar.ts` — mount effect tears down and calls `durableSidebar.close()` on username change/logout                                             |
 | Never changes activity-log or sandbox visibility                         | Module-local signal; no shared preference state is read or written                                                                                      |
@@ -58,19 +61,20 @@ unchanged**; only the presentation layer is reimplemented here.
 
 ## Verification
 
-- `pnpm vitest:run packages/web-client/src/ordito/views/durable_sidebar` — 27 tests.
-- components/assistant tests unchanged; their 2 localStorage-dependent failures
-  (`assistant_cancellation`, `assistant_pending`) predate this port on this
-  machine (Node-26 localStorage quirk) and are untouched here.
+- `NODE_OPTIONS="--localstorage-file=/tmp/vitest-ls.json" pnpm vitest:run packages/web-client/src/ordito/views/durable_sidebar` — the colocated controller and durable-sidebar tests.
+- The 2 localStorage-dependent failures (`assistant_cancellation`,
+  `assistant_pending`: the "fails closed when persistence unavailable" cases)
+  predate this port on this machine (Node-26 localStorage quirk) and are
+  unchanged here.
 
 ## Parity gaps
 
-- **Open-state persistence**: the React `useAssistantSidebar` hook persists the
+- **Open-state persistence**: the former React assistant hook persisted the
   open flag in the user profile (`assistantSidebarOpen`); the ordito port
   starts closed and does not persist across reloads yet.
-- **Host wiring**: the header toggle and layout slot are owned by the main
-  agent's wave (`todos_view.tsx`, `page_wrapper.tsx`); this directory exports
-  `mountDurableSidebar(host)` and the `durableSidebar` visibility singleton.
+- **Host wiring**: done — `todos_view.tsx` renders the header toggle from
+  `durableSidebar.isOpen` (`useOrditoSignal`) and mounts `mountDurableSidebar`
+  into a slot element; the sidebar renders nothing while closed.
 - **Thread primitives**: assistant-ui's `Thread`/composer/markdown/copy
   chrome is replaced by the @orditojs/ui-components kit; the copy action is a
   per-message button (no edit/regenerate affordances, which the durable API

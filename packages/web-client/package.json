@@ -4,8 +4,6 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@assistant-ui/react": "^0.15.23",
-    "@assistant-ui/react-markdown": "^0.12.5",
     "@eddo/core-client": "workspace:*",
     "@eddo/core-shared": "workspace:*",
     "@floating-ui/react": "^0.27.20",

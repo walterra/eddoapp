@@ -8,7 +8,7 @@ import { mount, signal } from '@orditojs/core';
 import { userEvent } from '@orditojs/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
-import type { AssistantSnapshot } from '../../../components/assistant/assistant_types';
+import type { AssistantSnapshot } from './assistant_types';
 
 import {
   fakeSession,

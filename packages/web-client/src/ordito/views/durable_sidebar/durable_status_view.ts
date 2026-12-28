@@ -1,7 +1,7 @@
 /**
  * Status surface for the ordito durable assistant sidebar.
  *
- * Port of components/assistant/assistant_status.tsx: the error notice
+ * Port of the former React assistant status notice: the error notice
  * (distinguishing host-availability errors, transport connection state lives
  * in the header), the pending-request notice with its label/description and
  * the Check / retry, Cancel request, Retry cancellation, and Dismiss notice
@@ -14,12 +14,8 @@ import { computed, html, type Signal, type TemplateResult } from '@orditojs/core
 
 import type { AssistantRequestState } from '@eddo/core-shared';
 
-import { isTerminalAssistantRequest } from '../../../components/assistant/assistant_state';
-import type {
-  AssistantErrorCode,
-  AssistantSession,
-  AssistantSnapshot,
-} from '../../../components/assistant/assistant_types';
+import { isTerminalAssistantRequest } from './assistant_state';
+import type { AssistantErrorCode, AssistantSession, AssistantSnapshot } from './assistant_types';
 
 /** Human-readable messages per transport/session error code. */
 const ERROR_MESSAGES: Record<AssistantErrorCode, string> = {

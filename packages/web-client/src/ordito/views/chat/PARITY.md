@@ -35,12 +35,11 @@ cluster replaced by ordito mounts`): `components/chat_view.tsx` and
 `delete_session_dialog.tsx`, `chat_settings_popover.tsx`,
 `chat_reasoning_preference.ts`, `tool_renderers.tsx`, `index.ts`.
 
-Kept because `components/assistant/` (owned by the pi-durable sidebar port)
-still imports them: `components/chat/chat_runtime_provider.tsx`,
+Deleted with the durable sidebar swap:
+`components/chat/chat_runtime_provider.tsx`,
 `components/chat/pi-message-converter.ts`, `components/chat/assistant-ui/`
-(`Thread` + markdown), and `hooks/use_chat_api.ts` (the kept provider reads
-its `RpcEvent` type). Delete all four once the durable sidebar swap lands;
-the `@assistant-ui` dependencies go with them.
+(`Thread` + markdown), and the `RpcEvent` streaming surface of
+`hooks/use_chat_api.ts`; the assistant-ui npm dependencies went with them.
 
 ## Behavior deltas vs the deleted React cluster
 

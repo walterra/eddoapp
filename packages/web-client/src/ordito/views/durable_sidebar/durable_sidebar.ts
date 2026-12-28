@@ -2,8 +2,8 @@
  * The ordito durable assistant sidebar: docked chrome, view factory, and
  * the mount bridge for the host layout.
  *
- * Port of components/assistant/assistant_panel.tsx, assistant_sidebar.tsx
- * and the visibility wiring of hooks/use_assistant_sidebar.ts. The sidebar
+ * Port of the former React assistant panel/sidebar cluster and its
+ * visibility hook. The sidebar
  * docks beside editable todo content (capped at 480px and 45% of the
  * viewport) with no overlay, backdrop, or focus trap: Escape inside the
  * sidebar and the close control dismiss it, closing restores focus to the
@@ -21,10 +21,7 @@ import {
   type TemplateResult,
 } from '@orditojs/core';
 
-import type {
-  AssistantConnection,
-  AssistantSession,
-} from '../../../components/assistant/assistant_types';
+import type { AssistantConnection, AssistantSession } from './assistant_types';
 
 import { authState, type AuthState } from '../auth/auth_state';
 
