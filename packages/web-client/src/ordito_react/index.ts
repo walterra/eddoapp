@@ -1,9 +1,15 @@
 /**
- * React↔ordito interop: hooks consuming ordito resources, mutations, and
- * signals from React components. See README.md for the single-kernel-
- * instance rule and usage examples.
+ * React↔ordito interop: thin re-export barrel for @orditojs/react-adapter,
+ * which upstreams the hooks web-client used to maintain here. See README.md
+ * for the single-kernel-instance rule.
  */
 
-export { useOrditoMutation, type OrditoMutationResult } from './use_ordito_mutation';
-export { useOrditoResource, type OrditoResourceResult } from './use_ordito_resource';
-export { useOrditoSignal } from './use_ordito_signal';
+export {
+  subscribeViaEffect,
+  useOrditoMutation,
+  useOrditoResource,
+  useOrditoSignal,
+  type MutationStatus,
+  type UseOrditoMutationResult,
+  type UseOrditoResourceResult,
+} from '@orditojs/react-adapter';

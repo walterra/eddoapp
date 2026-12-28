@@ -13,6 +13,7 @@
     "@orditojs/core": "0.11.0",
     "@orditojs/icons": "0.1.3",
     "@orditojs/markdown": "0.2.3",
+    "@orditojs/react-adapter": "0.1.0",
     "@orditojs/ui-components": "0.3.0",
     "@tailwindcss/typography": "^0.5.20",
     "@types/d3-force": "^3.0.10",

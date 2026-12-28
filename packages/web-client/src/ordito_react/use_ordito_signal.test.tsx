@@ -1,5 +1,6 @@
 /**
- * Tests for the ordito signal hook.
+ * Tests for @orditojs/react-adapter's useOrditoSignal, exercised through
+ * eddo's usage.
  */
 
 import { signal } from '@orditojs/core';
@@ -7,7 +8,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { useMemo } from 'react';
 import { describe, expect, it } from 'vitest';
 
-import { useOrditoSignal } from './use_ordito_signal';
+import { useOrditoSignal } from '@orditojs/react-adapter';
 
 describe('useOrditoSignal', () => {
   it('returns the signal value on first render', () => {

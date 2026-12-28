@@ -1,5 +1,11 @@
 /**
- * Tests for the ordito resource hook.
+ * Tests for @orditojs/react-adapter's useOrditoResource, exercised through
+ * eddo's usage.
+ *
+ * Deltas versus the deleted local hook: the package hook never fetches on
+ * subscribe (the local hook kicked a tracked read there), so these tests
+ * trigger loads explicitly via refresh(). The result surface additionally
+ * exposes isFetching and refresh().
  *
  * All resources use a nonzero swr window: the swr: 0 default fires a
  * background refetch on every tracked read, which races and overwrites
@@ -18,7 +24,7 @@ import {
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { useOrditoResource } from './use_ordito_resource';
+import { useOrditoResource } from '@orditojs/react-adapter';
 
 /** Test window long enough that no background revalidation interferes. */
 const SWR_WINDOW_MS = 60_000;
@@ -46,10 +52,16 @@ describe('useOrditoResource', () => {
 
     expect(result.current.status).toBe('pending');
     expect(result.current.data).toBeUndefined();
+    expect(result.current.isFetching).toBe(true);
 
-    await waitFor(() => expect(result.current.status).toBe('fresh'));
+    await act(async () => {
+      await result.current.refresh();
+    });
+
+    expect(result.current.status).toBe('fresh');
     expect(result.current.data).toEqual(['todo-a', 'todo-b']);
     expect(result.current.error).toBeUndefined();
+    expect(result.current.isFetching).toBe(false);
   });
 
   it('reports errored status with the fetch error', async () => {
@@ -60,7 +72,11 @@ describe('useOrditoResource', () => {
 
     const { result } = renderHook(() => useOrditoResource(source));
 
-    await waitFor(() => expect(result.current.status).toBe('errored'));
+    await act(async () => {
+      await result.current.refresh();
+    });
+
+    expect(result.current.status).toBe('errored');
     expect(result.current.error).toBe(failure);
     expect(result.current.data).toBeUndefined();
   });
@@ -69,7 +85,10 @@ describe('useOrditoResource', () => {
     const source = testResource(async (call) => [`fetch-${call}`], 'todos:invalidated');
 
     const { result } = renderHook(() => useOrditoResource(source));
-    await waitFor(() => expect(result.current.data).toEqual(['fetch-1']));
+    await act(async () => {
+      await result.current.refresh();
+    });
+    expect(result.current.data).toEqual(['fetch-1']);
 
     act(() => {
       invalidateResource('todos:invalidated');
@@ -84,7 +103,10 @@ describe('useOrditoResource', () => {
     const source = testResource(async () => ['original'], key);
 
     const { result } = renderHook(() => useOrditoResource(source));
-    await waitFor(() => expect(result.current.data).toEqual(['original']));
+    await act(async () => {
+      await result.current.refresh();
+    });
+    expect(result.current.data).toEqual(['original']);
 
     act(() => {
       updateResource<string[]>(key, (previous) => [...(previous ?? []), 'added']);
@@ -99,13 +121,16 @@ describe('useOrditoResource', () => {
     const source = resource(fetcher, { key, swr: SWR_WINDOW_MS });
 
     const { result, unmount } = renderHook(() => useOrditoResource(source));
-    await waitFor(() => expect(result.current.data).toEqual(['data']));
+    await act(async () => {
+      await result.current.refresh();
+    });
+    expect(result.current.data).toEqual(['data']);
 
     unmount();
     act(() => {
       updateResource(key, () => ['after-unmount']);
     });
-    await waitFor(() => expect(result.current.data).toEqual(['data']));
+    expect(result.current.data).toEqual(['data']);
 
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
@@ -127,7 +152,10 @@ describe('useOrditoResource', () => {
     const source = testResource(async () => ['settled'], key);
 
     const { result } = renderHook(() => useOrditoResource(source));
-    await waitFor(() => expect(result.current.status).toBe('fresh'));
+    await act(async () => {
+      await result.current.refresh();
+    });
+    expect(result.current.status).toBe('fresh');
 
     // A client-side cache write commits the state signal; the direct
     // Versioned subscription is the only notification path.

@@ -1,5 +1,10 @@
 /**
- * Tests for the ordito mutation hook.
+ * Tests for @orditojs/react-adapter's useOrditoMutation, exercised through
+ * eddo's usage.
+ *
+ * Deltas versus the deleted local hook: the result additionally exposes
+ * data, status and reset(), and the last error is undefined (not null)
+ * before the first run and after a success or reset().
  */
 
 import { clearResourceCache, mutation, resource, type Mutation } from '@orditojs/core';
@@ -7,7 +12,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { useMemo } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { useOrditoMutation } from './use_ordito_mutation';
+import { useOrditoMutation } from '@orditojs/react-adapter';
 
 /** Resets the shared resource registry between tests. */
 afterEach(() => {
@@ -34,6 +39,7 @@ describe('useOrditoMutation', () => {
 
     const { result } = renderMutationHook(source);
     expect(result.current.isPending).toBe(false);
+    expect(result.current.status).toBe('idle');
 
     let outcome: Promise<string> | undefined;
     act(() => {
@@ -41,6 +47,7 @@ describe('useOrditoMutation', () => {
     });
 
     await waitFor(() => expect(result.current.isPending).toBe(true));
+    expect(result.current.status).toBe('pending');
 
     await act(async () => {
       resolveRun?.('done');
@@ -48,6 +55,8 @@ describe('useOrditoMutation', () => {
     });
 
     await waitFor(() => expect(result.current.isPending).toBe(false));
+    expect(result.current.status).toBe('success');
+    expect(result.current.data).toBe('done');
   });
 
   it('resolves invoke with the mutation output', async () => {
@@ -61,7 +70,7 @@ describe('useOrditoMutation', () => {
     });
 
     expect(output).toBe(42);
-    expect(result.current.error).toBeNull();
+    expect(result.current.error).toBeUndefined();
   });
 
   it('records the error and rejects invoke on failure', async () => {
@@ -78,6 +87,7 @@ describe('useOrditoMutation', () => {
 
     expect(result.current.error).toBe(failure);
     expect(result.current.isPending).toBe(false);
+    expect(result.current.status).toBe('error');
   });
 
   it('clears the previous error when a later run succeeds', async () => {
@@ -101,7 +111,28 @@ describe('useOrditoMutation', () => {
       await result.current.invoke(undefined);
     });
 
-    expect(result.current.error).toBeNull();
+    expect(result.current.error).toBeUndefined();
+    expect(result.current.status).toBe('success');
+  });
+
+  it('resets the settled outcome back to idle', async () => {
+    const source = mutation(async () => 'output');
+
+    const { result } = renderMutationHook(source);
+
+    await act(async () => {
+      await result.current.invoke(undefined);
+    });
+    expect(result.current.status).toBe('success');
+    expect(result.current.data).toBe('output');
+
+    act(() => {
+      result.current.reset();
+    });
+
+    expect(result.current.status).toBe('idle');
+    expect(result.current.data).toBeUndefined();
+    expect(result.current.error).toBeUndefined();
   });
 
   it('drives pending re-render through the pending Versioned subscription', async () => {
