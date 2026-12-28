@@ -1,26 +1,20 @@
 /**
- * Global flyout for todos opened via context (e.g., from audit sidebar).
- * Renders based on currentTodo from TodoFlyoutContext.
+ * Global ordito flyout mount.
+ *
+ * Mounts the ordito todo flyout (ordito/views/flyout/flyout_panel.ts) into
+ * the host once; the drawer itself reacts to the flyout singleton's open
+ * todo id, so no re-keying is needed. Replaces the React TodoFlyout drawer.
  */
-import { type FC } from 'react';
+import { type FC, useEffect } from 'react';
 
-import { useTodoFlyoutContext } from '../hooks/use_todo_flyout';
-
-import { TodoFlyout } from './todo_flyout';
+import { mountTodoFlyout } from '../ordito/views/flyout/flyout_panel';
 
 /**
- * Renders a TodoFlyout for the currently selected todo from context.
- * Use this for opening todos from places where the todo isn't rendered in a list
- * (e.g., audit sidebar, search results, notifications).
+ * Mounts the global todo flyout.
+ * Use this once per app; consumers open todos through the flyout state
+ * (ordito flyout singleton) or the React adapter (hooks/use_todo_flyout).
  */
 export const GlobalTodoFlyout: FC = () => {
-  const { currentTodo, openTodoId, closeFlyout, flyoutMode } = useTodoFlyoutContext();
-
-  if (!currentTodo || !openTodoId) {
-    return null;
-  }
-
-  return (
-    <TodoFlyout initialMode={flyoutMode} onClose={closeFlyout} show={true} todo={currentTodo} />
-  );
+  useEffect(() => mountTodoFlyout(), []);
+  return null;
 };
