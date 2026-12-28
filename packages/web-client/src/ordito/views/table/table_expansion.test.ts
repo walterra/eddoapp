@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Todo } from '@eddo/core-shared';
 
+import { todoToRow } from './table_columns';
 import {
   MAX_CHILD_DEPTH,
   createRowExpansion,
@@ -14,7 +15,6 @@ import {
   groupChildrenById,
 } from './table_expansion';
 import type { RenderItem, TableRowItem } from './table_grouping';
-import { todoToRow } from './table_columns';
 
 function makeTodo(id: string, overrides: Partial<Todo> = {}): Todo {
   return {
@@ -113,11 +113,7 @@ describe('expandRenderItems', () => {
 
     const expanded = expandRenderItems(items, children, new Set(['a']));
 
-    expect(expanded.map((item) => describeItem(item))).toEqual([
-      'row:a',
-      'child:c1@1',
-      'row:b',
-    ]);
+    expect(expanded.map((item) => describeItem(item))).toEqual(['row:a', 'child:c1@1', 'row:b']);
   });
 
   it('keeps collapsed rows childless', () => {
@@ -144,7 +140,7 @@ describe('expandRenderItems', () => {
       .map((item) => (item as { depth: number }).depth);
 
     expect(childDepths.length).toBe(MAX_CHILD_DEPTH);
-    expect(childDepths.at(-1)).toBe(MAX_CHILD_DEPTH);
+    expect(childDepths[childDepths.length - 1]).toBe(MAX_CHILD_DEPTH);
   });
 });
 

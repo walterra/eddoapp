@@ -34,26 +34,32 @@ interface ModeClasses {
   readonly edit: { (): string };
 }
 
+/** The scheduled-time display metadata of one cell. */
+interface ScheduledTimeDisplay {
+  readonly time: string;
+  readonly dayOffset: number;
+  readonly timeZone: string;
+}
+
+/** One editable cell field: state plus its edit lifecycle and bindings. */
+interface EditField {
+  readonly state: EditState;
+  /** Enters edit mode with a fresh draft. */
+  start(): void;
+  /** Leaves edit mode and restores the draft. */
+  cancel(): void;
+  /** A save function safe to call from blur and Enter. */
+  readonly save: () => Promise<void>;
+  /** Keydown bindings: Enter saves, Escape cancels. */
+  readonly keys: EditKeyBindings;
+}
+
 /** Builds mode class bindings over stable base classes. */
 function baseClasses(state: EditState, displayBase: string, editBase = 'table-edit'): ModeClasses {
   return {
     display: computed(() => (state.editing() ? `${displayBase} table-cell-hidden` : displayBase)),
     edit: computed(() => (state.editing() ? editBase : `${editBase} table-cell-hidden`)),
   };
-}
-
-/** Creates the local edit state for a cell over a stable initial value. */
-function createEditState(initial: string): EditState {
-  return {
-    editing: signal(false),
-    draft: signal(initial),
-    saving: signal(false),
-  };
-}
-
-/** Class bindings toggling between display and edit mode. */
-function modeClasses(state: EditState, displayBase: string): ModeClasses {
-  return baseClasses(state, displayBase);
 }
 
 /**
@@ -84,12 +90,44 @@ function createSave(
   };
 }
 
-/** Keydown handler values for the edit input. */
-function editKeys(save: () => Promise<void>, cancel: () => void): EditKeyBindings {
+/**
+ * Creates one editable field bound to a todo field.
+ *
+ * @param todo the todo being edited
+ * @param initial returns the stable initial draft value
+ * @param patch field patch to apply on top of the todo
+ * @param changed whether the draft differs from the stored value
+ * @return the editable field with its state and bindings
+ */
+function createEditField(
+  todo: Todo,
+  initial: () => string,
+  patch: (value: string) => Partial<Todo>,
+  changed: (value: string) => boolean,
+): EditField {
+  const state: EditState = {
+    editing: signal(false),
+    draft: signal(initial()),
+    saving: signal(false),
+  };
+  const cancel = (): void => {
+    state.editing.set(false);
+    state.draft.set(initial());
+  };
+  const save = createSave(todo, patch, state, changed);
   return {
-    onkeydown: (event: KeyboardEvent): void => {
-      if (event.key === 'Enter') void save();
-      if (event.key === 'Escape') cancel();
+    state,
+    start: (): void => {
+      state.draft.set(initial());
+      state.editing.set(true);
+    },
+    cancel,
+    save,
+    keys: {
+      onkeydown: (event: KeyboardEvent): void => {
+        if (event.key === 'Enter') void save();
+        if (event.key === 'Escape') cancel();
+      },
     },
   };
 }
@@ -101,10 +139,7 @@ export interface TitleCellOptions {
 }
 
 /** The scheduled-time display of a todo, or undefined when unscheduled. */
-function formatScheduled(
-  todo: Todo,
-  timeZone: string,
-): { time: string; dayOffset: number; timeZone: string } | undefined {
+function formatScheduled(todo: Todo, timeZone: string): ScheduledTimeDisplay | undefined {
   if (todo.scheduledTime === null || todo.scheduledTime === undefined) return undefined;
   return formatScheduledTimeForTimeZone(
     todo.due,
@@ -112,6 +147,36 @@ function formatScheduled(
     todo.scheduledTimeZone,
     timeZone,
   );
+}
+
+/** The day-offset suffix of a scheduled-time display (' +1d', ' -1d', ''). */
+function dayOffsetSuffix(display: ScheduledTimeDisplay): string {
+  if (display.dayOffset > 0) return ' +1d';
+  return display.dayOffset < 0 ? ' -1d' : '';
+}
+
+/**
+ * The scheduled-time prefix of the title cell, or empty when unscheduled.
+ *
+ * @param scheduled the display metadata, undefined when unscheduled
+ * @param startEdit opens the time editor
+ * @return a span template, or the empty string
+ */
+function scheduledPrefix(
+  scheduled: ScheduledTimeDisplay | undefined,
+  startEdit: () => void,
+): unknown {
+  if (scheduled === undefined) return '';
+  return html`<span
+    class="table-scheduled-time"
+    title=${`Scheduled in ${scheduled.timeZone}`}
+    ondblclick=${(event: MouseEvent): void => {
+      event.stopPropagation();
+      startEdit();
+    }}
+  >
+    ${scheduled.time}${dayOffsetSuffix(scheduled)}
+  </span>`;
 }
 
 /**
@@ -128,78 +193,45 @@ function formatScheduled(
  */
 export function editableTitleCell(todo: Todo, options: TitleCellOptions = {}): TemplateResult {
   const timeZone = options.timeZone ?? getSystemTimeZone();
-  const state = createEditState(todo.title);
-  const timeState = createEditState('');
-  const classes = modeClasses(state, 'table-cell cell-title');
-  const timeClasses = modeClasses(timeState, 'table-cell cell-title-time');
   const scheduled = formatScheduled(todo, timeZone);
-
-  const startEdit = (): void => {
-    state.draft.set(todo.title);
-    state.editing.set(true);
-  };
-  const cancel = (): void => {
-    state.editing.set(false);
-    state.draft.set(todo.title);
-  };
-  const startScheduledEdit = (): void => {
-    timeState.draft.set(scheduled?.time ?? '');
-    timeState.editing.set(true);
-  };
-  const cancelScheduled = (): void => {
-    timeState.editing.set(false);
-    timeState.draft.set('');
-  };
-
-  const save = createSave(
+  const titleField = createEditField(
     todo,
+    () => todo.title,
     (value) => ({ title: value.trim() }),
-    state,
     (value) => {
       const trimmed = value.trim();
       return trimmed !== '' && trimmed !== todo.title;
     },
   );
-  const saveScheduled = createSave(
+  const timeField = createEditField(
     todo,
+    () => scheduled?.time ?? '',
     (value) => {
       const normalized = value.trim() === '' ? null : value;
       return { scheduledTime: normalized, scheduledTimeZone: normalized ? timeZone : null };
     },
-    timeState,
     (value) => value.trim() !== (scheduled?.time ?? null),
   );
+  const titleClasses = baseClasses(titleField.state, 'table-cell cell-title');
+  const timeClasses = baseClasses(timeField.state, 'table-cell cell-title-time');
 
-  const prefix = scheduled
-    ? html`<span
-        class="table-scheduled-time"
-        title=${`Scheduled in ${scheduled.timeZone}`}
-        ondblclick=${(event: MouseEvent): void => {
-          event.stopPropagation();
-          startScheduledEdit();
-        }}
-      >
-        ${scheduled.time}${scheduled.dayOffset > 0 ? ' +1d' : scheduled.dayOffset < 0 ? ' -1d' : ''}
-      </span>`
-    : '';
-
-  return html`<span class=${classes.display} ondblclick=${startEdit}>
-      ${prefix} ${todo.title}
+  return html`<span class=${titleClasses.display} ondblclick=${titleField.start}>
+      ${scheduledPrefix(scheduled, timeField.start)} ${todo.title}
     </span>
     <input
       type="text"
-      class=${classes.edit}
-      value=${state.draft}
-      onblur=${() => void save()}
-      onkeydown=${editKeys(save, cancel).onkeydown}
+      class=${titleClasses.edit}
+      value=${titleField.state.draft}
+      onblur=${() => void titleField.save()}
+      onkeydown=${titleField.keys.onkeydown}
     />
     <input
       type="time"
       class=${timeClasses.edit}
       aria-label="Scheduled time"
-      value=${timeState.draft}
-      onblur=${() => void saveScheduled()}
-      onkeydown=${editKeys(saveScheduled, cancelScheduled).onkeydown}
+      value=${timeField.state.draft}
+      onblur=${() => void timeField.save()}
+      onkeydown=${timeField.keys.onkeydown}
     />`;
 }
 
@@ -210,33 +242,21 @@ export function editableTitleCell(todo: Todo, options: TitleCellOptions = {}): T
  * @return a template with display span and date input
  */
 export function editableDueCell(todo: Todo): TemplateResult {
-  const state = createEditState(todo.due.split('T')[0] ?? todo.due);
-  const classes = modeClasses(state, 'table-cell cell-due');
-  const startEdit = (): void => {
-    state.draft.set(todo.due.split('T')[0] ?? todo.due);
-    state.editing.set(true);
-  };
-  const cancel = (): void => {
-    state.editing.set(false);
-    state.draft.set(todo.due.split('T')[0] ?? todo.due);
-  };
-  const save = createSave(
+  const dueDate = (): string => todo.due.split('T')[0] ?? todo.due;
+  const field = createEditField(
     todo,
+    dueDate,
     (value) => ({ due: value }),
-    state,
-    (value) => {
-      return value.trim() !== '' && value !== todo.due.split('T')[0];
-    },
+    (value) => value.trim() !== '' && value !== dueDate(),
   );
+  const classes = baseClasses(field.state, 'table-cell cell-due');
 
-  return html`<span class=${classes.display} ondblclick=${startEdit}>
-      ${todo.due.split('T')[0]}
-    </span>
+  return html`<span class=${classes.display} ondblclick=${field.start}> ${dueDate()} </span>
     <input
       type="date"
       class=${classes.edit}
-      value=${state.draft}
-      onblur=${() => void save()}
-      onkeydown=${editKeys(save, cancel).onkeydown}
+      value=${field.state.draft}
+      onblur=${() => void field.save()}
+      onkeydown=${field.keys.onkeydown}
     />`;
 }

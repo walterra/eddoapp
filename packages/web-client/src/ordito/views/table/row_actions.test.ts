@@ -235,11 +235,12 @@ describe('rowActionsMenu', () => {
     );
     const todo = makeTodo();
     const shown: Todo[] = [];
-    result = render(() =>
-      html`${rowActionsMenu({
-        todo,
-        onShowDependencies: (selected: Todo) => shown.push(selected),
-      })}`,
+    result = render(
+      () =>
+        html`${rowActionsMenu({
+          todo,
+          onShowDependencies: (selected: Todo) => shown.push(selected),
+        })}`,
     );
 
     await userEvent.click(

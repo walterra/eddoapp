@@ -133,21 +133,23 @@ const WIDGET_COLUMNS: ReadonlySet<string> = new Set([
   'actions',
 ]);
 
+/** Default text renderer for plain scalar cells. */
+function plainText(value: unknown): string {
+  return value === null || value === undefined ? '' : String(value);
+}
+
+/** Per-column text renderers, over the plain default. */
+const TEXT_RENDERERS: Partial<Record<TableColumnId, (value: unknown) => string>> = {
+  tags: (value) => (Array.isArray(value) ? formatTags(value as readonly string[]) : ''),
+  completed: (value) => formatCompleted(typeof value === 'string' ? value : null),
+  repeat: (value) => formatRepeat(typeof value === 'number' ? value : null),
+  description: (value) =>
+    value === null || value === undefined || value === '' ? '-' : String(value),
+};
+
 /** Renders the display text of one cell. */
 export function cellText(columnId: TableColumnId, row: GridRow): string {
   if (WIDGET_COLUMNS.has(columnId)) return '';
-  const value = row[columnId];
-  if (columnId === 'tags') {
-    return Array.isArray(value) ? formatTags(value as readonly string[]) : '';
-  }
-  if (columnId === 'completed') {
-    return formatCompleted(typeof value === 'string' ? value : null);
-  }
-  if (columnId === 'repeat') {
-    return formatRepeat(typeof value === 'number' ? value : null);
-  }
-  if (columnId === 'description') {
-    return value === null || value === undefined || value === '' ? '-' : String(value);
-  }
-  return value === null || value === undefined ? '' : String(value);
+  const renderer = TEXT_RENDERERS[columnId] ?? plainText;
+  return renderer(row[columnId]);
 }

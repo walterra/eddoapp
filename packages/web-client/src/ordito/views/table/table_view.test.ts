@@ -170,7 +170,10 @@ describe('todoTableView', () => {
     expect(childRows.map((row) => row.getAttribute('data-depth'))).toEqual(['1', '1']);
     expect(renderedTitles(container)).toContain('child one');
     expect(
-      controller!.expansion.childrenByParent.peek().get('a')?.map((todo) => todo._id),
+      controller!.expansion.childrenByParent
+        .peek()
+        .get('a')
+        ?.map((todo) => todo._id),
     ).toEqual(['a1', 'a2']);
 
     await userEvent.click(

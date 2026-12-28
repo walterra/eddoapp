@@ -478,7 +478,7 @@ describe('createTodoTableController', () => {
     expect(controller.columnWidth('due')).toBe(40);
 
     const saves = bodies.filter((body) => body.tableColumnSizes !== undefined);
-    expect(saves.at(-1)?.tableColumnSizes).toEqual({ title: 420, due: 40 });
+    expect(saves[saves.length - 1]?.tableColumnSizes).toEqual({ title: 420, due: 40 });
     controller.dispose();
   });
 

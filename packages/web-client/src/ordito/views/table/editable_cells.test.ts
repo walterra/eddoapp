@@ -159,9 +159,7 @@ describe('editableTitleCell scheduled time', () => {
         return jsonResponse(makeTodo());
       }),
     );
-    result = render(() =>
-      html`${editableTitleCell(scheduledTodo(), { timeZone: 'UTC' })}`,
-    );
+    result = render(() => html`${editableTitleCell(scheduledTodo(), { timeZone: 'UTC' })}`);
 
     const prefix = result.container.querySelector<HTMLElement>('.table-scheduled-time')!;
     expect(prefix.textContent?.trim()).toBe('09:30');

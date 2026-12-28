@@ -57,9 +57,7 @@ export function createRowExpansion(): RowExpansion {
  * @param children children todos with parentId set
  * @return map of parentId -> its children in source order
  */
-export function groupChildrenById(
-  children: readonly Todo[],
-): ReadonlyMap<string, readonly Todo[]> {
+export function groupChildrenById(children: readonly Todo[]): ReadonlyMap<string, readonly Todo[]> {
   const byParent = new Map<string, Todo[]>();
   for (const child of children) {
     if (!child.parentId) continue;

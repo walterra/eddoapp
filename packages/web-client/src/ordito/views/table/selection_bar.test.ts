@@ -198,9 +198,7 @@ describe('bulkToolbar', () => {
     const input = result.container.querySelector<HTMLInputElement>('.table-toolbar-due')!;
     input.value = '2027-01-15';
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    await userEvent.click(
-      result.container.querySelector<HTMLElement>('.table-toolbar-due-apply')!,
-    );
+    await userEvent.click(result.container.querySelector<HTMLElement>('.table-toolbar-due-apply')!);
     await settle();
 
     expect(bodies).toHaveLength(2);
@@ -231,9 +229,7 @@ describe('bulkToolbar', () => {
     const input = result.container.querySelector<HTMLInputElement>('.table-toolbar-due')!;
     input.value = '2027-01-15';
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    await userEvent.click(
-      result.container.querySelector<HTMLElement>('.table-toolbar-due-apply')!,
-    );
+    await userEvent.click(result.container.querySelector<HTMLElement>('.table-toolbar-due-apply')!);
     await settle();
 
     expect(bodies).toHaveLength(1);

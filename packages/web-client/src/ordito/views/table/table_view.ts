@@ -89,10 +89,7 @@ function sortIndicator(controller: TodoTableController, columnId: string): strin
 }
 
 /** Width style binding for one column, reactively reading the controller. */
-function columnStyle(
-  controller: TodoTableController,
-  columnId: string,
-): { (): string } {
+function columnStyle(controller: TodoTableController, columnId: string): { (): string } {
   return computed(() => `width: ${controller.columnWidth(columnId)}px`);
 }
 
@@ -175,7 +172,7 @@ function renderChildRow(
     renderCell(controller, column, row, { ...context, todo: item.todo }),
   );
   return html`<div
-    class="table-row table-row--child"
+    class="table-row--child table-row"
     role="row"
     data-todo-id="${item.todo._id}"
     data-depth="${item.depth}"
@@ -292,9 +289,7 @@ export function mountTodoTable(el: Element, options: MountTodoTableOptions): () 
     ...(options.overscan !== undefined ? { overscan: options.overscan } : {}),
     ...(options.onEdit ? { onEdit: options.onEdit } : {}),
     ...(options.timeZone !== undefined ? { timeZone: options.timeZone } : {}),
-    ...(options.onShowDependencies
-      ? { onShowDependencies: options.onShowDependencies }
-      : {}),
+    ...(options.onShowDependencies ? { onShowDependencies: options.onShowDependencies } : {}),
   });
   const disposeTemplate = mount(result, el);
   const scrollEl = el.querySelector('.table-scroll');

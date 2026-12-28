@@ -168,23 +168,33 @@ export interface RowActionsMenuOptions {
   readonly onShowDependencies?: (todo: Todo) => void;
 }
 
-/**
- * Row actions menu: edit, copy ID, time tracking, dependencies, delete.
- *
- * @param options todo plus optional edit and dependencies callbacks
- * @return a template with the trigger and its overlays
- */
-export function rowActionsMenu(options: RowActionsMenuOptions): TemplateResult {
-  const { todo, onEdit, onShowDependencies } = options;
-  const open = signal(false);
-  const deleteOpen = signal(false);
+/** Menu-entry wiring shared by every row actions item. */
+interface MenuCallbacks {
+  /** Closes the menu after an entry is chosen. */
+  readonly onClose: () => void;
+  /** Opens the delete confirmation. */
+  readonly onRequestDelete: () => void;
+  /** Host edit callback; the item is omitted when absent. */
+  readonly onEdit?: (todo: Todo) => void;
+  /** Host drilldown callback; the item is omitted when absent. */
+  readonly onShowDependencies?: (todo: Todo) => void;
+}
 
+/**
+ * Builds the menu entries for the row actions menu.
+ *
+ * @param todo the todo the menu acts on
+ * @param callbacks close/delete wiring plus the optional host callbacks
+ * @return the dropdown items in display order
+ */
+function buildMenuItems(todo: Todo, callbacks: MenuCallbacks): DropdownItem[] {
+  const { onClose, onRequestDelete, onEdit, onShowDependencies } = callbacks;
   const items: DropdownItem[] = [];
   if (onEdit) {
     items.push({
       label: 'Edit todo',
       onselect: () => {
-        open.set(false);
+        onClose();
         onEdit(todo);
       },
     });
@@ -193,15 +203,15 @@ export function rowActionsMenu(options: RowActionsMenuOptions): TemplateResult {
     {
       label: 'Copy ID',
       onselect: () => {
+        onClose();
         void copyToClipboard(todo._id);
-        open.set(false);
       },
     },
     {
       label: hasRunningTracker(todo) ? 'Stop time tracking' : 'Start time tracking',
       onselect: () => {
+        onClose();
         void toggleTimeTracking(todo);
-        open.set(false);
       },
     },
   );
@@ -209,7 +219,7 @@ export function rowActionsMenu(options: RowActionsMenuOptions): TemplateResult {
     items.push({
       label: 'Show dependencies',
       onselect: () => {
-        open.set(false);
+        onClose();
         onShowDependencies(todo);
       },
     });
@@ -217,9 +227,30 @@ export function rowActionsMenu(options: RowActionsMenuOptions): TemplateResult {
   items.push({
     label: 'Delete todo',
     onselect: () => {
-      open.set(false);
-      deleteOpen.set(true);
+      onClose();
+      onRequestDelete();
     },
+  });
+  return items;
+}
+
+/**
+ * Row actions menu: edit, copy ID, time tracking, dependencies, delete.
+ *
+ * @param options todo plus optional edit and dependencies callbacks
+ * @return a template with the trigger and its overlays
+ */
+export function rowActionsMenu(options: RowActionsMenuOptions): TemplateResult {
+  const { todo } = options;
+  const open = signal(false);
+  const deleteOpen = signal(false);
+  const items = buildMenuItems(todo, {
+    onClose: () => open.set(false),
+    onRequestDelete: () => deleteOpen.set(true),
+    ...(options.onEdit !== undefined ? { onEdit: options.onEdit } : {}),
+    ...(options.onShowDependencies !== undefined
+      ? { onShowDependencies: options.onShowDependencies }
+      : {}),
   });
 
   const menu = dropdown({
