@@ -1,9 +1,13 @@
 /**
  * Database changes provider - single SSE listener for the entire app
  * Skips invalidation for local changes that were already handled by mutations
+ *
+ * Change events invalidate the ["todos"] resource prefix through ordito;
+ * activity windows and all other todo-derived resources share the prefix.
  */
+
 import { isTokenExpired } from '@eddo/core-client';
-import { type QueryClient, useQueryClient } from '@tanstack/react-query';
+import { invalidateResources } from '@orditojs/core';
 import {
   type FC,
   type ReactNode,
@@ -17,11 +21,10 @@ import {
 } from 'react';
 
 import { openChangesStream } from '../api/changes_stream';
-import { exposeBenchmarkQueryStatus } from '../config/benchmark_query_status';
 import { useAuth } from './use_auth';
 import { recentMutations } from './use_recent_mutations';
 
-/** Debounce delay for query invalidation (ms) */
+/** Debounce delay for resource invalidation (ms) */
 const INVALIDATION_DEBOUNCE_MS = 150;
 
 interface DatabaseChangesContextType {
@@ -37,7 +40,6 @@ interface DebounceRefs {
 }
 
 interface InvalidationSchedulerConfig {
-  queryClient: QueryClient;
   refs: DebounceRefs;
   onFlush: (changeCount: number) => void;
 }
@@ -47,29 +49,28 @@ export interface InvalidationScheduler {
   schedule: (docId: string) => void;
 }
 
-/** Invalidates todo and activity queries, then clears the pending set */
-function invalidateQueries(queryClient: QueryClient, pending: Set<string>): void {
+/** Invalidates todo resources, then clears the pending set */
+function invalidateTodoResources(pending: Set<string>): void {
   if (pending.size === 0) return;
-  queryClient.invalidateQueries({ queryKey: ['todos'] });
-  queryClient.invalidateQueries({ queryKey: ['activities'] });
+  invalidateResources(['todos']);
   pending.clear();
 }
 
 /**
  * Creates the debounced invalidation scheduler.
- * Batches changed document IDs and invalidates queries after a quiet period.
- * Skips documents already handled by optimistic mutations.
+ * Batches changed document IDs and invalidates resources after a quiet
+ * period. Skips documents already handled by optimistic mutations.
  *
- * @param config query client, debounce refs and flush callback
+ * @param config debounce refs and flush callback
  * @return scheduler with schedule and flush methods
  */
 export function createInvalidationScheduler(
   config: InvalidationSchedulerConfig,
 ): InvalidationScheduler {
-  const { queryClient, refs, onFlush } = config;
+  const { refs, onFlush } = config;
   const flush = (): void => {
     const changeCount = refs.pending.current.size;
-    invalidateQueries(queryClient, refs.pending.current);
+    invalidateTodoResources(refs.pending.current);
     if (changeCount > 0) onFlush(changeCount);
     refs.timer.current = null;
   };
@@ -132,8 +133,6 @@ function useChangesStream(config: ChangesStreamConfig): void {
 
 export const DatabaseChangesProvider: FC<{ children: ReactNode }> = ({ children }) => {
   const { isAuthenticated, logout } = useAuth();
-  const queryClient = useQueryClient();
-  useEffect(() => exposeBenchmarkQueryStatus(queryClient), [queryClient]);
   const [changeCount, setChangeCount] = useState(0);
   const [isListening, setIsListening] = useState(false);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -142,11 +141,10 @@ export const DatabaseChangesProvider: FC<{ children: ReactNode }> = ({ children 
   const scheduler = useMemo(
     () =>
       createInvalidationScheduler({
-        queryClient,
         refs: { timer: debounceTimerRef, pending: pendingChangesRef },
         onFlush: (count) => setChangeCount((current) => current + count),
       }),
-    [queryClient],
+    [],
   );
   const scheduleInvalidation = useCallback(scheduler.schedule, [scheduler]);
   const handleExpiredToken = useCallback(() => {

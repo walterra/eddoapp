@@ -1,7 +1,10 @@
 /**
  * Helper functions for preferences stream hook
  */
-import type { QueryClient } from '@tanstack/react-query';
+import { updateResource } from '@orditojs/core';
+
+import { profileKey } from '../ordito/profile_resources';
+import type { UserProfile } from './use_profile_types';
 
 export interface SSEConnectionState {
   isConnected: boolean;
@@ -33,17 +36,16 @@ export function handleConnectedEvent(
   });
 }
 
-/** Handle preference update event */
+/** Handle preference update event; writes the profile into the resource cache */
 export function handlePreferenceUpdate(
   event: Event,
-  queryClient: QueryClient,
   onUpdate?: (profile: unknown) => void,
   setState?: React.Dispatch<React.SetStateAction<SSEConnectionState>>,
 ): void {
   console.log('[PreferencesStream] Received update');
   try {
-    const profile = JSON.parse((event as MessageEvent).data);
-    queryClient.setQueryData(['profile'], profile);
+    const profile = JSON.parse((event as MessageEvent).data) as UserProfile;
+    updateResource<UserProfile | null>(profileKey(), () => profile);
 
     if (onUpdate) {
       onUpdate(profile);

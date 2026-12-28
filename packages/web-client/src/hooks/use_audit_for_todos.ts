@@ -3,44 +3,37 @@
  * Used by the graph view to show agent activity messages for displayed todos.
  *
  * Optimized to:
- * 1. Check SSE cache first (entries already received via stream)
- * 2. Cache individual entries by ID (avoids refetching known entries)
- * 3. Only fetch missing IDs in batches
+ * 1. Check the stream store first (entries already received via stream)
+ * 2. Check a bounded by-id entry cache (avoids refetching known entries)
+ * 3. Only fetch missing IDs through the ordito auditByIdsResource
  */
-import type { QueryClient } from '@tanstack/react-query';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo } from 'react';
+
+import { useEffect, useMemo } from 'react';
 
 import type { AuditLogAlpha1, Todo } from '@eddo/core-shared';
 
-import {
-  aggregateEntries,
-  AUDIT_LOG_QUERY_KEY,
-  type AuditEntriesBySource,
-} from './use_audit_log_stream';
+import { auditByIdsResource } from '../ordito/audit_resources';
+import { peekAuditBuckets } from '../ordito/audit_stream_store';
+import { aggregateEntries } from './use_audit_log_stream';
 import { useAuth } from './use_auth';
+import { useResourceResult } from './use_resource_result';
 
-interface AuditLogResponse {
-  entries: AuditLogAlpha1[];
-  hasMore: boolean;
-}
+/** Maximum by-id entries kept in the module cache (FIFO eviction). */
+const MAX_CACHED_ENTRIES = 500;
 
-/** Query key for individual audit entry */
-const auditEntryKey = (id: string) => ['audit-entry', id] as const;
+/** By-id entry cache shared across hook instances. */
+const entryCache = new Map<string, AuditLogAlpha1>();
 
-/** Fetch audit log entries by their document IDs */
-async function fetchAuditByIds(token: string, auditIds: string[]): Promise<AuditLogAlpha1[]> {
-  if (auditIds.length === 0) return [];
-
-  const idsParam = encodeURIComponent(auditIds.join(','));
-  const response = await fetch(`/api/audit-log?ids=${idsParam}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-
-  if (!response.ok) throw new Error('Failed to fetch audit log');
-
-  const data: AuditLogResponse = await response.json();
-  return data.entries;
+/** Caches fetched entries with FIFO eviction. */
+function cacheEntries(entries: readonly AuditLogAlpha1[]): void {
+  for (const entry of entries) {
+    entryCache.set(entry._id, entry);
+  }
+  while (entryCache.size > MAX_CACHED_ENTRIES) {
+    const oldest = entryCache.keys().next().value;
+    if (oldest === undefined) break;
+    entryCache.delete(oldest);
+  }
 }
 
 /** Extract all unique audit IDs from todos */
@@ -57,28 +50,27 @@ function extractAuditIds(todos: Todo[]): string[] {
 }
 
 /** Check which audit IDs are already cached vs need fetching */
-function partitionCachedAndMissing(
-  auditIds: string[],
-  queryClient: QueryClient,
-): { cachedEntries: AuditLogAlpha1[]; missingIds: string[] } {
+function partitionCachedAndMissing(auditIds: readonly string[]): {
+  cachedEntries: AuditLogAlpha1[];
+  missingIds: string[];
+} {
   const cached: AuditLogAlpha1[] = [];
   const missing: string[] = [];
 
-  // Get SSE cache entries (now bucketed by source)
-  const sseBuckets = queryClient.getQueryData<AuditEntriesBySource>(AUDIT_LOG_QUERY_KEY);
-  const sseEntries = sseBuckets ? aggregateEntries(sseBuckets) : [];
+  // Get stream store entries (bucketed by source)
+  const sseEntries = aggregateEntries(peekAuditBuckets());
   const sseEntriesById = new Map(sseEntries.map((e) => [e._id, e]));
 
   for (const id of auditIds) {
-    // Check SSE cache first
-    const fromSSE = sseEntriesById.get(id);
-    if (fromSSE) {
-      cached.push(fromSSE);
+    // Check the stream store first
+    const fromStream = sseEntriesById.get(id);
+    if (fromStream) {
+      cached.push(fromStream);
       continue;
     }
 
-    // Check individual entry cache
-    const fromCache = queryClient.getQueryData<AuditLogAlpha1>(auditEntryKey(id));
+    // Check the by-id entry cache
+    const fromCache = entryCache.get(id);
     if (fromCache) {
       cached.push(fromCache);
       continue;
@@ -110,52 +102,41 @@ interface UseAuditForTodosOptions {
 
 /**
  * Fetches audit entries referenced by the todos' auditLog arrays.
- * Checks SSE cache and individual entry cache before fetching.
+ * Checks the stream store and by-id cache before fetching.
  */
 export function useAuditForTodos(options: UseAuditForTodosOptions) {
   const { todos, enabled = true } = options;
-  const { authToken, isAuthenticated } = useAuth();
-  const queryClient = useQueryClient();
+  const { isAuthenticated } = useAuth();
 
   const auditIds = useMemo(() => extractAuditIds(todos), [todos]);
 
   const { cachedEntries, missingIds } = useMemo(
-    () => partitionCachedAndMissing(auditIds, queryClient),
-    [auditIds, queryClient],
+    () => partitionCachedAndMissing(auditIds),
+    [auditIds],
   );
 
-  const queryEnabled = enabled && isAuthenticated && !!authToken?.token && missingIds.length > 0;
-  const missingIdsKey = useMemo(
-    () => (missingIds.length > 0 ? [...missingIds].sort().join(',') : ''),
-    [missingIds],
-  );
+  const sortedIdsKey = useMemo(() => [...missingIds].sort().join(','), [missingIds]);
+  const queryEnabled = enabled && isAuthenticated && missingIds.length > 0;
 
-  const {
-    data: fetchedEntries,
-    isLoading,
-    error,
-  } = useQuery({
-    queryKey: ['audit-by-ids', missingIdsKey],
-    queryFn: async () => {
-      const entries = await fetchAuditByIds(authToken!.token, missingIds);
-      for (const entry of entries) {
-        queryClient.setQueryData(auditEntryKey(entry._id), entry);
-      }
-      return entries;
-    },
-    enabled: queryEnabled,
-    staleTime: 1000 * 60 * 5,
-    gcTime: 1000 * 60 * 30,
-  });
+  const source = useMemo(
+    () => auditByIdsResource(sortedIdsKey.length > 0 ? sortedIdsKey.split(',') : []),
+    [sortedIdsKey],
+  );
+  const result = useResourceResult(source, queryEnabled);
+
+  // Populate the by-id cache as fetches settle
+  useEffect(() => {
+    if (result.data) cacheEntries(result.data);
+  }, [result.data]);
 
   const allEntries = useMemo(
-    () => mergeEntries(cachedEntries, fetchedEntries),
-    [cachedEntries, fetchedEntries],
+    () => mergeEntries(cachedEntries, result.data),
+    [cachedEntries, result.data],
   );
 
   return {
     entries: allEntries,
-    isLoading: isLoading && missingIds.length > 0,
-    error: error instanceof Error ? error.message : null,
+    isLoading: result.isLoading && missingIds.length > 0,
+    error: result.error instanceof Error ? result.error.message : null,
   };
 }

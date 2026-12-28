@@ -1,8 +1,8 @@
 /**
  * Hook for real-time preference updates via Server-Sent Events.
- * Listens to the SSE endpoint and updates React Query cache on changes.
+ * Listens to the SSE endpoint and writes profile updates into the ordito
+ * resource cache on changes.
  */
-import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useAuth } from './use_auth';
@@ -25,12 +25,11 @@ interface PreferencesStreamOptions {
 
 /**
  * Subscribes to real-time preference updates via SSE.
- * Updates the React Query ['profile'] cache when changes arrive.
+ * Updates the ['profile'] resource cache when changes arrive.
  */
 export const usePreferencesStream = (options: PreferencesStreamOptions = {}) => {
   const { enabled = true, onUpdate } = options;
   const { authToken, isAuthenticated } = useAuth();
-  const queryClient = useQueryClient();
 
   const [connectionState, setConnectionState] =
     useState<SSEConnectionState>(INITIAL_CONNECTION_STATE);
@@ -60,12 +59,12 @@ export const usePreferencesStream = (options: PreferencesStreamOptions = {}) => 
 
     eventSource.addEventListener('connected', (e) => handleConnectedEvent(e, setConnectionState));
     eventSource.addEventListener('preference-update', (e) =>
-      handlePreferenceUpdate(e, queryClient, onUpdate, setConnectionState),
+      handlePreferenceUpdate(e, onUpdate, setConnectionState),
     );
     eventSource.addEventListener('heartbeat', () => {});
     eventSource.onerror = () => handleConnectionError(setConnectionState);
     eventSource.onopen = () => handleConnectionOpen(setConnectionState);
-  }, [authToken?.token, enabled, cleanup, queryClient, onUpdate]);
+  }, [authToken?.token, enabled, cleanup, onUpdate]);
 
   useEffect(() => {
     if (isAuthenticated && enabled) {
