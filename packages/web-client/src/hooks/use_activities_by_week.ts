@@ -1,31 +1,17 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+/**
+ * Hook for fetching weekly activities (time tracking entries), backed by
+ * the ordito activitiesForWindow resource.
+ *
+ * Asks the server for todos whose activity entries overlap the UTC window,
+ * then expands entries client-side for timezone-aware rendering.
+ */
 
-import { getUtcRangeForTimeZoneDate, type Activity, type Todo } from '@eddo/core-shared';
-import { fetchActivityTodos } from '../api/http';
+import { useMemo } from 'react';
 
-/** Maximum number of activity range queries to keep in cache */
-const MAX_CACHED_RANGES = 5;
+import type { Activity } from '@eddo/core-shared';
 
-/** Cleans up old activity queries to prevent memory bloat */
-function cleanupOldActivityQueries(queryClient: ReturnType<typeof useQueryClient>): void {
-  const allQueries = queryClient.getQueriesData<Activity[]>({
-    queryKey: ['activities', 'byActive'],
-  });
-
-  if (allQueries.length <= MAX_CACHED_RANGES) return;
-
-  const queryStates = allQueries
-    .map(([queryKey]) => ({
-      queryKey,
-      state: queryClient.getQueryState(queryKey),
-    }))
-    .filter((q) => q.state)
-    .sort((a, b) => (a.state!.dataUpdatedAt || 0) - (b.state!.dataUpdatedAt || 0));
-
-  const toRemove = queryStates.slice(0, queryStates.length - MAX_CACHED_RANGES);
-  toRemove.forEach(({ queryKey }) => queryClient.removeQueries({ queryKey, exact: true }));
-}
+import { activitiesForWindow } from '../ordito/activity_resources';
+import { type ResourceResult, useResourceResult } from './use_resource_result';
 
 interface UseActivitiesByWeekParams {
   /** Start date in YYYY-MM-DD format */
@@ -37,72 +23,27 @@ interface UseActivitiesByWeekParams {
   enabled?: boolean;
 }
 
-interface ActivityWindow {
-  endKey: string;
-  startKey: string;
-}
-
-/** Converts local date boundaries to the UTC range used for overlap checks */
-function buildActivityWindow(startDate: string, endDate: string, timeZone: string): ActivityWindow {
-  const startRange = getUtcRangeForTimeZoneDate(startDate, timeZone);
-  const endRange = getUtcRangeForTimeZoneDate(endDate, timeZone);
-  return { startKey: startRange.start, endKey: endRange.end };
-}
-
-/** Expands activity entries overlapping the window and sorts by start time ascending */
-function expandActivities(todos: Todo[], window: ActivityWindow): Activity[] {
-  const activities: Activity[] = [];
-  for (const todo of todos) {
-    for (const [from, to] of Object.entries(todo.active)) {
-      const effectiveTo = to ?? new Date().toISOString();
-      const overlapsRange = from <= window.endKey && effectiveTo >= window.startKey;
-
-      if (overlapsRange) {
-        activities.push({
-          doc: todo as Todo,
-          from,
-          id: todo._id,
-          to,
-        });
-      }
-    }
-  }
-
-  activities.sort((a, b) => a.from.localeCompare(b.from));
-  return activities;
-}
+/** Result of the activities-by-week hook. */
+export type ActivitiesByWeekResult = ResourceResult<Activity[]>;
 
 /**
  * Fetches activities (time tracking entries) for a date range.
- * Asks the server for todos whose activity entries overlap the UTC window,
- * then expands entries client-side for timezone-aware rendering.
  *
  * @param startDate - Start date in YYYY-MM-DD format
  * @param endDate - End date in YYYY-MM-DD format
  * @param timeZone - IANA timezone for local day boundaries
  * @param enabled - Whether the query should run
- * @returns TanStack Query result with activities data
+ * @return query-result view with activities data
  */
 export function useActivitiesByWeek({
   startDate,
   endDate,
   timeZone,
   enabled = true,
-}: UseActivitiesByWeekParams) {
-  const queryClient = useQueryClient();
-
-  // Clean up old activity queries to prevent memory bloat
-  useEffect(() => {
-    cleanupOldActivityQueries(queryClient);
-  }, [queryClient, startDate, endDate]);
-
-  return useQuery({
-    queryKey: ['activities', 'byActive', startDate, endDate, timeZone],
-    queryFn: async () => {
-      const window = buildActivityWindow(startDate, endDate, timeZone);
-      const todos = await fetchActivityTodos(window.startKey, window.endKey);
-      return expandActivities(todos, window);
-    },
-    enabled,
-  });
+}: UseActivitiesByWeekParams): ActivitiesByWeekResult {
+  const source = useMemo(
+    () => activitiesForWindow(startDate, endDate, timeZone),
+    [startDate, endDate, timeZone],
+  );
+  return useResourceResult(source, enabled);
 }

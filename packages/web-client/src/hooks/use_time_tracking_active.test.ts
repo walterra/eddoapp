@@ -1,47 +1,39 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { clearResourceCache } from '@orditojs/core';
 import { renderHook, waitFor } from '@testing-library/react';
-import { type ReactNode, createElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { fetchActiveTodoIds } from '../api/http';
+import { apiRequest } from '../api/http';
 import { useTimeTrackingActive } from './use_time_tracking_active';
 
 vi.mock('../api/http', () => ({
-  fetchActiveTodoIds: vi.fn(),
+  apiRequest: vi.fn(),
+  getAuthToken: vi.fn(() => 'token'),
 }));
 
 describe('useTimeTrackingActive', () => {
-  let queryClient: QueryClient;
-
   beforeEach(() => {
-    queryClient = new QueryClient({
-      defaultOptions: {
-        queries: { retry: false, gcTime: 0 },
-      },
-    });
+    clearResourceCache();
     vi.clearAllMocks();
   });
 
-  const wrapper = ({ children }: { children: ReactNode }) =>
-    createElement(QueryClientProvider, { client: queryClient }, children);
-
   it('returns active todo IDs from the server', async () => {
-    vi.mocked(fetchActiveTodoIds).mockResolvedValue(['todo-1', 'todo-2']);
+    vi.mocked(apiRequest).mockResolvedValue({ ids: ['todo-1', 'todo-2'] });
 
-    const { result } = renderHook(() => useTimeTrackingActive(), { wrapper });
+    const { result } = renderHook(() => useTimeTrackingActive());
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
     expect(result.current.data).toEqual(['todo-1', 'todo-2']);
-    expect(fetchActiveTodoIds).toHaveBeenCalledOnce();
+    expect(apiRequest).toHaveBeenCalledWith('/api/todos/active', {
+      signal: expect.any(AbortSignal),
+    });
   });
 
-  it('does not fetch when disabled', async () => {
-    vi.mocked(fetchActiveTodoIds).mockResolvedValue(['todo-1']);
+  it('does not fetch when disabled', () => {
+    const { result } = renderHook(() => useTimeTrackingActive({ enabled: false }));
 
-    const { result } = renderHook(() => useTimeTrackingActive({ enabled: false }), { wrapper });
-
-    expect(result.current.isPending).toBe(true);
-    expect(fetchActiveTodoIds).not.toHaveBeenCalled();
+    expect(result.current.data).toBeUndefined();
+    expect(result.current.isLoading).toBe(false);
+    expect(apiRequest).not.toHaveBeenCalled();
   });
 });

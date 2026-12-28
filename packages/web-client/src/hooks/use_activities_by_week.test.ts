@@ -1,6 +1,5 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { clearResourceCache } from '@orditojs/core';
 import { renderHook, waitFor } from '@testing-library/react';
-import { type ReactNode, createElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Todo } from '@eddo/core-shared';
@@ -30,19 +29,10 @@ const activityTodo = (active: Record<string, string | null>): Todo => ({
 });
 
 describe('useActivitiesByWeek', () => {
-  let queryClient: QueryClient;
-
   beforeEach(() => {
-    queryClient = new QueryClient({
-      defaultOptions: {
-        queries: { retry: false, gcTime: 0 },
-      },
-    });
+    clearResourceCache();
     vi.clearAllMocks();
   });
-
-  const wrapper = ({ children }: { children: ReactNode }) =>
-    createElement(QueryClientProvider, { client: queryClient }, children);
 
   it('expands activity entries within the requested UTC week', async () => {
     vi.mocked(fetchActivityTodos).mockResolvedValue([
@@ -53,14 +43,12 @@ describe('useActivitiesByWeek', () => {
       }),
     ]);
 
-    const { result } = renderHook(
-      () =>
-        useActivitiesByWeek({
-          endDate: '2026-01-11',
-          startDate: '2026-01-05',
-          timeZone: 'UTC',
-        }),
-      { wrapper },
+    const { result } = renderHook(() =>
+      useActivitiesByWeek({
+        endDate: '2026-01-11',
+        startDate: '2026-01-05',
+        timeZone: 'UTC',
+      }),
     );
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -78,42 +66,38 @@ describe('useActivitiesByWeek', () => {
   it('sorts expanded activities by start time ascending', async () => {
     vi.mocked(fetchActivityTodos).mockResolvedValue([
       activityTodo({
-        '2026-01-06T14:00:00.000Z': '2026-01-06T15:00:00.000Z',
+        '2026-01-07T08:00:00.000Z': '2026-01-07T09:00:00.000Z',
         '2026-01-05T08:00:00.000Z': '2026-01-05T09:00:00.000Z',
       }),
     ]);
 
-    const { result } = renderHook(
-      () =>
-        useActivitiesByWeek({
-          endDate: '2026-01-11',
-          startDate: '2026-01-05',
-          timeZone: 'UTC',
-        }),
-      { wrapper },
+    const { result } = renderHook(() =>
+      useActivitiesByWeek({
+        endDate: '2026-01-11',
+        startDate: '2026-01-05',
+        timeZone: 'UTC',
+      }),
     );
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
     expect(result.current.data?.map((activity) => activity.from)).toEqual([
       '2026-01-05T08:00:00.000Z',
-      '2026-01-06T14:00:00.000Z',
+      '2026-01-07T08:00:00.000Z',
     ]);
   });
 
   it('does not fetch when disabled', () => {
-    const { result } = renderHook(
-      () =>
-        useActivitiesByWeek({
-          enabled: false,
-          endDate: '2026-01-11',
-          startDate: '2026-01-05',
-          timeZone: 'UTC',
-        }),
-      { wrapper },
+    const { result } = renderHook(() =>
+      useActivitiesByWeek({
+        endDate: '2026-01-11',
+        enabled: false,
+        startDate: '2026-01-05',
+        timeZone: 'UTC',
+      }),
     );
 
-    expect(result.current.isPending).toBe(true);
+    expect(result.current.data).toBeUndefined();
     expect(fetchActivityTodos).not.toHaveBeenCalled();
   });
 });
