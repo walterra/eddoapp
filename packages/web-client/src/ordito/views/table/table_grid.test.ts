@@ -452,4 +452,53 @@ describe('createTodoTableController', () => {
     expect(controller.grid.peek().columnVisibility['due']?.peek()).toBe(true);
     controller.dispose();
   });
+
+  it('exposes default column widths and persists overrides', async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (String(url) === '/api/users/preferences') {
+          bodies.push(JSON.parse(String(init?.body)));
+        }
+        return jsonResponse({ todos: TODOS });
+      }),
+    );
+    const controller = createTodoTableController('2026-12-21', '2026-12-28');
+    await controller.refresh();
+    await settle();
+
+    expect(controller.columnWidth('title')).toBe(300);
+    expect(controller.columnWidth('unknown')).toBe(120);
+
+    controller.setColumnWidth('title', 420);
+    expect(controller.columnWidth('title')).toBe(420);
+
+    controller.setColumnWidth('due', 10);
+    expect(controller.columnWidth('due')).toBe(40);
+
+    const saves = bodies.filter((body) => body.tableColumnSizes !== undefined);
+    expect(saves.at(-1)?.tableColumnSizes).toEqual({ title: 420, due: 40 });
+    controller.dispose();
+  });
+
+  it('restores persisted column widths on startup', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (String(url).includes('/api/users/profile')) {
+          return jsonResponse({ preferences: { tableColumnSizes: { title: 420 } } });
+        }
+        return jsonResponse({ todos: TODOS });
+      }),
+    );
+    const controller = createTodoTableController('2026-12-21', '2026-12-28');
+    await controller.refresh();
+    await settle();
+    await waitFor(() => controller.columnWidth('title') === 420);
+
+    expect(controller.columnWidths.peek().get('title')).toBe(420);
+    expect(controller.columnWidth('due')).toBe(128);
+    controller.dispose();
+  });
 });

@@ -137,6 +137,24 @@ describe('todoTableView', () => {
     dispose();
   });
 
+  it('binds column widths onto the header and the row cells', async () => {
+    const { container, dispose } = await mountView(TODOS);
+    await waitFor(() => container.querySelectorAll('.table-row').length === 3);
+
+    const titleHeader = [...container.querySelectorAll<HTMLElement>('.table-header-cell')].find(
+      (cell) => cell.querySelector('[data-column="title"]') !== null,
+    )!;
+    expect(titleHeader.style.width).toBe('300px');
+
+    controller!.setColumnWidth('title', 420);
+    await settle();
+
+    expect(titleHeader.style.width).toBe('420px');
+    const wrapped = container.querySelector<HTMLElement>('.table-cell-wrap')!;
+    expect(wrapped.style.width).not.toBe('');
+    dispose();
+  });
+
   it('renders the repeat, link and description columns', async () => {
     const enriched = [
       { ...makeTodo('a', 'beta'), repeat: 7, link: 'https://example.com/x', description: 'notes' },

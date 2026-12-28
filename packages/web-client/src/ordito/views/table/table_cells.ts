@@ -122,7 +122,7 @@ const WIDGETS: Partial<Record<TableColumnId, WidgetFactory>> = {
     ),
 };
 
-/** Wraps a cell in the column's visibility toggle. */
+/** Wraps a cell in the column's visibility toggle and width style. */
 function visibleCell(
   controller: TodoTableController,
   column: TableColumnSpec,
@@ -133,7 +133,8 @@ function visibleCell(
     const shown = visibility === undefined || visibility();
     return shown ? 'table-cell-wrap' : 'table-cell-wrap table-cell-hidden';
   });
-  return html`<span class=${wrapClass}>${cell}</span>`;
+  const wrapStyle = computed(() => `width: ${controller.columnWidth(column.id)}px`);
+  return html`<span class=${wrapClass} style=${wrapStyle}>${cell}</span>`;
 }
 
 /** Renders one table cell of one row. */

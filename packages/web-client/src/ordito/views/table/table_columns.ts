@@ -75,6 +75,11 @@ export function isTableColumnId(value: string): value is TableColumnId {
   return (TABLE_COLUMN_IDS as readonly string[]).includes(value);
 }
 
+/** Default width (px) of one column, falling back to 120 for unknown ids. */
+export function defaultColumnWidth(columnId: string): number {
+  return TABLE_COLUMNS.find((column) => column.id === columnId)?.width ?? 120;
+}
+
 /** Reports whether a todo carries a running time-tracker entry. */
 export function hasRunningTracker(todo: Todo): boolean {
   return Object.values(todo.active).some((entry) => entry === null);

@@ -88,6 +88,14 @@ function sortIndicator(controller: TodoTableController, columnId: string): strin
   return sort.direction === 'asc' ? '\u25B2' : '\u25BC';
 }
 
+/** Width style binding for one column, reactively reading the controller. */
+function columnStyle(
+  controller: TodoTableController,
+  columnId: string,
+): { (): string } {
+  return computed(() => `width: ${controller.columnWidth(columnId)}px`);
+}
+
 /** Builds one sortable header cell. */
 function headerCell(
   controller: TodoTableController,
@@ -100,7 +108,7 @@ function headerCell(
     const shown = visibility === undefined || visibility();
     return shown ? 'table-header-cell' : 'table-header-cell table-cell-hidden';
   });
-  return html`<span class=${cellClass}>
+  return html`<span class=${cellClass} style=${columnStyle(controller, columnId)}>
     <button
       type="button"
       class="table-sort"

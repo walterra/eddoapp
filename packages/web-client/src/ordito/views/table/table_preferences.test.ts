@@ -3,7 +3,12 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { fetchTableColumnIds, saveTableColumnIds } from './table_preferences';
+import {
+  fetchTableColumnIds,
+  fetchTableColumnSizes,
+  saveTableColumnIds,
+  saveTableColumnSizes,
+} from './table_preferences';
 
 function jsonResponse(body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -76,5 +81,39 @@ describe('saveTableColumnIds', () => {
     expect(path).toBe('/api/users/preferences');
     expect(init.method).toBe('PUT');
     expect(JSON.parse(String(init.body))).toEqual({ tableColumns: ['title', 'due'] });
+  });
+});
+
+describe('column sizes', () => {
+  it('reads tableColumnSizes from the profile preferences', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse({ preferences: { tableColumnSizes: { title: 420, due: 100 } } }),
+      ),
+    );
+
+    await expect(fetchTableColumnSizes()).resolves.toEqual({ title: 420, due: 100 });
+  });
+
+  it('returns null when no sizes are stored', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse({ preferences: {} })),
+    );
+
+    await expect(fetchTableColumnSizes()).resolves.toBeNull();
+  });
+
+  it('writes the sizes through the preferences endpoint', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({ success: true }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await saveTableColumnSizes({ title: 420 });
+
+    const [path, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(path).toBe('/api/users/preferences');
+    expect(init.method).toBe('PUT');
+    expect(JSON.parse(String(init.body))).toEqual({ tableColumnSizes: { title: 420 } });
   });
 });

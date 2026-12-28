@@ -35,13 +35,20 @@ import type { GridRow } from './table_columns';
 import {
   TABLE_COLUMNS,
   TABLE_COLUMN_IDS,
+  defaultColumnWidth,
   gridColumnDefs,
   hasRunningTracker,
   isTableColumnId,
   todoToRow,
 } from './table_columns';
 import { groupRows, type RenderItem } from './table_grouping';
-import { fetchTableColumnIds, saveTableColumnIds } from './table_preferences';
+import {
+  fetchTableColumnIds,
+  fetchTableColumnSizes,
+  saveTableColumnIds,
+  saveTableColumnSizes,
+  type TableColumnSizes,
+} from './table_preferences';
 
 /** Applies a persisted column configuration to a grid's visibility signals. */
 export function applyColumnConfig(grid: Grid, stored: readonly string[]): void {
@@ -127,6 +134,9 @@ export function visibleColumnIds(grid: Grid): string[] {
   );
 }
 
+/** The minimum width a column can be set to (px). */
+export const MIN_COLUMN_WIDTH = 40;
+
 /**
  * Reactive surface of the table view over one date range.
  */
@@ -145,10 +155,16 @@ export interface TodoTableController {
   readonly tick: Signal<number>;
   /** Completed/total subtask counts per parent todo id. */
   readonly subtaskCounts: Signal<ReadonlyMap<string, SubtaskCount>>;
+  /** Per-column width overrides (px); unset columns use their defaults. */
+  readonly columnWidths: Signal<ReadonlyMap<string, number>>;
   /** The todo behind a grid row, or undefined while data is stale. */
   todoAt(rowId: number): Todo | undefined;
   /** Toggles one column's visibility and persists the configuration. */
   setColumnVisible(columnId: string, visible: boolean): void;
+  /** Width (px) of one column: stored override or the spec default. */
+  columnWidth(columnId: string): number;
+  /** Sets one column's width (px), clamped to {@link MIN_COLUMN_WIDTH}, and persists it. */
+  setColumnWidth(columnId: string, width: number): void;
   /** Forces resource revalidation. Resolves with the settled state. */
   refresh(): Promise<ResourceState<Todo[]>>;
   /** Stops the sync effects. Idempotent. */
@@ -187,6 +203,7 @@ interface ControllerState {
   readonly todos: Signal<readonly Todo[]>;
   readonly tick: Signal<number>;
   readonly subtaskCounts: Signal<ReadonlyMap<string, SubtaskCount>>;
+  readonly columnWidths: Signal<ReadonlyMap<string, number>>;
   rememberedSelection: Set<string>;
 }
 
@@ -226,10 +243,17 @@ function createTicker(state: ControllerState): Effect {
 }
 
 /** Applies the persisted column configuration once loaded. */
-function applyPersistedColumns(grid: Signal<Grid>): void {
+function applyPersistedColumns(state: ControllerState): void {
   void fetchTableColumnIds()
     .then((stored) => {
-      if (stored !== null) applyColumnConfig(grid.peek(), stored);
+      if (stored !== null) applyColumnConfig(state.grid.peek(), stored);
+    })
+    .catch(() => undefined);
+  void fetchTableColumnSizes()
+    .then((sizes) => {
+      if (sizes !== null) {
+        state.columnWidths.set(new Map(Object.entries(sizes)));
+      }
     })
     .catch(() => undefined);
 }
@@ -259,9 +283,10 @@ export function createTodoTableController(start: string, end: string): TodoTable
     todos: signal<readonly Todo[]>([]),
     tick: signal<number>(Date.now()),
     subtaskCounts: signal<ReadonlyMap<string, SubtaskCount>>(new Map()),
+    columnWidths: signal<ReadonlyMap<string, number>>(new Map()),
     rememberedSelection: new Set<string>(),
   };
-  const { grid, todos, tick, subtaskCounts } = state;
+  const { grid, todos, tick, subtaskCounts, columnWidths } = state;
 
   const sync: Effect = effect(() => {
     const resourceState = todosResource();
@@ -275,7 +300,7 @@ export function createTodoTableController(start: string, end: string): TodoTable
 
   const rememberSelection = createSelectionRememberer(state);
   const ticker = createTicker(state);
-  applyPersistedColumns(grid);
+  applyPersistedColumns(state);
 
   const status = createStatus(todosResource);
 
@@ -290,11 +315,24 @@ export function createTodoTableController(start: string, end: string): TodoTable
     grouped,
     tick,
     subtaskCounts,
+    columnWidths,
     todoAt: (rowId: number): Todo | undefined => todos.peek()[rowId],
     setColumnVisible: (columnId: string, visible: boolean): void => {
       const current = grid();
       current.columnVisibility[columnId]?.set(visible);
       void saveTableColumnIds(visibleColumnIds(current)).catch(() => undefined);
+    },
+    columnWidth: (columnId: string): number =>
+      // Tracked read: template bindings recompute when the widths change.
+      columnWidths().get(columnId) ?? defaultColumnWidth(columnId),
+    setColumnWidth: (columnId: string, width: number): void => {
+      const clamped = Math.max(MIN_COLUMN_WIDTH, Math.round(width));
+      if (columnWidths.peek().get(columnId) === clamped) return;
+      const next = new Map(columnWidths.peek());
+      next.set(columnId, clamped);
+      columnWidths.set(next);
+      const sizes: TableColumnSizes = Object.fromEntries(next);
+      void saveTableColumnSizes(sizes).catch(() => undefined);
     },
     refresh: () => todosResource.refresh(),
     dispose: () => {
