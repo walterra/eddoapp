@@ -60,7 +60,7 @@ describe('buildMergedBoardColumns', () => {
     expect(dates).toEqual(['2026-12-21', '2026-12-22']);
     const activityGroup = columns[0]!.groups[0]!;
     expect(activityGroup.duration).toBe('1h');
-    expect(activityGroup.entries[0]).toMatchObject({ kind: 'activity', todo: todo });
+    expect(activityGroup.entries[0]).toMatchObject({ kind: 'activity', todo });
     expect(columns[0]!.duration).toBe('1h');
   });
 

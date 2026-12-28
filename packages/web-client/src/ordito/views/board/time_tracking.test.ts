@@ -95,7 +95,9 @@ describe('applyTimeTrackingToggle', () => {
 
 describe('toggleTimeTrackingMutation', () => {
   it('PUTs the toggled todo and flips the active-ids cache optimistically', async () => {
-    const fetchMock = vi.fn(async () => jsonResponse(makeTodo('a')));
+    const fetchMock = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) =>
+      jsonResponse(makeTodo('a')),
+    );
     vi.stubGlobal('fetch', fetchMock);
     updateResource<string[]>(activeIdsKey(), () => []);
     const resource = toggleTimeTrackingMutation();
@@ -116,7 +118,7 @@ describe('toggleTimeTrackingMutation', () => {
   it('removes the id from the active-ids cache when stopping', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => jsonResponse(makeTodo('a'))),
+      vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => jsonResponse(makeTodo('a'))),
     );
     updateResource<string[]>(activeIdsKey(), () => ['a']);
     const resource = toggleTimeTrackingMutation();
@@ -130,7 +132,9 @@ describe('toggleTimeTrackingMutation', () => {
   it('rolls back the optimistic active-ids write on server failure', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => jsonResponse({ error: 'conflict' }, 409)),
+      vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) =>
+        jsonResponse({ error: 'conflict' }, 409),
+      ),
     );
     updateResource<string[]>(activeIdsKey(), () => []);
     const resource = toggleTimeTrackingMutation();
@@ -146,7 +150,7 @@ describe('toggleTimeTrackingMutation', () => {
   it('leaves the pre-run cache value untouched when no run happens', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => jsonResponse(makeTodo('a'))),
+      vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => jsonResponse(makeTodo('a'))),
     );
     updateResource<string[]>(activeIdsKey(), () => ['other']);
     const resource = toggleTimeTrackingMutation();

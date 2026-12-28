@@ -111,7 +111,7 @@ describe('expandActivities', () => {
 
 describe('activitiesResource', () => {
   it('fetches and expands overlapping todos under a stable key', async () => {
-    const fetchMock = vi.fn(async () =>
+    const fetchMock = vi.fn(async (_url: RequestInfo | URL) =>
       jsonResponse({
         todos: [makeTodo('a', { '2026-12-21T09:00:00.000Z': '2026-12-21T10:00:00.000Z' })],
       }),
