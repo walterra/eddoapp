@@ -13,13 +13,15 @@
 import {
   listResourceKeys,
   mutation,
-  resource,
+  peekResource,
   resourceKey,
   type Mutation,
   type Resource,
 } from '@orditojs/core';
 
-import type { Todo } from '@eddo/core-shared';
+import type { Activity, Todo } from '@eddo/core-shared';
+
+import { trackedResource } from './tracked_resource';
 
 import {
   apiRequest,
@@ -30,6 +32,9 @@ import {
 } from '../api/http';
 
 const RANGE_SEGMENT = 'byDueDate';
+
+/** Key segment of the per-window activity resources. */
+const ACTIVITY_SEGMENT = 'activities';
 
 // Canonical resource keys via ordito's resourceKey (fixed upstream in
 // @orditojs/core 0.8.1, walterra/ordito#66).
@@ -55,9 +60,19 @@ export function activeIdsKey(): string {
   return resourceKey('todos', 'active');
 }
 
+/**
+ * Serialized resource key for one expanded activity window.
+ *
+ * Activities derive from todos, so the key lives under the ["todos"] prefix
+ * the changes bridge invalidates.
+ */
+export function activityRangeKey(startKey: string, endKey: string, timeZone: string): string {
+  return resourceKey('todos', ACTIVITY_SEGMENT, startKey, endKey, timeZone);
+}
+
 /** Fetches todos due within a date range as a keyed resource. */
 export function todosInRange(start: string, end: string): Resource<Todo[]> {
-  return resource<Todo[]>(
+  return trackedResource<Todo[]>(
     async (signal) => {
       const query = `start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`;
       const response = await apiRequest<TodoRangeResponse>(`/api/todos?${query}`, { signal });
@@ -67,9 +82,27 @@ export function todosInRange(start: string, end: string): Resource<Todo[]> {
   );
 }
 
+/**
+ * Placeholder todos for a range: every cached todo from other date-range
+ * entries whose due date falls inside the range, deduplicated by id.
+ * Renders instantly while the exact range still loads.
+ *
+ * @param start range start (YYYY-MM-DD)
+ * @param end range end (YYYY-MM-DD)
+ * @return matching todos, or undefined when nothing cached matches
+ */
+export function placeholderTodosForRange(start: string, end: string): Todo[] | undefined {
+  const cached = listResourceKeys(['todos', RANGE_SEGMENT]).flatMap(
+    (key) => peekResource<Todo[]>(key) ?? [],
+  );
+  const matching = cached.filter((todo) => todo.due >= start && todo.due <= end);
+  const unique = [...new Map(matching.map((todo) => [todo._id, todo])).values()];
+  return unique.length > 0 ? unique : undefined;
+}
+
 /** Fetches distinct todo contexts as a keyed resource. */
 export function contextsResource(): Resource<string[]> {
-  return resource<string[]>(
+  return trackedResource<string[]>(
     async (signal) =>
       (await apiRequest<ContextsResponse>('/api/todos/contexts', { signal })).contexts,
     { key: contextsKey() },
@@ -78,7 +111,7 @@ export function contextsResource(): Resource<string[]> {
 
 /** Fetches distinct todo tags as a keyed resource. */
 export function tagsResource(): Resource<string[]> {
-  return resource<string[]>(
+  return trackedResource<string[]>(
     async (signal) => (await apiRequest<TagsResponse>('/api/todos/tags', { signal })).tags,
     { key: tagsKey() },
   );
@@ -86,7 +119,7 @@ export function tagsResource(): Resource<string[]> {
 
 /** Fetches ids of todos with a running time tracker as a keyed resource. */
 export function activeTodoIdsResource(): Resource<string[]> {
-  return resource<string[]>(
+  return trackedResource<string[]>(
     async (signal) =>
       (await apiRequest<ActiveTodoIdsResponse>('/api/todos/active', { signal })).ids,
     { key: activeIdsKey() },
@@ -99,7 +132,7 @@ interface OptimisticWriter {
 }
 
 /** Patches a todo inside every cached date-range entry that contains it. */
-function patchTodoInRanges(
+export function patchTodoInRanges(
   ctx: OptimisticWriter,
   todoId: string,
   patch: (todo: Todo) => Todo,
@@ -109,6 +142,53 @@ function patchTodoInRanges(
       previous?.map((todo) => (todo._id === todoId ? patch(todo) : todo)),
     );
   }
+}
+
+/** Checks whether a todo has a running (unended) time-tracker entry. */
+export function isTodoTimeTrackingActive(todo: Todo): boolean {
+  return !!(todo.active && Object.values(todo.active).some((value) => value === null));
+}
+
+/** Patches an updated todo into every cached activity window that shows it. */
+export function patchActivityInRanges(ctx: OptimisticWriter, updatedTodo: Todo): void {
+  for (const key of listResourceKeys(['todos', ACTIVITY_SEGMENT])) {
+    ctx.update<Activity[]>(key, (previous) =>
+      previous?.map((activity) =>
+        activity.id === updatedTodo._id ? { ...activity, doc: updatedTodo } : activity,
+      ),
+    );
+  }
+}
+
+/** Adds or removes a todo id from the cached active time-tracking ids. */
+export function patchActiveIdsForTodo(ctx: OptimisticWriter, updatedTodo: Todo): void {
+  ctx.update<string[]>(activeIdsKey(), (previous) => {
+    const current = previous ?? [];
+    const isNowActive = isTodoTimeTrackingActive(updatedTodo);
+    const wasActive = current.includes(updatedTodo._id);
+    if (isNowActive && !wasActive) return [...current, updatedTodo._id];
+    if (!isNowActive && wasActive) return current.filter((id) => id !== updatedTodo._id);
+    return previous;
+  });
+}
+
+/**
+ * Optimistically removes a todo from every cached surface: date ranges,
+ * activity windows, and the active time-tracking ids.
+ *
+ * @param ctx optimistic write context of the running mutation
+ * @param todoId id of the deleted todo
+ */
+export function removeTodoFromCachedTodos(ctx: OptimisticWriter, todoId: string): void {
+  for (const key of listResourceKeys(['todos', RANGE_SEGMENT])) {
+    ctx.update<Todo[]>(key, (previous) => previous?.filter((todo) => todo._id !== todoId));
+  }
+  for (const key of listResourceKeys(['todos', ACTIVITY_SEGMENT])) {
+    ctx.update<Activity[]>(key, (previous) =>
+      previous?.filter((activity) => activity.id !== todoId),
+    );
+  }
+  ctx.update<string[]>(activeIdsKey(), (previous) => previous?.filter((id) => id !== todoId));
 }
 
 /** Sends a full todo body to the update endpoint. */

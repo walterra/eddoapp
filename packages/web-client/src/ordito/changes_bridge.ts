@@ -4,7 +4,7 @@
  * Opens the /api/changes SSE feed via ordito's eventStream and invalidates
  * every cached resource whose key starts with the given prefix on each
  * change event. The React app's use_database_changes hook plays the same
- * role for react-query; this is the ordito-side equivalent.
+ * role for the React-facing cache; this is the ordito-side equivalent.
  */
 
 import { eventStream, invalidateResources, type EventStreamHandle } from '@orditojs/core';
