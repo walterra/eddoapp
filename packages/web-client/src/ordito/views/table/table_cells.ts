@@ -28,6 +28,10 @@ export interface RowRenderingContext {
   readonly manager: PopoverManager;
   /** Host edit callback; the action-menu item is hidden when absent. */
   readonly onEdit?: (todo: Todo) => void;
+  /** Display timezone for scheduled times; defaults to the system zone. */
+  readonly timeZone?: string;
+  /** Host dependency-graph drilldown; the menu item is hidden when absent. */
+  readonly onShowDependencies?: (todo: Todo) => void;
 }
 
 /** A widget factory rendering one interactive column's cell. */
@@ -103,7 +107,10 @@ const WIDGETS: Partial<Record<TableColumnId, WidgetFactory>> = {
   status: (controller, _columnId, row) => statusCell(controller, row),
   active: (controller, _columnId, row) => activeDurationCell(controller, row),
   link: (controller, _columnId, row) => linkCell(controller, row),
-  title: (controller, columnId, row) => withTodo(controller, columnId, row, editableTitleCell),
+  title: (controller, columnId, row, context) =>
+    withTodo(controller, columnId, row, (todo) =>
+      editableTitleCell(todo, context.timeZone !== undefined ? { timeZone: context.timeZone } : {}),
+    ),
   subtasks: (controller, columnId, row, context) =>
     withTodo(controller, columnId, row, (todo) => subtasksCell(controller, todo, context.manager)),
   tags: (controller, columnId, row, context) =>

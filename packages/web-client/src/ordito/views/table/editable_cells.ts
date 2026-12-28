@@ -1,7 +1,8 @@
 /**
- * Editable table cells: inline title and due-date editing.
+ * Editable table cells: inline title, scheduled-time and due-date editing.
  *
- * Mirrors components/todo_table_title_cell.tsx and
+ * Mirrors components/todo_table_title_cell.tsx (title text plus the
+ * scheduled-time prefix with its HH:mm editor) and
  * components/todo_table_editable_cells.tsx (DueDateCell): double-click
  * enters edit mode, Enter or blur saves, Escape cancels. Saves write
  * through the shared optimistic updateTodoMutation.
@@ -10,6 +11,8 @@
 import { computed, html, signal, type Signal, type TemplateResult } from '@orditojs/core';
 
 import type { Todo } from '@eddo/core-shared';
+
+import { formatScheduledTimeForTimeZone, getSystemTimeZone } from '@eddo/core-shared';
 
 import { updateTodoMutation } from '../../todo_resources';
 
@@ -91,15 +94,46 @@ function editKeys(save: () => Promise<void>, cancel: () => void): EditKeyBinding
   };
 }
 
+/** Options for {@link editableTitleCell}. */
+export interface TitleCellOptions {
+  /** Display timezone for the scheduled time; defaults to the system zone. */
+  readonly timeZone?: string;
+}
+
+/** The scheduled-time display of a todo, or undefined when unscheduled. */
+function formatScheduled(
+  todo: Todo,
+  timeZone: string,
+): { time: string; dayOffset: number; timeZone: string } | undefined {
+  if (todo.scheduledTime === null || todo.scheduledTime === undefined) return undefined;
+  return formatScheduledTimeForTimeZone(
+    todo.due,
+    todo.scheduledTime,
+    todo.scheduledTimeZone,
+    timeZone,
+  );
+}
+
 /**
  * Editable title cell.
  *
- * @param todo the todo whose title is edited
- * @return a template with display span and edit input
+ * Renders the scheduled-time prefix (when the todo carries one) next to
+ * the title; double-clicking the prefix edits the HH:mm scheduled time
+ * (saved as scheduledTime + scheduledTimeZone, mirroring the React
+ * TitleCell), double-clicking the title edits the title.
+ *
+ * @param todo the todo whose title/scheduled time is edited
+ * @param options optional display timezone; defaults to the system zone
+ * @return a template with display span and edit inputs
  */
-export function editableTitleCell(todo: Todo): TemplateResult {
+export function editableTitleCell(todo: Todo, options: TitleCellOptions = {}): TemplateResult {
+  const timeZone = options.timeZone ?? getSystemTimeZone();
   const state = createEditState(todo.title);
+  const timeState = createEditState('');
   const classes = modeClasses(state, 'table-cell cell-title');
+  const timeClasses = modeClasses(timeState, 'table-cell cell-title-time');
+  const scheduled = formatScheduled(todo, timeZone);
+
   const startEdit = (): void => {
     state.draft.set(todo.title);
     state.editing.set(true);
@@ -108,6 +142,15 @@ export function editableTitleCell(todo: Todo): TemplateResult {
     state.editing.set(false);
     state.draft.set(todo.title);
   };
+  const startScheduledEdit = (): void => {
+    timeState.draft.set(scheduled?.time ?? '');
+    timeState.editing.set(true);
+  };
+  const cancelScheduled = (): void => {
+    timeState.editing.set(false);
+    timeState.draft.set('');
+  };
+
   const save = createSave(
     todo,
     (value) => ({ title: value.trim() }),
@@ -117,14 +160,46 @@ export function editableTitleCell(todo: Todo): TemplateResult {
       return trimmed !== '' && trimmed !== todo.title;
     },
   );
+  const saveScheduled = createSave(
+    todo,
+    (value) => {
+      const normalized = value.trim() === '' ? null : value;
+      return { scheduledTime: normalized, scheduledTimeZone: normalized ? timeZone : null };
+    },
+    timeState,
+    (value) => value.trim() !== (scheduled?.time ?? null),
+  );
 
-  return html`<span class=${classes.display} ondblclick=${startEdit}> ${todo.title} </span>
+  const prefix = scheduled
+    ? html`<span
+        class="table-scheduled-time"
+        title=${`Scheduled in ${scheduled.timeZone}`}
+        ondblclick=${(event: MouseEvent): void => {
+          event.stopPropagation();
+          startScheduledEdit();
+        }}
+      >
+        ${scheduled.time}${scheduled.dayOffset > 0 ? ' +1d' : scheduled.dayOffset < 0 ? ' -1d' : ''}
+      </span>`
+    : '';
+
+  return html`<span class=${classes.display} ondblclick=${startEdit}>
+      ${prefix} ${todo.title}
+    </span>
     <input
       type="text"
       class=${classes.edit}
       value=${state.draft}
       onblur=${() => void save()}
       onkeydown=${editKeys(save, cancel).onkeydown}
+    />
+    <input
+      type="time"
+      class=${timeClasses.edit}
+      aria-label="Scheduled time"
+      value=${timeState.draft}
+      onblur=${() => void saveScheduled()}
+      onkeydown=${editKeys(saveScheduled, cancelScheduled).onkeydown}
     />`;
 }
 

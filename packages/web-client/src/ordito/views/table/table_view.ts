@@ -46,6 +46,10 @@ export interface TableViewOptions {
   readonly popoverManager?: PopoverManager;
   /** Host edit callback; the action-menu item is hidden when absent. */
   readonly onEdit?: (todo: Todo) => void;
+  /** Display timezone for scheduled times; defaults to the system zone. */
+  readonly timeZone?: string;
+  /** Host dependency-graph drilldown; the menu item is hidden when absent. */
+  readonly onShowDependencies?: (todo: Todo) => void;
 }
 
 /** A scroll-driven viewport plus its wiring handle. */
@@ -186,6 +190,8 @@ export function todoTableView(options: TableViewOptions): TemplateResult {
   const rowContext: RowRenderingContext = {
     manager,
     ...(options.onEdit ? { onEdit: options.onEdit } : {}),
+    ...(options.timeZone !== undefined ? { timeZone: options.timeZone } : {}),
+    ...(options.onShowDependencies ? { onShowDependencies: options.onShowDependencies } : {}),
   };
   const statusText = computed(() => statusMessage(controller));
   const retryClass = computed(() =>
@@ -225,6 +231,10 @@ export interface MountTodoTableOptions {
   readonly overscan?: number;
   /** Host edit callback; the action-menu item is hidden when absent. */
   readonly onEdit?: (todo: Todo) => void;
+  /** Display timezone for scheduled times; defaults to the system zone. */
+  readonly timeZone?: string;
+  /** Host dependency-graph drilldown; the menu item is hidden when absent. */
+  readonly onShowDependencies?: (todo: Todo) => void;
 }
 
 /**
@@ -248,6 +258,10 @@ export function mountTodoTable(el: Element, options: MountTodoTableOptions): () 
     popoverManager: manager,
     ...(options.overscan !== undefined ? { overscan: options.overscan } : {}),
     ...(options.onEdit ? { onEdit: options.onEdit } : {}),
+    ...(options.timeZone !== undefined ? { timeZone: options.timeZone } : {}),
+    ...(options.onShowDependencies
+      ? { onShowDependencies: options.onShowDependencies }
+      : {}),
   });
   const disposeTemplate = mount(result, el);
   const scrollEl = el.querySelector('.table-scroll');
