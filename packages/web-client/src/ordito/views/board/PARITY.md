@@ -27,7 +27,7 @@ every edge React feature.
 ## Parity gaps
 
 - **No drag-and-drop** between columns or dates.
-- **No time tracking start/stop** UI on cards; the card only *shows* a running
+- **No time tracking start/stop** UI on cards; the card only _shows_ a running
   tracker (the React `TodoListElement` starts/stops trackers inline).
 - **No activity items**: the React board merges `Activity` records with todos
   (activity-only rows, per-date and per-context durations). The ordito board

@@ -5,16 +5,16 @@ and `packages/web-client/src/components/chat/` runtime) to ordito primitives.
 
 ## What was ported
 
-| React source | ordito replacement |
-| --- | --- |
-| `use_chat_api.ts` `streamPrompt` (manual SSE reader) | `assistant_stream.ts`: core `stream()` + `createSSEParser` transform; text deltas accumulate into `stream.text()` |
-| `use_chat_api.ts` `useSendPrompt` state machine | core `stream()` status channel (`idle → pending → streaming → done \| errored`) |
-| `chat_runtime_provider.tsx` event handling | `assistant_panel_view.ts` `createPanelState`: `message_end` commits assistant/toolResult messages, `error` events raise the failure notice |
-| assistant-ui `Thread` + message rendering | chat kit `messageList` with committed entries reconciled by id |
-| assistant-ui composer | chat kit `composer` (Enter sends, pending disables) |
-| "running" spinner / stop button | chat kit `streamingIndicator` with Cancel (aborts locally + `POST .../abort`, mirroring `useSendPrompt.abort`) |
-| `tool_renderers.tsx` (assistant-ui tool UI) | chat kit `toolCard` per `toolCall` content block, resolved by the matching `toolResult` message |
-| streaming markdown | `createChatMarkdownRenderer()` for the live tail; `markdownView()` for committed messages |
+| React source                                         | ordito replacement                                                                                                                         |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `use_chat_api.ts` `streamPrompt` (manual SSE reader) | `assistant_stream.ts`: core `stream()` + `createSSEParser` transform; text deltas accumulate into `stream.text()`                          |
+| `use_chat_api.ts` `useSendPrompt` state machine      | core `stream()` status channel (`idle → pending → streaming → done \| errored`)                                                            |
+| `chat_runtime_provider.tsx` event handling           | `assistant_panel_view.ts` `createPanelState`: `message_end` commits assistant/toolResult messages, `error` events raise the failure notice |
+| assistant-ui `Thread` + message rendering            | chat kit `messageList` with committed entries reconciled by id                                                                             |
+| assistant-ui composer                                | chat kit `composer` (Enter sends, pending disables)                                                                                        |
+| "running" spinner / stop button                      | chat kit `streamingIndicator` with Cancel (aborts locally + `POST .../abort`, mirroring `useSendPrompt.abort`)                             |
+| `tool_renderers.tsx` (assistant-ui tool UI)          | chat kit `toolCard` per `toolCall` content block, resolved by the matching `toolResult` message                                            |
+| streaming markdown                                   | `createChatMarkdownRenderer()` for the live tail; `markdownView()` for committed messages                                                  |
 
 Thread state follows core's conversation-state recipe (`@orditojs/core`
 `src/stream/stream.ts` module docs): optimistic user append, keyed commit

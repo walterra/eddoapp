@@ -196,11 +196,12 @@ describe('createTodoTableController', () => {
     await settle();
 
     expect(controller.filteredCount.peek()).toBe(3);
-    expect(controller.grid.peek().rows.peek().map((row) => row.title)).toEqual([
-      'beta',
-      'alpha',
-      'gamma',
-    ]);
+    expect(
+      controller.grid
+        .peek()
+        .rows.peek()
+        .map((row) => row.title),
+    ).toEqual(['beta', 'alpha', 'gamma']);
     expect(controller.windowed.count()).toBe(3);
     controller.dispose();
   });
@@ -228,9 +229,7 @@ describe('createTodoTableController', () => {
   });
 
   it('rebuilds the grid on invalidation, preserving the sort', async () => {
-    const renamed = TODOS.map((todo) =>
-      todo._id === 'a' ? { ...todo, title: 'AAA' } : todo,
-    );
+    const renamed = TODOS.map((todo) => (todo._id === 'a' ? { ...todo, title: 'AAA' } : todo));
     let response = TODOS;
     vi.stubGlobal(
       'fetch',
@@ -246,7 +245,10 @@ describe('createTodoTableController', () => {
     await controller.refresh();
     await settle();
 
-    const titles = controller.grid.peek().rows.peek().map((row) => row.title);
+    const titles = controller.grid
+      .peek()
+      .rows.peek()
+      .map((row) => row.title);
     expect(titles).toEqual(['AAA', 'alpha', 'gamma']);
     expect(controller.grid.peek().sortState.peek()).toEqual({
       column: 'title',
