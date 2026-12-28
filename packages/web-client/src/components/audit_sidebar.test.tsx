@@ -1,5 +1,4 @@
 import { type Todo } from '@eddo/core-client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -63,23 +62,12 @@ vi.mock('../hooks/use_auth', () => ({
   })),
 }));
 
-const createTestQueryClient = () =>
-  new QueryClient({
-    defaultOptions: {
-      queries: { retry: false },
-    },
-  });
-
-const renderWithProviders = (ui: React.ReactElement) => {
-  const queryClient = createTestQueryClient();
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <HighlightProvider>
-        <TodoFlyoutProvider>{ui}</TodoFlyoutProvider>
-      </HighlightProvider>
-    </QueryClientProvider>,
+const renderWithProviders = (ui: React.ReactElement) =>
+  render(
+    <HighlightProvider>
+      <TodoFlyoutProvider>{ui}</TodoFlyoutProvider>
+    </HighlightProvider>,
   );
-};
 
 describe('AuditSidebar', () => {
   beforeEach(() => {

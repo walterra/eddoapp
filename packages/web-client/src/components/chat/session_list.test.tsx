@@ -3,7 +3,6 @@
  */
 
 import type { ChatSession } from '@eddo/core-shared';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -21,20 +20,9 @@ import { useChatSessions } from '../../hooks/use_chat_api';
 
 const mockUseChatSessions = vi.mocked(useChatSessions);
 
-/** Create a test query client */
-function createTestQueryClient(): QueryClient {
-  return new QueryClient({
-    defaultOptions: {
-      queries: { retry: false },
-      mutations: { retry: false },
-    },
-  });
-}
-
 /** Wrapper component for tests */
 function TestWrapper({ children }: { children: React.ReactNode }) {
-  const queryClient = createTestQueryClient();
-  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  return <>{children}</>;
 }
 
 /** Create mock session */

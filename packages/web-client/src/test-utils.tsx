@@ -1,6 +1,5 @@
 // Test utilities for React component testing against the server REST API
 import type { TodoAlpha4 } from '@eddo/core-client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type RenderOptions, render } from '@testing-library/react';
 import { type ReactElement, type ReactNode } from 'react';
 
@@ -35,29 +34,14 @@ export const createTestTodo = (
   };
 };
 
-/** Creates an isolated QueryClient per test to avoid state leakage */
-const createTestQueryClient = (): QueryClient =>
-  new QueryClient({
-    defaultOptions: {
-      queries: {
-        retry: false, // Disable retries in tests
-        gcTime: Infinity,
-      },
-    },
-  });
-
-// Test wrapper component that provides auth, changes stream and QueryClient
+/** Test wrapper component that provides auth, changes stream and flyout */
 export const TestWrapper = ({ children }: { children: ReactNode }) => {
-  const queryClient = createTestQueryClient();
-
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <DatabaseChangesProvider>
-          <TodoFlyoutProvider>{children}</TodoFlyoutProvider>
-        </DatabaseChangesProvider>
-      </AuthProvider>
-    </QueryClientProvider>
+    <AuthProvider>
+      <DatabaseChangesProvider>
+        <TodoFlyoutProvider>{children}</TodoFlyoutProvider>
+      </DatabaseChangesProvider>
+    </AuthProvider>
   );
 };
 

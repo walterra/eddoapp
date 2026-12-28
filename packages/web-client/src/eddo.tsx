@@ -1,7 +1,5 @@
 import { effect, effectScope } from '@orditojs/core';
-import { QueryClientProvider } from '@tanstack/react-query';
-import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 
 import { type ViewMode } from '@eddo/core-shared';
 
@@ -12,7 +10,6 @@ import { Register } from './components/register';
 import type { CompletionStatus } from './components/status_filter';
 import type { TimeRange } from './components/time_range_filter';
 import type { TimeTrackingStatus } from './components/time_tracking_filter';
-import { createQueryClient } from './config/query_client';
 import { AuthProvider, useAuth } from './hooks/use_auth';
 import { DatabaseChangesProvider } from './hooks/use_database_changes';
 import { HighlightProvider } from './hooks/use_highlight_context';
@@ -20,6 +17,7 @@ import { usePreferencesStream } from './hooks/use_preferences_stream';
 import { initializeTheme } from './hooks/use_theme';
 import { TodoFlyoutProvider } from './hooks/use_todo_flyout';
 import { UserTimeZoneProvider } from './hooks/use_user_timezone';
+import { resetOrditoCaches } from './ordito/cache_reset';
 import { mountOrditoIslands } from './ordito/shell/ordito_islands';
 import { filterBar } from './ordito/views/filter_bar/filter_bar_state';
 import { mountFilterBar } from './ordito/views/filter_bar/filter_bar_view';
@@ -233,20 +231,21 @@ function AuthenticatedApp({
 function EddoContent() {
   const { username, isAuthenticated, authenticate, register, logout, isAuthenticating } = useAuth();
 
-  // Recreate queryClient when username changes to clear cache between users
-  const queryClient = useMemo(() => createQueryClient(), [username]);
+  // Clear the ordito resource cache when the user changes (and on mount) so
+  // each user starts with an empty cache; replaces per-user QueryClient
+  // recreation.
+  useEffect(() => {
+    resetOrditoCaches();
+  }, [username]);
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthenticatedApp
-        authenticate={authenticate}
-        isAuthenticated={isAuthenticated}
-        isAuthenticating={isAuthenticating}
-        logout={logout}
-        register={register}
-      />
-      <ReactQueryDevtools buttonPosition="bottom-left" initialIsOpen={false} />
-    </QueryClientProvider>
+    <AuthenticatedApp
+      authenticate={authenticate}
+      isAuthenticated={isAuthenticated}
+      isAuthenticating={isAuthenticating}
+      logout={logout}
+      register={register}
+    />
   );
 }
 

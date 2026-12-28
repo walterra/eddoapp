@@ -1,5 +1,4 @@
 import { type Todo } from '@eddo/core-client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom';
 import { act, render, screen } from '@testing-library/react';
 import { type FC, type ReactNode } from 'react';
@@ -17,25 +16,13 @@ vi.mock('./todo_flyout', () => ({
 
 const fetchMock = vi.fn();
 
-const createTestQueryClient = () =>
-  new QueryClient({
-    defaultOptions: {
-      queries: { retry: false },
-    },
-  });
-
 interface TestWrapperProps {
   children: ReactNode;
 }
 
-const TestWrapper: FC<TestWrapperProps> = ({ children }) => {
-  const queryClient = createTestQueryClient();
-  return (
-    <QueryClientProvider client={queryClient}>
-      <TodoFlyoutProvider>{children}</TodoFlyoutProvider>
-    </QueryClientProvider>
-  );
-};
+const TestWrapper: FC<TestWrapperProps> = ({ children }) => (
+  <TodoFlyoutProvider>{children}</TodoFlyoutProvider>
+);
 
 /** Test component to trigger openTodo */
 const OpenTodoTrigger: FC<{ todo: Todo }> = ({ todo }) => {
