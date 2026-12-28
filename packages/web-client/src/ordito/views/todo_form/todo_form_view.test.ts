@@ -1,8 +1,9 @@
 /**
  * Tests for the ordito add-todo form view: typing drives the form state,
- * submit posts the expected alpha4 body, and server field errors render
- * per field.
+ * submit posts the expected alpha4 body, server field errors render per
+ * field, and the tags field filters suggestions from the tags resource.
  */
+import { clearResourceCache } from '@orditojs/core';
 import { render, settle, userEvent, waitFor } from '@orditojs/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -82,8 +83,7 @@ function errorIn(container: Element, label: string): string {
   return fieldWrapper(container, label).querySelector('.oc-field__error')?.textContent ?? '';
 }
 
-/**
- * Submits via requestSubmit: jsdom does not produce the implicit-submission
+/** Submits via requestSubmit: jsdom does not produce the implicit-submission
  * submit event from a plain button click, but requestSubmit fires the same
  * cancelable submit event a real submit produces.
  */
@@ -95,21 +95,48 @@ function submitForm(container: Element): void {
   form.requestSubmit();
 }
 
+function pressKey(input: HTMLInputElement, key: string): void {
+  input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+}
+
 function addTag(container: Element, tag: string): void {
   const input = container.querySelector('input[aria-label="Add tag"]') as HTMLInputElement;
   userEvent.type(input, tag);
-  input.dispatchEvent(
-    new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
-  );
+  pressKey(input, 'Enter');
+}
+
+/** The create POST call among all fetch calls (tags GETs come along too). */
+function postCall(fetchMock: ReturnType<typeof vi.fn>): [string, RequestInit] {
+  const calls = fetchMock.mock.calls as unknown as Array<[string, RequestInit]>;
+  const post = calls.find(([, init]) => init.method === 'POST');
+  expect(post).toBeDefined();
+  return post!;
+}
+
+/** Count of create POST calls (tags-resource GETs mount automatically). */
+function postCallCount(fetchMock: ReturnType<typeof vi.fn>): number {
+  return (fetchMock.mock.calls as unknown as Array<[string, RequestInit]>).filter(
+    ([, init]) => init.method === 'POST',
+  ).length;
 }
 
 function postedBody(fetchMock: ReturnType<typeof vi.fn>): Record<string, unknown> {
-  const calls = fetchMock.mock.calls as unknown as Array<[string, RequestInit]>;
-  return JSON.parse(String(calls[0][1].body)) as Record<string, unknown>;
+  return JSON.parse(String(postCall(fetchMock)[1].body)) as Record<string, unknown>;
+}
+
+/** Fetch stub: tags GET serves `tags`, everything else the created todo. */
+function stubApi(tags: string[], created = makeCreatedTodo()): ReturnType<typeof vi.fn> {
+  return vi.fn(async (url: string) => {
+    if (url.includes('/api/todos/tags')) {
+      return jsonResponse({ tags });
+    }
+    return jsonResponse(created, 201);
+  });
 }
 
 beforeEach(() => {
   vi.stubGlobal('localStorage', localStorageMock);
+  clearResourceCache();
 });
 
 afterEach(() => {
@@ -136,10 +163,7 @@ describe('todoFormView submit flow', () => {
     );
 
     submitForm(view.container);
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-
-    const calls = fetchMock.mock.calls as unknown as Array<[string, RequestInit]>;
-    expect(calls[0][0]).toBe('/api/todos');
+    await waitFor(() => expect(postCall(fetchMock)).toBeDefined());
     expect(postedBody(fetchMock)).toEqual({
       active: {},
       completed: null,
@@ -167,11 +191,23 @@ describe('todoFormView submit flow', () => {
     const view = mountForm();
     userEvent.type(inputIn(view.container, 'Title'), 'Buy milk');
     submitForm(view.container);
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(postCall(fetchMock)).toBeDefined());
 
     const body = postedBody(fetchMock);
     expect(body.context).toBe('private');
     expect(body.due).toBe(formatDateInTimeZone(new Date(), getSystemTimeZone()));
+  });
+
+  it('uses the provided timezone for the due default', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(makeCreatedTodo(), 201));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const view = mountForm({ timeZone: 'Europe/Berlin' });
+    userEvent.type(inputIn(view.container, 'Title'), 'Buy milk');
+    submitForm(view.container);
+    await waitFor(() => expect(postCall(fetchMock)).toBeDefined());
+
+    expect(postedBody(fetchMock).due).toBe(formatDateInTimeZone(new Date(), 'Europe/Berlin'));
   });
 
   it('extracts a scheduled time from an HH:mm title prefix', async () => {
@@ -182,7 +218,7 @@ describe('todoFormView submit flow', () => {
     const view = mountForm();
     userEvent.type(inputIn(view.container, 'Title'), '9:30 Standup');
     submitForm(view.container);
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(postCall(fetchMock)).toBeDefined());
 
     const body = postedBody(fetchMock);
     expect(body.title).toBe('Standup');
@@ -198,7 +234,7 @@ describe('todoFormView submit flow', () => {
     submitForm(view.container);
     await settle();
 
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(postCallCount(fetchMock)).toBe(0);
     expect(errorIn(view.container, 'Title')).not.toBe('');
   });
 
@@ -212,7 +248,7 @@ describe('todoFormView submit flow', () => {
     submitForm(view.container);
     await settle();
 
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(postCallCount(fetchMock)).toBe(0);
     expect(errorIn(view.container, 'Due date')).toBe('Use YYYY-MM-DD format.');
   });
 
@@ -231,8 +267,55 @@ describe('todoFormView submit flow', () => {
     const view = mountForm();
     userEvent.type(inputIn(view.container, 'Title'), 'Buy milk');
     submitForm(view.container);
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(postCall(fetchMock)).toBeDefined());
     await waitFor(() => expect(errorIn(view.container, 'Title')).toBe('Title is required.'));
+  });
+});
+
+describe('todoFormView link and parent fields', () => {
+  it('posts a filled link and parentId', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(makeCreatedTodo(), 201));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const view = mountForm();
+    userEvent.type(inputIn(view.container, 'Title'), 'Buy milk');
+    userEvent.type(inputIn(view.container, 'Link'), 'https://example.dev/todo');
+    userEvent.type(inputIn(view.container, 'Parent ID'), 'p1');
+    submitForm(view.container);
+    await waitFor(() => expect(postCall(fetchMock)).toBeDefined());
+
+    const body = postedBody(fetchMock);
+    expect(body.link).toBe('https://example.dev/todo');
+    expect(body.parentId).toBe('p1');
+  });
+
+  it('nulls empty link and parentId', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(makeCreatedTodo(), 201));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const view = mountForm();
+    userEvent.type(inputIn(view.container, 'Title'), 'Buy milk');
+    submitForm(view.container);
+    await waitFor(() => expect(postCall(fetchMock)).toBeDefined());
+
+    const body = postedBody(fetchMock);
+    expect(body.link).toBeNull();
+    expect(body.parentId).toBeNull();
+  });
+
+  it('hides the parent field and posts the fixed parent for subtasks', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(makeCreatedTodo(), 201));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const view = mountForm({ parentTodo: { _id: 'p1', context: 'work' } });
+    expect(() => inputIn(view.container, 'Parent ID')).toThrowError();
+    userEvent.type(inputIn(view.container, 'Title'), 'Subtask');
+    submitForm(view.container);
+    await waitFor(() => expect(postCall(fetchMock)).toBeDefined());
+
+    const body = postedBody(fetchMock);
+    expect(body.context).toBe('work');
+    expect(body.parentId).toBe('p1');
   });
 });
 
@@ -258,6 +341,81 @@ describe('todoFormView tags field', () => {
     await settle();
 
     expect(input.value).toBe('');
+  });
+});
+
+describe('todoFormView tag suggestions', () => {
+  function tagInput(view: { container: Element }): HTMLInputElement {
+    return view.container.querySelector('input[aria-label="Add tag"]') as HTMLInputElement;
+  }
+
+  function suggestionRows(view: { container: Element }): HTMLButtonElement[] {
+    return Array.from(view.container.querySelectorAll('.oc-tag-suggestion'));
+  }
+
+  it('filters suggestions from the tags resource and adds one on click', async () => {
+    vi.stubGlobal('fetch', stubApi(['urgent', 'urgent-care', 'home']));
+    const view = mountForm();
+
+    userEvent.type(tagInput(view), 'urgent');
+    await waitFor(() => expect(suggestionRows(view)).toHaveLength(2));
+
+    suggestionRows(view)[0].click();
+    await settle();
+
+    const chips = view.container.querySelectorAll('.oc-tag');
+    expect(chips).toHaveLength(1);
+    expect(chips[0].textContent).toContain('urgent');
+    expect(tagInput(view).value).toBe('');
+    // Empty entry matches every remaining tag: 'urgent' was added, so
+    // 'urgent-care' and 'home' stay as suggestions, in source order.
+    expect(suggestionRows(view).map((row) => row.textContent?.trim())).toEqual([
+      'urgent-care',
+      'home',
+    ]);
+  });
+
+  it('selects a suggestion with ArrowDown and adds it with Enter', async () => {
+    vi.stubGlobal('fetch', stubApi(['urgent', 'urgent-care']));
+    const view = mountForm();
+    const input = tagInput(view);
+
+    userEvent.type(input, 'urgent');
+    await waitFor(() => expect(suggestionRows(view)).toHaveLength(2));
+
+    pressKey(input, 'ArrowDown');
+    await settle();
+    expect(suggestionRows(view)[0].getAttribute('aria-selected')).toBe('true');
+
+    pressKey(input, 'Enter');
+    await settle();
+    expect(view.container.querySelectorAll('.oc-tag')).toHaveLength(1);
+    expect(input.value).toBe('');
+  });
+
+  it('hides the suggestion list on Escape', async () => {
+    vi.stubGlobal('fetch', stubApi(['urgent']));
+    const view = mountForm();
+    const input = tagInput(view);
+
+    userEvent.type(input, 'urgent');
+    await waitFor(() => expect(suggestionRows(view)).toHaveLength(1));
+
+    pressKey(input, 'Escape');
+    await settle();
+    const list = view.container.querySelector('.oc-tag-suggestions') as HTMLElement;
+    expect(list.hidden).toBe(true);
+  });
+
+  it('removes the last chip on Backspace with an empty entry', async () => {
+    vi.stubGlobal('fetch', vi.fn());
+    const view = mountForm();
+    addTag(view.container, 'urgent');
+    await settle();
+
+    pressKey(tagInput(view), 'Backspace');
+    await settle();
+    expect(view.container.querySelectorAll('.oc-tag')).toHaveLength(0);
   });
 });
 

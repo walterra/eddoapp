@@ -3,10 +3,10 @@
  *
  * Component factory over `createForm`: scalar fields bind through
  * `@orditojs/ui-components`' `field()`, the tags array field renders as
- * chips with an Enter-to-add entry input, and submit runs the create
+ * chips with suggestions (`tag_entry.ts`), and submit runs the create
  * mutation with server field errors applied through `applyServerErrors`.
  * Ported from the React add_todo_popover_* components; see PARITY.md for
- * the gaps (attachments, image paste, popover positioning, tag suggestions).
+ * the remaining gaps.
  */
 
 import {
@@ -22,7 +22,9 @@ import { button, field } from '@orditojs/ui-components';
 import type { Todo } from '@eddo/core-shared';
 
 import { CONTEXT_DEFAULT } from '../../../constants';
+import { tagsResource } from '../../todo_resources';
 
+import { tagsField, type TagEntryDeps } from './tag_entry';
 import { createTodoMutation, TodoCreateError } from './todo_form_api';
 import { parseTodoForm, todoFormSchema, type TodoFormValues } from './todo_form_schema';
 
@@ -34,6 +36,17 @@ export interface TodoFormViewOptions {
   onCancel?: () => void;
   /** Submit button label. Defaults to 'Add'. */
   submitLabel?: string;
+  /**
+   * IANA timezone for the due-date default and the scheduled-time zone —
+   * the ordito stand-in for the React `useUserTimeZone` context. The
+   * caller (shell) supplies it from the user profile.
+   */
+  timeZone?: string;
+  /**
+   * Fixed parent todo (subtask creation): its context seeds the context
+   * default, its id becomes the parentId, and the Parent ID field hides.
+   */
+  parentTodo?: { _id: string; context?: string };
 }
 
 /** Handles the component collects for tests and callers. */
@@ -50,61 +63,20 @@ interface TodoFormHandleCollector {
   ): void;
 }
 
-/** Scalar item of the tags array field (the core barrel omits the exported type). */
-interface TagItemApi {
-  readonly value: () => string | undefined;
-}
-
-/** The tags array field API, inferred from the form type. */
-type TagsFieldApi = NonNullable<FormApi<TodoFormValues>['fields']['tags']>;
-
-/** One tag chip: its value plus a remove button. */
-function tagChip(item: TagItemApi, index: number, tags: TagsFieldApi): TemplateResult {
-  const value = computed(() => item.value() ?? '');
-  return html`<span class="oc-tag">
-    ${value}
-    ${button({
-      children: '×',
-      class: 'oc-tag__remove',
-      onclick: () => tags.removeAt(index),
-    })}
-  </span>`;
-}
-
-/** Chips row for the tags field; re-renders on addItem/removeAt. */
-function tagChips(tags: TagsFieldApi): TemplateResult {
-  const chips = computed(() => tags.items().map((item, index) => tagChip(item, index, tags)));
-  return html`<div class="oc-tag-row">${chips}</div>`;
-}
-
-/** Enter-to-add entry input for the tags field. */
-function tagEntry(tags: TagsFieldApi): TemplateResult {
-  const onKeydown = (event: KeyboardEvent): void => {
-    if (event.key !== 'Enter') return;
-    event.preventDefault();
-    const input = event.target as HTMLInputElement;
-    const tag = input.value.trim();
-    if (tag !== '') tags.addItem(tag);
-    input.value = '';
+/**
+ * Suggestion deps fed from the shared tags resource: tracked read for the
+ * filter, lazy refresh when nothing is cached yet (ordito resources fetch
+ * on demand — the React useTags query fired on mount).
+ */
+function createTagDeps(): TagEntryDeps {
+  const tags = tagsResource();
+  return {
+    suggestions: () => tags().data ?? [],
+    ensureSuggestions: () => {
+      const state = tags.peek();
+      if (state.data === undefined || state.status === 'errored') void tags.refresh();
+    },
   };
-  return html`<input
-    class="oc-field__input"
-    aria-label="Add tag"
-    placeholder="tags"
-    onkeydown=${onKeydown}
-  />`;
-}
-
-/** The tags field: label, chips, entry input and the array error channel. */
-function tagsField(form: FormApi<TodoFormValues>): TemplateResult {
-  const tags = form.fields.tags!;
-  const errorText = computed(() => tags.error() ?? '');
-  const invalid = computed(() => (tags.error() === undefined ? undefined : 'true'));
-  return html`<div class="oc-field">
-    <label class="oc-field__label">Tags</label>
-    ${tagChips(tags)} ${tagEntry(tags)}
-    <span class="oc-field__error" aria-invalid="${invalid}" role="alert">${errorText}</span>
-  </div>`;
 }
 
 /** Guard + submit flow: validate, mutate, apply server errors, reset on success. */
@@ -113,6 +85,10 @@ function createSubmitHandler(
   formError: (message: string | undefined) => void,
   options: TodoFormViewOptions,
 ): (event: Event) => Promise<void> {
+  const mutation = createTodoMutation({
+    timeZone: options.timeZone,
+    parentTodo: options.parentTodo,
+  });
   let submitting = false;
   return async (event: Event): Promise<void> => {
     event.preventDefault();
@@ -120,7 +96,7 @@ function createSubmitHandler(
     if (!(await form.validateAll())) return;
     submitting = true;
     try {
-      const created = await createTodoMutation().run(form.values());
+      const created = await mutation.run(form.values());
       form.reset();
       formError(undefined);
       options.onSuccess?.(created);
@@ -146,10 +122,23 @@ function reportFailure(
   formError(err instanceof Error ? err.message : 'Failed to create todo.');
 }
 
+/** Link + Parent ID fields; the Parent ID input hides for a fixed parent. */
+function linkAndParentFields(
+  form: FormApi<TodoFormValues>,
+  hasFixedParent: boolean,
+): TemplateResult {
+  const parentField = hasFixedParent
+    ? ''
+    : field({ form, name: 'parentId', label: 'Parent ID', placeholder: 'parent id (optional)' });
+  return html`<div class="oc-todo-form__row">
+    ${field({ form, name: 'link', label: 'Link', placeholder: 'url (optional)' })} ${parentField}
+  </div>`;
+}
+
 /**
  * The add-todo form component factory.
  *
- * @param options success/cancel callbacks and the submit label
+ * @param options success/cancel callbacks, submit label, timezone and parent
  * @return component: takes the render handle collector, returns the form template
  */
 export function todoFormView(
@@ -174,8 +163,9 @@ export function todoFormView(
         ${field({ form, name: 'context', label: 'Context', placeholder: CONTEXT_DEFAULT })}
         ${field({ form, name: 'due', label: 'Due date', placeholder: 'YYYY-MM-DD' })}
       </div>
-      ${tagsField(form)}
+      ${tagsField(form, createTagDeps())}
       ${field({ form, name: 'repeat', label: 'Repeat every (days)', placeholder: 'optional' })}
+      ${linkAndParentFields(form, options.parentTodo !== undefined)}
       ${field({ form, name: 'description', label: 'Description', type: 'textarea' })}
       <p class="oc-todo-form__error" role="alert">${banner}</p>
       <div class="oc-todo-form__actions">
