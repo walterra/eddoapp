@@ -2,7 +2,6 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TodosView, type TodosViewProps } from './todos_view';
 
-const fixture = vi.hoisted(() => ({ assistant: vi.fn() }));
 vi.mock('../ordito/views/audit/audit_sidebar', () => ({
   mountAuditSidebar: (slot: HTMLElement) => {
     slot.textContent = 'Activity sidebar';
@@ -17,15 +16,29 @@ vi.mock('../ordito/views/chat/mount_chat_sidebar', () => ({
     return () => undefined;
   },
 }));
-vi.mock('./assistant/assistant_sidebar', () => ({
-  AssistantSidebar: () => {
-    fixture.assistant();
-    return <div>Shared assistant panel</div>;
-  },
-}));
-afterEach(() => {
+vi.mock('../ordito/views/durable_sidebar/durable_sidebar', async () => {
+  const { effect } = await import('@orditojs/core');
+  const { durableSidebar } = await import('../ordito/views/durable_sidebar/durable_sidebar_state');
+  return {
+    // Mirrors the real bridge: renders nothing while the singleton is closed.
+    mountDurableSidebar: (slot: HTMLElement) => {
+      slot.textContent = '';
+      const stop = effect(() => {
+        slot.textContent = durableSidebar.open() ? 'Shared assistant panel' : '';
+      });
+      return () => {
+        stop.dispose();
+        slot.textContent = '';
+      };
+    },
+  };
+});
+
+afterEach(async () => {
   cleanup();
   vi.clearAllMocks();
+  const { durableSidebar } = await import('../ordito/views/durable_sidebar/durable_sidebar_state');
+  durableSidebar.close();
 });
 
 function props(): TodosViewProps {
@@ -36,7 +49,6 @@ function props(): TodosViewProps {
     onShowChat: vi.fn(),
     onShowProfile: vi.fn(),
     activitySidebar: { isOpen: true, toggle: vi.fn(), setOpen: vi.fn() },
-    assistantSidebar: { isOpen: false, toggle: vi.fn(), close: vi.fn() },
     chatSidebar: {
       isOpen: false,
       selectedSessionId: null,
@@ -53,27 +65,22 @@ function props(): TodosViewProps {
 describe('main app assistant sidebar integration', () => {
   it('keeps assistant visibility separate from activity and sandbox controls', async () => {
     const options = props();
-    const view = render(<TodosView {...options} />);
+    render(<TodosView {...options} />);
     const toggle = screen.getByRole('button', { name: 'Show assistant' });
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(fixture.assistant).not.toHaveBeenCalled();
+    expect(screen.queryByText('Shared assistant panel')).toBeNull();
     fireEvent.click(toggle);
-    expect(options.assistantSidebar.toggle).toHaveBeenCalledOnce();
-    expect(options.onShowChat).not.toHaveBeenCalled();
-    expect(options.activitySidebar.toggle).not.toHaveBeenCalled();
-    view.rerender(
-      <TodosView
-        {...options}
-        assistantSidebar={{ ...options.assistantSidebar, isOpen: true }}
-        chatSidebar={{ ...options.chatSidebar, isOpen: true }}
-      />,
-    );
-    expect(await screen.findByText('Shared assistant panel')).toBeTruthy();
-    expect(screen.getByText('Activity sidebar')).toBeTruthy();
-    expect(await screen.findByText('Chat sidebar')).toBeTruthy();
-    expect(screen.getByText('Todos stay mounted')).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Hide assistant' }).getAttribute('aria-expanded'),
     ).toBe('true');
+    expect(await screen.findByText('Shared assistant panel')).toBeTruthy();
+    expect(screen.getByText('Activity sidebar')).toBeTruthy();
+    expect(screen.getByText('Todos stay mounted')).toBeTruthy();
+    expect(options.onShowChat).not.toHaveBeenCalled();
+    expect(options.activitySidebar.toggle).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Hide assistant' }));
+    await vi.waitFor(() => {
+      expect(screen.queryByText('Shared assistant panel')).toBeNull();
+    });
   });
 });

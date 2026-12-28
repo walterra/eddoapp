@@ -1,7 +1,7 @@
 /**
  * Todos view wrapper component with header and sidebars.
  */
-import { lazy, Suspense, useEffect, useRef, type FC, type ReactNode } from 'react';
+import { useEffect, useRef, type FC, type ReactNode } from 'react';
 import {
   HiOutlineChat,
   HiOutlineClipboardList,
@@ -10,14 +10,12 @@ import {
   HiOutlineUser,
 } from 'react-icons/hi';
 
-import type { AssistantSidebarState } from '../hooks/use_assistant_sidebar';
 import { mountAuditSidebar } from '../ordito/views/audit/audit_sidebar';
 import { mountChatSidebar } from '../ordito/views/chat/mount_chat_sidebar';
+import { mountDurableSidebar } from '../ordito/views/durable_sidebar/durable_sidebar';
+import { durableSidebar } from '../ordito/views/durable_sidebar/durable_sidebar_state';
+import { useOrditoSignal } from '../ordito_react';
 import { SearchPopover } from './search_popover';
-
-const AssistantSidebar = lazy(() =>
-  import('./assistant/assistant_sidebar').then((m) => ({ default: m.AssistantSidebar })),
-);
 
 /** Activity sidebar state interface */
 export interface ActivitySidebarState {
@@ -78,22 +76,25 @@ interface HeaderProps {
   showAuditSidebar: boolean;
   onToggleAuditSidebar: () => void;
   showChatSidebar: boolean;
-  assistantSidebar: AssistantSidebarState;
   onSelectTodo: (todoId: string) => void;
 }
 
-const AssistantToggle: FC<AssistantSidebarState> = ({ isOpen, toggle }) => (
-  <IconButton
-    controls="shared-assistant-sidebar"
-    expanded={isOpen}
-    isActive={isOpen}
-    label={isOpen ? 'Hide assistant' : 'Show assistant'}
-    onClick={toggle}
-    title="Assistant — shared with Telegram"
-  >
-    <HiOutlineSparkles aria-hidden="true" className="h-5 w-5" />
-  </IconButton>
-);
+/** Header toggle for the ordito durable assistant sidebar. */
+const AssistantToggle: FC = () => {
+  const isOpen = useOrditoSignal(durableSidebar.open);
+  return (
+    <IconButton
+      controls="shared-assistant-sidebar"
+      expanded={isOpen}
+      isActive={isOpen}
+      label={isOpen ? 'Hide assistant' : 'Show assistant'}
+      onClick={durableSidebar.toggle}
+      title="Assistant — shared with Telegram"
+    >
+      <HiOutlineSparkles aria-hidden="true" className="h-5 w-5" />
+    </IconButton>
+  );
+};
 
 type AccountActionsProps = Pick<HeaderProps, 'onLogout' | 'onShowProfile'>;
 const AccountActions: FC<AccountActionsProps> = ({ onLogout, onShowProfile }) => (
@@ -116,7 +117,6 @@ const Header: FC<HeaderProps> = ({
   showAuditSidebar,
   onToggleAuditSidebar,
   showChatSidebar,
-  assistantSidebar,
   onSelectTodo,
 }) => (
   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -128,7 +128,7 @@ const Header: FC<HeaderProps> = ({
       {isAuthenticated && (
         <>
           <SearchPopover onSelectTodo={onSelectTodo} />
-          <AssistantToggle {...assistantSidebar} />
+          <AssistantToggle />
           <IconButton
             isActive={showChatSidebar}
             label={showChatSidebar ? 'Hide chat sidebar' : 'Show chat'}
@@ -160,7 +160,6 @@ export interface TodosViewProps {
   onShowChat: () => void;
   onShowProfile: () => void;
   activitySidebar: ActivitySidebarState;
-  assistantSidebar: AssistantSidebarState;
   chatSidebar: ChatSidebarState;
   onExpandChat: () => void;
   onSelectTodo: (todoId: string) => void;
@@ -174,6 +173,21 @@ const AuditSidebarSlot: FC = () => {
     return mountAuditSidebar(slotRef.current);
   }, []);
   return <div className="contents" data-testid="audit-sidebar-slot" ref={slotRef} />;
+};
+
+/**
+ * Host bridge: mounts the ordito durable assistant sidebar into a slot
+ * element. The mount bridge owns the open/closed lifecycle (visibility
+ * singleton, session teardown, focus restore), so the slot stays mounted
+ * while authenticated and renders nothing while closed.
+ */
+const DurableSidebarSlot: FC = () => {
+  const slotRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (slotRef.current === null) return undefined;
+    return mountDurableSidebar(slotRef.current);
+  }, []);
+  return <div className="contents" data-testid="assistant-sidebar-slot" ref={slotRef} />;
 };
 
 /** Props for the chat sidebar slot bridge. */
@@ -227,23 +241,11 @@ const MainContent: FC<{
   </main>
 );
 
-type TodoSidebarsProps = Pick<
-  TodosViewProps,
-  'assistantSidebar' | 'chatSidebar' | 'isAuthenticated' | 'onExpandChat'
->;
-const TodoSidebars: FC<TodoSidebarsProps> = ({
-  assistantSidebar,
-  chatSidebar,
-  isAuthenticated,
-  onExpandChat,
-}) => (
+type TodoSidebarsProps = Pick<TodosViewProps, 'chatSidebar' | 'isAuthenticated' | 'onExpandChat'>;
+const TodoSidebars: FC<TodoSidebarsProps> = ({ chatSidebar, isAuthenticated, onExpandChat }) => (
   <>
     {isAuthenticated && <AuditSidebarSlot />}
-    {isAuthenticated && assistantSidebar.isOpen && (
-      <Suspense fallback={null}>
-        <AssistantSidebar onClose={assistantSidebar.close} />
-      </Suspense>
-    )}
+    {isAuthenticated && <DurableSidebarSlot />}
     {isAuthenticated && (
       <ChatSidebarSlot
         isOpen={chatSidebar.isOpen}
@@ -265,7 +267,6 @@ export const TodosView: FC<TodosViewProps> = (props) => {
     onShowChat,
     onShowProfile,
     activitySidebar,
-    assistantSidebar,
     chatSidebar,
     onExpandChat,
     onSelectTodo,
@@ -279,7 +280,6 @@ export const TodosView: FC<TodosViewProps> = (props) => {
     showAuditSidebar: activitySidebar.isOpen,
     onToggleAuditSidebar: activitySidebar.toggle,
     showChatSidebar: chatSidebar.isOpen,
-    assistantSidebar,
     onSelectTodo,
   };
 
@@ -288,7 +288,6 @@ export const TodosView: FC<TodosViewProps> = (props) => {
       <div className="flex min-h-0 flex-1">
         <MainContent headerProps={headerProps}>{children}</MainContent>
         <TodoSidebars
-          assistantSidebar={assistantSidebar}
           chatSidebar={chatSidebar}
           isAuthenticated={isAuthenticated}
           onExpandChat={onExpandChat}

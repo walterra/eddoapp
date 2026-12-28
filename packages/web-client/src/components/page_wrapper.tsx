@@ -3,7 +3,6 @@
  */
 import { useCallback, useEffect, useRef, useState, type FC } from 'react';
 
-import { useAssistantSidebar } from '../hooks/use_assistant_sidebar';
 import { useProfile } from '../hooks/use_profile';
 import { useTodoFlyoutContext } from '../hooks/use_todo_flyout';
 import { auditSidebar } from '../ordito/views/audit/audit_sidebar_state';
@@ -161,7 +160,6 @@ export const PageWrapper: FC<PageWrapperProps> = ({ children, logout, isAuthenti
   const [currentView, setCurrentView] = useState<AppView>('todos');
   const activitySidebar = useActivitySidebar();
   const chatSidebar = useChatSidebar();
-  const assistantSidebar = useAssistantSidebar();
   const { openTodoById } = useTodoFlyoutContext();
   const chatNav = useChatNavigation(chatSidebar, setCurrentView);
 
@@ -190,7 +188,6 @@ export const PageWrapper: FC<PageWrapperProps> = ({ children, logout, isAuthenti
   return (
     <TodosView
       activitySidebar={activitySidebar}
-      assistantSidebar={assistantSidebar}
       chatSidebar={chatSidebar}
       isAuthenticated={isAuthenticated}
       logout={logout}
