@@ -16,7 +16,6 @@ import {
   type Computed,
   type Effect,
   type Grid,
-  type GridRow,
   type ResourceState,
   type Signal,
   type Table,
@@ -26,6 +25,8 @@ import {
 import type { Todo } from '@eddo/core-shared';
 
 import { todosInRange } from '../../todo_resources';
+// GridRow mirrors the unexported core type (walterra/ordito#71).
+import type { GridRow } from './table_columns';
 import { TABLE_COLUMN_IDS, gridColumnDefs, todoToRow } from './table_columns';
 
 /** Lifecycle status of the table's todo resource, from the view's angle. */

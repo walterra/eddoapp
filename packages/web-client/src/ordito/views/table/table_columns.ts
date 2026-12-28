@@ -6,12 +6,26 @@
  * presentation strings for the view layer.
  */
 
-import type { GridColumnDef, GridRow } from '@orditojs/core';
+import type { GridColumnDef } from '@orditojs/core';
 
 import type { Todo } from '@eddo/core-shared';
 
+/**
+ * Mirror of ordito's materialized grid row type (`data/grid.ts`).
+ * Local copy until the barrel exports it upstream (walterra/ordito#71).
+ */
+export type GridRow = Record<string, unknown>;
+
 /** Column ids of the todo grid, in display order. */
-export const TABLE_COLUMN_IDS = ['id', 'title', 'context', 'tags', 'due', 'completed', 'active'] as const;
+export const TABLE_COLUMN_IDS = [
+  'id',
+  'title',
+  'context',
+  'tags',
+  'due',
+  'completed',
+  'active',
+] as const;
 
 /** A column id of the todo grid. */
 export type TableColumnId = (typeof TABLE_COLUMN_IDS)[number];
