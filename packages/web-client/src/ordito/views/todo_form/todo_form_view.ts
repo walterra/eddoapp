@@ -47,6 +47,12 @@ export interface TodoFormViewOptions {
    * default, its id becomes the parentId, and the Parent ID field hides.
    */
   parentTodo?: { _id: string; context?: string };
+  /**
+   * Focus the title control on mount: `field()` forwards the `autofocus`
+   * attribute and its `ref` callback focuses the rendered input (@orditojs/
+   * ui-components 0.3.0). Off by default so plain embeds keep page focus.
+   */
+  autofocusTitle?: boolean;
 }
 
 /** Handles the component collects for tests and callers. */
@@ -122,6 +128,26 @@ function reportFailure(
   formError(err instanceof Error ? err.message : 'Failed to create todo.');
 }
 
+/**
+ * Title field, optionally self-focusing on mount.
+ *
+ * @param form the owning form
+ * @param autofocus whether the control takes focus when the template mounts
+ * @return the title field template
+ */
+function titleField(form: FormApi<TodoFormValues>, autofocus: boolean | undefined): TemplateResult {
+  return autofocus
+    ? field({
+        form,
+        name: 'title',
+        label: 'Title',
+        placeholder: 'What needs to be done?',
+        control: { autofocus: true },
+        ref: (el) => el?.focus(),
+      })
+    : field({ form, name: 'title', label: 'Title', placeholder: 'What needs to be done?' });
+}
+
 /** Link + Parent ID fields; the Parent ID input hides for a fixed parent. */
 function linkAndParentFields(
   form: FormApi<TodoFormValues>,
@@ -158,7 +184,7 @@ export function todoFormView(
       class="oc-todo-form"
       onsubmit=${createSubmitHandler(form, setFormError(errorMessage), options)}
     >
-      ${field({ form, name: 'title', label: 'Title', placeholder: 'What needs to be done?' })}
+      ${titleField(form, options.autofocusTitle)}
       <div class="oc-todo-form__row">
         ${field({ form, name: 'context', label: 'Context', placeholder: CONTEXT_DEFAULT })}
         ${field({ form, name: 'due', label: 'Due date', placeholder: 'YYYY-MM-DD' })}

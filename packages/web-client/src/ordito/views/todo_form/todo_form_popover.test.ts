@@ -94,12 +94,14 @@ afterEach(() => {
 });
 
 describe('openTodoFormPopover', () => {
-  it('portals the form under the anchor and focuses the title input', () => {
+  it('portals the form under the anchor and focuses the title input', async () => {
     const handle = open();
 
     expect(handle.open).toBe(true);
     expect(popoverElement()).toBeTruthy();
     expect(handle.element).toBe(popoverElement());
+    // field()'s ref focuses the control on a microtask after render.
+    await settle();
     expect(document.activeElement).toBe(handle.element?.querySelector('.oc-field__input'));
   });
 

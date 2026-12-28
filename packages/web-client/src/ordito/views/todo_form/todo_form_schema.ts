@@ -8,7 +8,7 @@
  * Identity fields (_id/_rev) stay out — the server generates them.
  */
 
-import { array, object, string, type ArraySchema, type Schema } from '@orditojs/core';
+import { array, object, string } from '@orditojs/core';
 
 import {
   extractScheduledTimeFromTitle,
@@ -82,27 +82,6 @@ export const REPEAT_FORMAT_MESSAGE = 'Repeat days must be a whole number of 1 or
 export const TAG_REQUIRED_MESSAGE = 'Tag must not be empty.';
 
 /**
- * Workaround for walterra/ordito#73: `array().optional()` drops the array
- * brand, so createForm builds a scalar field (no addItem/removeAt), and a
- * required array never validates because empty arrays collect as undefined.
- * This clone keeps the brand symbols (so the form builds an ArrayNode) while
- * letting `undefined` — the empty-array collect result — parse clean.
- *
- * @param inner the array schema whose item rules and brand symbols are kept
- * @return a schema that tolerates undefined but validates non-undefined
- */
-function optionalArraySchema<T>(inner: ArraySchema<T>): Schema<string[] | undefined> {
-  const tolerant: Record<PropertyKey, unknown> = {
-    parse: (value: unknown) =>
-      value === undefined ? { ok: true, value: undefined } : inner.parse(value),
-  };
-  for (const symbol of Object.getOwnPropertySymbols(inner)) {
-    tolerant[symbol] = Reflect.get(inner, symbol);
-  }
-  return tolerant as unknown as Schema<string[] | undefined>;
-}
-
-/**
  * ordito schema for the new-todo form. Title is required; context, due and
  * repeat carry format refines; tags are non-empty strings. Presence of
  * context/due defaults is resolved by `parseTodoForm`, not the schema.
@@ -114,7 +93,7 @@ export const todoFormSchema = object<TodoFormValues>({
   link: string().optional(),
   parentId: string().optional(),
   repeat: string().optional(),
-  tags: optionalArraySchema(array(string().min(1))),
+  tags: array(string().min(1)).optional(),
   description: string().optional(),
 })
   .refine('due', (values) =>

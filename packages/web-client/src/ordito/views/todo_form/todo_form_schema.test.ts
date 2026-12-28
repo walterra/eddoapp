@@ -1,6 +1,7 @@
 /**
  * Tests for the new-todo form schema, boundary parser and body builder.
  */
+import { createForm } from '@orditojs/core';
 import { describe, expect, it } from 'vitest';
 
 import { formatDateInTimeZone, getSystemTimeZone } from '@eddo/core-shared';
@@ -62,6 +63,43 @@ describe('todoFormSchema', () => {
     if (!issues.ok) {
       expect(issues.issues.map((issue) => issue.message)).toContain(DUE_FORMAT_MESSAGE);
     }
+  });
+});
+
+describe('createForm tags array field', () => {
+  /** Fresh form over the shared schema with the boundary parser wired. */
+  function makeForm() {
+    return createForm(todoFormSchema, { parse: parseTodoForm });
+  }
+
+  it('builds the optional array as a real array field with addItem/removeAt', () => {
+    const form = makeForm();
+    const tags = form.fields.tags!;
+
+    expect(typeof tags.addItem).toBe('function');
+    expect(typeof tags.removeAt).toBe('function');
+    expect(tags.items()).toEqual([]);
+
+    tags.addItem('urgent');
+    expect(tags.items()).toHaveLength(1);
+    tags.removeAt(0);
+    expect(tags.items()).toEqual([]);
+  });
+
+  it('validates a form whose tags array is empty', async () => {
+    const form = makeForm();
+    form.fields.title.value.set('Buy milk');
+
+    expect(await form.validateAll()).toBe(true);
+  });
+
+  it('keeps item rules on array items', async () => {
+    const form = makeForm();
+    form.fields.title.value.set('Buy milk');
+    form.fields.tags!.addItem('');
+
+    expect(await form.validateAll()).toBe(false);
+    expect(form.fields.tags!.error()).toBeDefined();
   });
 });
 

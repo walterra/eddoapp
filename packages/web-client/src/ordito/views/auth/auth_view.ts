@@ -171,15 +171,24 @@ function registerFields(form: FormApi<RegisterFormValues>): TemplateResult {
       name: 'username',
       label: 'Username *',
       placeholder: 'Enter your username',
+      control: { autocomplete: 'username' },
     })}
     <p class=${HINT_CLASS}>3-20 characters, letters, numbers, and underscores only</p>
-    ${field({ form, name: 'email', label: 'Email *', type: 'email', placeholder: 'Enter your email' })}
+    ${field({
+      form,
+      name: 'email',
+      label: 'Email *',
+      type: 'email',
+      placeholder: 'Enter your email',
+      control: { autocomplete: 'email' },
+    })}
     ${field({
       form,
       name: 'password',
       label: 'Password *',
       type: 'password',
       placeholder: 'Enter your password',
+      control: { autocomplete: 'new-password' },
     })}
     <p class=${HINT_CLASS}>Minimum 8 characters</p>
     ${field({
@@ -188,6 +197,7 @@ function registerFields(form: FormApi<RegisterFormValues>): TemplateResult {
       label: 'Confirm Password *',
       type: 'password',
       placeholder: 'Confirm your password',
+      control: { autocomplete: 'new-password' },
     })}
     ${field({
       form,
@@ -220,8 +230,20 @@ function loginScreen(deps: AuthScreenDeps): TemplateResult {
           },
           deps,
         )}
-        ${errorBanner(errorMessage)} ${field({ form, name: 'username', label: 'Username' })}
-        ${field({ form, name: 'password', label: 'Password', type: 'password' })}
+        ${errorBanner(errorMessage)}
+        ${field({
+          form,
+          name: 'username',
+          label: 'Username',
+          control: { autocomplete: 'username' },
+        })}
+        ${field({
+          form,
+          name: 'password',
+          label: 'Password',
+          type: 'password',
+          control: { autocomplete: 'current-password' },
+        })}
         <div class="flex items-center gap-2">
           <input type="checkbox" id="rememberMe" onchange=${onRememberMeChange(rememberMe)} />
           <label for="rememberMe">Remember me</label>

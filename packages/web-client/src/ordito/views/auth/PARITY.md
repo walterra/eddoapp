@@ -20,6 +20,9 @@ and the client-side gate (`client.tsx`).
 - Validation and messages: `auth_view_schema.ts` reproduces the React
   rules and banner messages exactly (single form-level message, in the
   React check order).
+- Password-manager hints: the fields forward `autocomplete` tokens
+  (`username`, `email`, `current-password`, `new-password`) through
+  `field()`'s control attributes (@orditojs/ui-components 0.3.0).
 - Mode toggle: `mountAuthView` owns the login/register mode; switching
   disposes and remounts the active template, so form values and the
   banner reset like the React remount.

@@ -2,8 +2,12 @@
  * click and Escape dismissal for anchored popovers, mirroring the React
  * `usePopoverDismiss` (`src/components/add_todo_popover_form.ts`):
  * a document `mousedown` outside the popover closes it, and Escape closes
- * it from anywhere. The ordito overlay primitive positions but does not
- * dismiss, so listeners live here (walterra/ordito#93).
+ * it from anywhere.
+ *
+ * Superseded for the todo form: `@orditojs/core` 0.11.0's `overlay()` (and
+ * `@orditojs/ui-components`' `popover()`) ship built-in outside-click and
+ * Escape dismissal, which `todo_form_popover.ts` uses. This module stays
+ * for callers that still attach dismissal listeners manually.
  */
 
 /** Handle returned by {@link attachPopoverDismiss}. */

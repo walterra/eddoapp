@@ -4,9 +4,10 @@
  * (`src/components/add_todo_popover.tsx`). Positioning comes from
  * `@orditojs/ui-components`' `popover()` (anchor-relative with collision
  * flipping, bottom-start like the React floating-ui placement); outside-
- * click and Escape dismissal come from `attachPopoverDismiss` (the kit's
- * popover does not dismiss — see the filed issue). The title input takes
- * focus on open, like the React form's `autoFocus`.
+ * click and Escape dismissal are the kit's built-in overlay dismissal
+ * (@orditojs/core 0.11.0) forwarded through `popover()`. The title input
+ * takes focus on open via `field()`'s forwarded autofocus/ref, like the
+ * React form's `autoFocus`.
  */
 
 import type { FormApi, TemplateResult } from '@orditojs/core';
@@ -14,7 +15,6 @@ import { popover } from '@orditojs/ui-components';
 
 import type { Todo } from '@eddo/core-shared';
 
-import { attachPopoverDismiss, type PopoverDismissHandle } from './popover_dismiss';
 import type { TodoFormValues } from './todo_form_schema';
 import { todoFormView, type TodoFormHandles } from './todo_form_view';
 
@@ -46,20 +46,6 @@ export interface TodoFormPopoverHandle {
   readonly form: FormApi<TodoFormValues> | undefined;
 }
 
-/**
- * Focuses the title input — the form's first field control.
- *
- * `field()` forwards no autofocus and exposes no control handle
- * (walterra/ordito#94), so the popover focuses the first field's input
- * after the portal lands.
- */
-export function focusTitleInput(root: Element): boolean {
-  const title = root.querySelector<HTMLInputElement>('.oc-field__input');
-  if (!title) return false;
-  title.focus();
-  return true;
-}
-
 /** Collector whose only entry is the form instance. */
 function createFormCollector(): {
   handles: { form?: FormApi<TodoFormValues> };
@@ -82,12 +68,9 @@ function createFormCollector(): {
  */
 export function openTodoFormPopover(options: TodoFormPopoverOptions): TodoFormPopoverHandle {
   const collector = createFormCollector();
-  let dismiss: PopoverDismissHandle | undefined;
 
   const close = (): void => {
     if (overlay.disposed) return;
-    dismiss?.detach();
-    dismiss = undefined;
     overlay.dispose();
     options.onClose?.();
   };
@@ -96,6 +79,7 @@ export function openTodoFormPopover(options: TodoFormPopoverOptions): TodoFormPo
     timeZone: options.timeZone,
     parentTodo: options.parentTodo,
     submitLabel: options.submitLabel,
+    autofocusTitle: true,
     onSuccess: (todo) => {
       close();
       options.onSuccess?.(todo);
@@ -103,9 +87,14 @@ export function openTodoFormPopover(options: TodoFormPopoverOptions): TodoFormPo
     onCancel: close,
   })(collector);
 
-  const overlay = popover({ anchor: options.anchor, content, placement: 'bottom-start' });
-  dismiss = attachPopoverDismiss(overlay.element, close);
-  focusTitleInput(overlay.element);
+  const overlay = popover({
+    anchor: options.anchor,
+    content,
+    placement: 'bottom-start',
+    dismissOnOutsideClick: true,
+    dismissOnEscape: true,
+    onDismiss: close,
+  });
 
   return {
     close,

@@ -27,20 +27,25 @@ Port of the React add-todo popover (`src/components/add_todo_popover_form.ts`,
   portals the form under an anchor via `@orditojs/ui-components` `popover()`
   (`bottom-start`, collision flipping, scroll/resize repositioning — the
   React floating-ui placement).
-- Outside-click and Escape dismissal (`popover_dismiss.ts`): mirrors
-  `usePopoverDismiss`; the kit's `popover()` has no dismiss support, so the
-  listeners are local (walterra/ordito#93).
+- Outside-click and Escape dismissal (`todo_form_popover.ts`): the kit's
+  `popover()` forwards `@orditojs/core`'s built-in `overlay()` dismissal
+  (`dismissOnOutsideClick`/`dismissOnEscape`/`onDismiss`, shipped in 0.11.0);
+  it mirrors `usePopoverDismiss`. `popover_dismiss.ts` stays for callers
+  that attach listeners manually.
 - Tag suggestions (`tag_entry.ts` + `tag_suggestions.ts`): fed from
   `tagsResource()` (tracked read; the first read triggers the fetch, focus
   retries after errors). Case-insensitive substring filter minus existing
   tags, capped at five, ArrowUp/ArrowDown wraparound, Enter picks the
   highlighted suggestion or the typed value, Backspace on an empty entry
   removes the last chip, Escape/blur dismiss — mirroring `TagInput`.
-- Auto-focus on open: the popover focuses the title input
-  (`focusTitleInput`); `field()` forwards no autofocus attribute
-  (walterra/ordito#94).
-- Tags as `array(string)`: chip list with per-chip remove, Enter-to-add entry,
-  trim + dedupe in the boundary parser.
+- Auto-focus on open: the title field carries `field()`'s forwarded
+  `autofocus` attribute plus its `ref` callback focus (`TodoFormViewOptions`
+  `autofocusTitle`, set by the popover; shipped in @orditojs/ui-components
+  0.3.0), like the React form's `autoFocus`.
+- Tags as `array(string).optional()`: chip list with per-chip remove, Enter-to-add
+  entry, trim + dedupe in the boundary parser. `createForm` builds it as a real
+  `ArrayFieldApi` (addItem/removeAt) since @orditojs/core 0.11.0, and empty
+  arrays collect as `[]` and validate.
 - Submit posts the closed alpha4 body to POST /api/todos; server `_id`/`_rev`
   stay out (the server rejects them).
 - `HH:mm ` scheduled-time prefix extraction from the title
@@ -84,10 +89,6 @@ Port of the React add-todo popover (`src/components/add_todo_popover_form.ts`,
   `apiRequest`: `ApiError` keeps only the message string and drops the
   response body, while per-field server errors need the `details` the API
   attaches to 400 responses. Auth (`getAuthToken`) follows the same pattern.
-- The tags schema works around ordito issue walterra/ordito#73
-  (`array().optional()` loses the array brand in `createForm`, and a required
-  array can never validate because empty arrays collect as `undefined`):
-  the schema clones the array brand while tolerating `undefined`.
 - Suggestion filtering runs inside one computed over the entry signal plus
   the resource read; React keeps the same state in three `useState` hooks.
   Behavior is identical; the ordito version re-derives instead of storing.
