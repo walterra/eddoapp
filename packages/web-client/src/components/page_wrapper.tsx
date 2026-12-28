@@ -10,6 +10,13 @@ import { TodosView } from './todos_view';
 import { UserProfile } from './user_profile';
 
 // Lazy load chat - it's heavy due to @assistant-ui dependencies
+// Pending swap: the ordito assistant workspace view (src/ordito/views/assistant)
+// covers the chat session list + panel, but the sidebar surface here stays React:
+// page_wrapper owns the docked/expanded sidebar state (open/selectedSessionId)
+// and the chat UI depends on surfaces the ordito port intentionally skips
+// (NewSessionDialog options, reasoning-preference toggle, live tool progress;
+// see ordito/views/assistant/PARITY.md). Swapping needs a host-contract change,
+// not a drop-in mount.
 const ChatView = lazy(() => import('./chat_view').then((m) => ({ default: m.ChatView })));
 
 /** Loading fallback for lazy views */
