@@ -3,7 +3,6 @@ import type { TodoAlpha4 } from '@eddo/core-client';
 import { type RenderOptions, render } from '@testing-library/react';
 import { type ReactElement, type ReactNode } from 'react';
 
-import { AuthProvider } from './hooks/use_auth';
 import { DatabaseChangesProvider } from './hooks/use_database_changes';
 import { TodoFlyoutProvider } from './hooks/use_todo_flyout';
 
@@ -34,14 +33,14 @@ export const createTestTodo = (
   };
 };
 
-/** Test wrapper component that provides auth, changes stream and flyout */
+/** Test wrapper component that provides the changes stream and flyout.
+ * Auth needs no provider: the ordito auth state is a module singleton the
+ * hooks consume through useAuthState. */
 export const TestWrapper = ({ children }: { children: ReactNode }) => {
   return (
-    <AuthProvider>
-      <DatabaseChangesProvider>
-        <TodoFlyoutProvider>{children}</TodoFlyoutProvider>
-      </DatabaseChangesProvider>
-    </AuthProvider>
+    <DatabaseChangesProvider>
+      <TodoFlyoutProvider>{children}</TodoFlyoutProvider>
+    </DatabaseChangesProvider>
   );
 };
 

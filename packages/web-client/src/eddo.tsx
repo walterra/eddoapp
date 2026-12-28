@@ -3,14 +3,13 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 
 import { type ViewMode } from '@eddo/core-shared';
 
+import { useOrditoSignal } from './ordito_react';
+
 import { GlobalTodoFlyout } from './components/global_todo_flyout';
-import { Login } from './components/login';
 import { PageWrapper } from './components/page_wrapper';
-import { Register } from './components/register';
 import type { CompletionStatus } from './components/status_filter';
 import type { TimeRange } from './components/time_range_filter';
 import type { TimeTrackingStatus } from './components/time_tracking_filter';
-import { AuthProvider, useAuth } from './hooks/use_auth';
 import { DatabaseChangesProvider } from './hooks/use_database_changes';
 import { HighlightProvider } from './hooks/use_highlight_context';
 import { usePreferencesStream } from './hooks/use_preferences_stream';
@@ -19,6 +18,7 @@ import { TodoFlyoutProvider } from './hooks/use_todo_flyout';
 import { UserTimeZoneProvider } from './hooks/use_user_timezone';
 import { resetOrditoCaches } from './ordito/cache_reset';
 import { mountOrditoIslands } from './ordito/shell/ordito_islands';
+import { authState } from './ordito/views/auth/auth_state';
 import { filterBar } from './ordito/views/filter_bar/filter_bar_state';
 import { mountFilterBar } from './ordito/views/filter_bar/filter_bar_view';
 import { type OrditoIslandSettings, setOrditoIslandSettings } from './ordito/views/island_settings';
@@ -34,19 +34,6 @@ const TodoGraph = lazy(() =>
 function PreferencesStreamProvider() {
   usePreferencesStream();
   return null;
-}
-
-interface AuthenticatedAppProps {
-  authenticate: (username: string, password: string) => Promise<boolean>;
-  register: (
-    username: string,
-    email: string,
-    password: string,
-    telegramId?: number,
-  ) => Promise<{ success: boolean; error?: string }>;
-  logout: () => void;
-  isAuthenticated: boolean;
-  isAuthenticating: boolean;
 }
 
 /** React mirror of the ordito filter-bar signals the content views consume. */
@@ -188,48 +175,11 @@ function TodoApp({ logout }: { logout: () => void }) {
   );
 }
 
-function AuthenticatedApp({
-  authenticate,
-  register,
-  logout,
-  isAuthenticated,
-  isAuthenticating,
-}: AuthenticatedAppProps) {
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
-  useEffect(() => {
-    if (!isAuthenticated) setAuthMode('login');
-  }, [isAuthenticated]);
-
-  if (!isAuthenticated) {
-    return authMode === 'register' ? (
-      <Register
-        isAuthenticating={isAuthenticating}
-        onBackToLogin={() => setAuthMode('login')}
-        onRegister={register}
-      />
-    ) : (
-      <Login
-        isAuthenticating={isAuthenticating}
-        onGoToRegister={() => setAuthMode('register')}
-        onLogin={authenticate}
-      />
-    );
-  }
-
-  return (
-    <DatabaseChangesProvider>
-      <HighlightProvider>
-        <TodoFlyoutProvider>
-          <PreferencesStreamProvider />
-          <TodoApp logout={logout} />
-        </TodoFlyoutProvider>
-      </HighlightProvider>
-    </DatabaseChangesProvider>
-  );
-}
-
 function EddoContent() {
-  const { username, isAuthenticated, authenticate, register, logout, isAuthenticating } = useAuth();
+  // client.tsx renders <Eddo/> only once a token is present; the signal
+  // keeps the username fresh for the cache reset below.
+  const token = useOrditoSignal(authState.token);
+  const username = token?.username;
 
   // Clear the ordito resource cache when the user changes (and on mount) so
   // each user starts with an empty cache; replaces per-user QueryClient
@@ -239,13 +189,14 @@ function EddoContent() {
   }, [username]);
 
   return (
-    <AuthenticatedApp
-      authenticate={authenticate}
-      isAuthenticated={isAuthenticated}
-      isAuthenticating={isAuthenticating}
-      logout={logout}
-      register={register}
-    />
+    <DatabaseChangesProvider>
+      <HighlightProvider>
+        <TodoFlyoutProvider>
+          <PreferencesStreamProvider />
+          <TodoApp logout={authState.logout} />
+        </TodoFlyoutProvider>
+      </HighlightProvider>
+    </DatabaseChangesProvider>
   );
 }
 
@@ -253,9 +204,5 @@ function EddoContent() {
 initializeTheme();
 
 export function Eddo() {
-  return (
-    <AuthProvider>
-      <EddoContent />
-    </AuthProvider>
-  );
+  return <EddoContent />;
 }
