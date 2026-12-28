@@ -47,6 +47,23 @@ afterEach(() => {
 });
 
 describe('registerIsland + mountOrditoIslands', () => {
+  it('mounts when the marker element itself is the scan root', async () => {
+    // The React host passes the marker element itself (containerRef.current
+    // IS the data-ordito-island div). Core's mountIslands scans descendants
+    // only, so the wrapper must not require a separate container (ordito#135).
+    const calls = { mounts: 0, teardowns: 0 };
+    registerIsland('stub', async () => makeStubView(calls));
+    const marker = document.createElement('div');
+    marker.setAttribute('data-ordito-island', 'stub');
+    document.body.append(marker);
+
+    const dispose = mountOrditoIslands(marker);
+    disposers.push(dispose);
+
+    await waitFor(() => expect(marker.textContent).toBe('stub-view'));
+    expect(isIslandMounted(marker)).toBe(true);
+  });
+
   it('mounts a lazily loaded view and tears it down on dispose', async () => {
     const calls = { mounts: 0, teardowns: 0 };
     registerIsland('stub', async () => makeStubView(calls));
