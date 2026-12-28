@@ -10,7 +10,7 @@ import { useMediaQuery } from '../hooks/use_media_query';
 import { useTags } from '../hooks/use_tags';
 import type { ViewMode } from '../hooks/use_view_preferences';
 
-import { AddTodoPopover } from './add_todo_popover';
+import { AddTodoButton } from './add_todo_button';
 import { navigatePeriod } from './todo_filters_helpers';
 import { PeriodNavigation } from './todo_filters_navigation';
 import { FilterRow } from './todo_filters_row';
@@ -89,7 +89,7 @@ const TopBar: FC<TopBarProps> = (props) => {
   return (
     <div className="order-1 flex w-full items-center gap-2 xl:order-2 xl:ml-auto xl:w-auto">
       <div className="xl:hidden">
-        <AddTodoPopover enableKeyboardShortcut={!isXl} />
+        <AddTodoButton enableKeyboardShortcut={!isXl} />
       </div>
       <div className="ml-auto flex items-center gap-2">
         <PeriodNavigation

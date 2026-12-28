@@ -4,7 +4,7 @@
 import type { FC } from 'react';
 
 import { useMediaQuery } from '../hooks/use_media_query';
-import { AddTodoPopover } from './add_todo_popover';
+import { AddTodoButton } from './add_todo_button';
 import { EddoContextFilter } from './eddo_context_filter';
 import { PresetFilterDropdown } from './preset_filter_dropdown';
 import { StatusFilter } from './status_filter';
@@ -18,9 +18,9 @@ export const FilterRow: FC<FilterRowProps> = (props) => {
 
   return (
     <>
-      {/* AddTodoPopover shown here only on xl screens, otherwise in top bar */}
+      {/* AddTodoButton shown here only on xl screens, otherwise in top bar */}
       <div className="hidden xl:block">
-        <AddTodoPopover enableKeyboardShortcut={isXl} />
+        <AddTodoButton enableKeyboardShortcut={isXl} />
       </div>
       <PresetFilterDropdown
         currentFilters={{
