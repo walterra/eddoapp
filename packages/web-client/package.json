@@ -15,8 +15,6 @@
     "@orditojs/markdown": "0.2.1",
     "@orditojs/ui-components": "0.2.1",
     "@tailwindcss/typography": "^0.5.20",
-    "@tanstack/react-table": "^8.21.3",
-    "@tanstack/react-virtual": "^3.14.34",
     "@types/d3-force": "^3.0.10",
     "@xyflow/react": "^12.10.1",
     "browser-image-compression": "^2.0.2",
