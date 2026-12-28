@@ -1,5 +1,5 @@
 /**
- * Tests for the row popovers and the popover manager.
+ * Tests for the row popovers (kit trigger-mode popovers).
  */
 import { clearResourceCache, html, signal } from '@orditojs/core';
 import { render, settle, userEvent, waitFor, type RenderResult } from '@orditojs/core/testing';
@@ -8,7 +8,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Todo } from '@eddo/core-shared';
 
 import {
-  createPopoverManager,
   subtasksCell,
   subtasksPopoverContent,
   tagsCell,
@@ -61,15 +60,11 @@ const localStorageMock = {
   length: 0,
 };
 
-let manager: ReturnType<typeof createPopoverManager>;
-
 beforeEach(() => {
   vi.stubGlobal('localStorage', localStorageMock);
-  manager = createPopoverManager();
 });
 
 afterEach(() => {
-  manager.dispose();
   clearResourceCache();
   vi.unstubAllGlobals();
 });
@@ -78,55 +73,15 @@ function countsSurface(map: ReadonlyMap<string, { total: number; completed: numb
   return { subtaskCounts: signal(map) } satisfies SubtaskCountsSurface;
 }
 
-describe('popover manager', () => {
-  it('opens an anchored popover and closes on Escape', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => jsonResponse({ todos: [] })),
-    );
-    const container = document.createElement('div');
-    const anchor = document.createElement('button');
-    container.append(anchor);
-    document.body.append(container);
-
-    manager.open(anchor, html`<p>content</p>`);
-    await settle();
-    expect(document.querySelector('[data-o-overlay]')).not.toBeNull();
-
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    expect(document.querySelector('[data-o-overlay]')).toBeNull();
-
-    container.remove();
-  });
-
-  it('closes on a click outside the anchor and the overlay', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => jsonResponse({ todos: [] })),
-    );
-    const anchor = document.createElement('button');
-    document.body.append(anchor);
-
-    manager.open(anchor, html`<p>content</p>`);
-    await settle();
-    expect(document.querySelector('[data-o-overlay]')).not.toBeNull();
-
-    document.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-    expect(document.querySelector('[data-o-overlay]')).toBeNull();
-
-    anchor.remove();
-  });
-});
-
 describe('tagsCell', () => {
   let result: RenderResult | undefined;
 
-  it('opens the tags popover from the trigger', async () => {
+  it('opens the tags popover from the trigger and closes on Escape', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => jsonResponse({ todos: [] })),
     );
-    result = render(() => html`${tagsCell(makeTodo(), manager)}`);
+    result = render(() => html`${tagsCell(makeTodo())}`);
 
     await userEvent.click(result.container.querySelector<HTMLElement>('.cell-tags')!);
     await settle();
@@ -134,6 +89,26 @@ describe('tagsCell', () => {
     const overlay = document.querySelector('[data-o-overlay]');
     expect(overlay?.textContent).toContain('urgent');
     expect(overlay?.textContent).toContain('gtd:next');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await settle();
+    expect(document.querySelector('[data-o-overlay]')).toBeNull();
+  });
+
+  it('dismisses on a click outside the popover', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse({ todos: [] })),
+    );
+    result = render(() => html`${tagsCell(makeTodo())}`);
+
+    await userEvent.click(result.container.querySelector<HTMLElement>('.cell-tags')!);
+    await settle();
+    expect(document.querySelector('[data-o-overlay]')).not.toBeNull();
+
+    document.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    await settle();
+    expect(document.querySelector('[data-o-overlay]')).toBeNull();
   });
 
   it('renders the empty note for tagless todos', () => {
@@ -151,7 +126,7 @@ describe('subtasksCell', () => {
       vi.fn(async () => jsonResponse({ todos: [makeChild('c1', 'todo-1', 'child one')] })),
     );
     const surface = countsSurface(new Map([['todo-1', { total: 1, completed: 0 }]]));
-    result = render(() => html`${subtasksCell(surface, makeTodo(), manager)}`);
+    result = render(() => html`${subtasksCell(surface, makeTodo())}`);
 
     expect(result.container.querySelector('.cell-subtasks')?.textContent?.trim()).toBe('0/1');
 
@@ -162,6 +137,27 @@ describe('subtasksCell', () => {
     );
 
     expect(document.querySelector('[data-o-overlay]')?.textContent).toContain('child one');
+  });
+
+  it('reopens the popover after dismissal (content factory)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse({ todos: [makeChild('c1', 'todo-1', 'child one')] })),
+    );
+    const surface = countsSurface(new Map([['todo-1', { total: 1, completed: 1 }]]));
+    result = render(() => html`${subtasksCell(surface, makeTodo())}`);
+    const trigger = result.container.querySelector<HTMLElement>('.cell-subtasks')!;
+
+    await userEvent.click(trigger);
+    await settle();
+    expect(document.querySelector('[data-o-overlay]')).not.toBeNull();
+
+    await userEvent.click(trigger);
+    await settle();
+    await waitFor(() =>
+      document.querySelector('[data-o-overlay]')?.textContent?.includes('child one'),
+    );
+    expect(document.querySelector('[data-o-overlay]')).not.toBeNull();
   });
 
   it('fetches children for the popover body', async () => {

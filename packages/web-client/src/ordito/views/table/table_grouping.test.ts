@@ -1,64 +1,105 @@
 /**
- * Tests for the context grouping module.
+ * Tests for the context grouping module (native groupBy support).
  */
 import { describe, expect, it } from 'vitest';
 
+import type { GridGroupItem } from '@orditojs/core';
+
+import type { Todo } from '@eddo/core-shared';
+
 import {
   CONTEXT_DEFAULT,
+  contextGroupLabel,
   formatDuration,
-  groupRows,
-  type GroupHeaderItem,
-  type RenderItem,
+  sortTodosByContext,
+  toGroupHeader,
+  type GroupLabel,
 } from './table_grouping';
+
+function makeTodo(id: string, context: string): Todo {
+  return {
+    _id: id,
+    _rev: '1-abc',
+    active: {},
+    completed: null,
+    context,
+    description: '',
+    due: '2026-12-28',
+    link: null,
+    repeat: null,
+    tags: [],
+    title: id,
+    version: 'alpha4',
+  };
+}
 
 function row(id: string, context: string, duration = 0): Record<string, unknown> {
   return { id, context, active: duration };
 }
 
-function rowsOf(items: readonly RenderItem[]): string[] {
-  return items
-    .filter((item) => item.kind === 'row')
-    .map((item) => String((item as { row: Record<string, unknown> }).row['id']));
-}
-
-function headersOf(items: readonly RenderItem[]): GroupHeaderItem[] {
-  return items.filter((item) => item.kind === 'group') as GroupHeaderItem[];
-}
-
-describe('groupRows', () => {
-  it('emits a header per context, sections sorted alphabetically', () => {
-    const items = groupRows([row('a', 'work'), row('b', 'private'), row('c', 'work')]);
-
-    expect(headersOf(items).map((header) => header.context)).toEqual(['private', 'work']);
-    expect(rowsOf(items)).toEqual(['b', 'a', 'c']);
-  });
-
-  it('keeps rows in their input order within a group', () => {
-    const items = groupRows([row('x', 'work'), row('y', 'work'), row('z', 'work')]);
-    expect(rowsOf(items)).toEqual(['x', 'y', 'z']);
-  });
-
-  it('counts rows and sums durations per group header', () => {
-    const items = groupRows([
-      row('a', 'work', 90000),
-      row('b', 'work', 60000),
-      row('c', 'home', 30000),
-    ]);
-
-    const work = headersOf(items).find((header) => header.context === 'work');
-    expect(work).toMatchObject({ rowCount: 2, duration: '2m' });
-    expect(headersOf(items)[0]?.duration).toBe('30s');
+describe('contextGroupLabel', () => {
+  it('sums durations and counts rows per group', () => {
+    const label = contextGroupLabel([row('a', 'work', 90000), row('b', 'work', 60000)]);
+    expect(label).toEqual({ context: 'work', duration: '2m', rowCount: 2 });
   });
 
   it('falls back to the default context for empty contexts', () => {
-    const items = groupRows([row('a', ''), row('b', CONTEXT_DEFAULT)]);
-    expect(headersOf(items)).toHaveLength(1);
-    expect(headersOf(items)[0]?.context).toBe(CONTEXT_DEFAULT);
-    expect(rowsOf(items)).toEqual(['a', 'b']);
+    const label = contextGroupLabel([row('a', '')]);
+    expect(label.context).toBe(CONTEXT_DEFAULT);
   });
 
-  it('returns no items for no rows', () => {
-    expect(groupRows([])).toEqual([]);
+  it('formats an empty group as no duration', () => {
+    const label = contextGroupLabel([row('a', 'home')]);
+    expect(label.duration).toBe('');
+    expect(label.rowCount).toBe(1);
+  });
+});
+
+describe('sortTodosByContext', () => {
+  it('orders todos by context alphabetically', () => {
+    const todos = [makeTodo('a', 'work'), makeTodo('b', 'home'), makeTodo('c', 'alpha')];
+    expect(sortTodosByContext(todos).map((todo) => todo._id)).toEqual(['c', 'b', 'a']);
+  });
+
+  it('keeps rows in their input order within a group', () => {
+    const todos = [makeTodo('x', 'work'), makeTodo('y', 'work'), makeTodo('z', 'home')];
+    expect(sortTodosByContext(todos).map((todo) => todo._id)).toEqual(['z', 'x', 'y']);
+  });
+
+  it('counts empty contexts as the default context', () => {
+    const todos = [makeTodo('a', ''), makeTodo('b', CONTEXT_DEFAULT), makeTodo('c', 'work')];
+    expect(sortTodosByContext(todos).map((todo) => todo._id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('does not mutate the input list', () => {
+    const todos = [makeTodo('a', 'work'), makeTodo('b', 'home')];
+    sortTodosByContext(todos);
+    expect(todos.map((todo) => todo._id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('toGroupHeader', () => {
+  it('maps a native group item onto the render shape', () => {
+    const label: GroupLabel = { context: 'home', duration: '30s', rowCount: 2 };
+    const item: GridGroupItem = {
+      kind: 'group',
+      key: 'home',
+      label: contextGroupLabel([row('a', 'home', 30000), row('b', 'home')]),
+      rowIds: [0, 1],
+    };
+
+    expect(toGroupHeader(item)).toEqual({ kind: 'group', ...label });
+    expect(toGroupHeader(item).duration).toBe('30s');
+  });
+
+  it('falls back to the default context label for empty groups', () => {
+    const item: GridGroupItem = {
+      kind: 'group',
+      key: '',
+      label: contextGroupLabel([row('a', '')]),
+      rowIds: [0],
+    };
+    expect(toGroupHeader(item).context).toBe(CONTEXT_DEFAULT);
   });
 });
 

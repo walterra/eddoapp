@@ -5,9 +5,9 @@
  * (hooks/use_view_preferences.ts + view_settings_popover).
  */
 
-import { computed, html, type TemplateResult } from '@orditojs/core';
+import { computed, html, signal, type TemplateResult } from '@orditojs/core';
+import { popover } from '@orditojs/ui-components';
 
-import type { PopoverManager } from './popovers';
 import { TABLE_COLUMNS } from './table_columns';
 import type { TodoTableController } from './table_grid';
 
@@ -49,20 +49,16 @@ export function columnSettingsContent(controller: TodoTableController): Template
  * Column settings gear: opens the visibility popover.
  *
  * @param controller the table controller
- * @param manager the view's popover manager
  * @return a button template
  */
-export function columnSettingsButton(
-  controller: TodoTableController,
-  manager: PopoverManager,
-): TemplateResult {
-  return html`<button
-    type="button"
-    class="table-settings-button"
-    title="Columns"
-    onclick=${(event: MouseEvent) =>
-      manager.open(event.currentTarget as Element, columnSettingsContent(controller), 'bottom-end')}
-  >
-    ⚙
-  </button>`;
+export function columnSettingsButton(controller: TodoTableController): TemplateResult {
+  const open = signal(false);
+  return popover({
+    open,
+    onClose: () => open.set(false),
+    label: '⚙',
+    content: () => columnSettingsContent(controller),
+    placement: 'bottom-end',
+    triggerClass: 'table-settings-button',
+  });
 }

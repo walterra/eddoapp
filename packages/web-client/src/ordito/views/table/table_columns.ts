@@ -6,17 +6,16 @@
  * presentation strings for the view layer.
  */
 
-import type { GridColumnDef } from '@orditojs/core';
+import { type GridColumnDef, type GridRow } from '@orditojs/core';
 
 import { getActiveDuration } from '@eddo/core-shared';
 
 import type { Todo } from '@eddo/core-shared';
 
-/**
- * Mirror of ordito's materialized grid row type (`data/grid.ts`).
- * Local copy until the barrel exports it upstream (walterra/ordito#71).
- */
-export type GridRow = Record<string, unknown>;
+export type { GridRow } from '@orditojs/core';
+
+/** The default context label, mirroring the React table. */
+export const CONTEXT_DEFAULT = 'private';
 
 /** Column ids of the todo grid, in display order. */
 export const TABLE_COLUMN_IDS = [
@@ -34,13 +33,6 @@ export const TABLE_COLUMN_IDS = [
   'active',
   'actions',
 ] as const;
-
-/**
- * The grid's hidden row-id column (createGrid default).
- * Local constant: ordito declares DEFAULT_ROW_ID_COLUMN but the barrel
- * does not export it (walterra/ordito#101).
- */
-export const ROW_ID_COLUMN = '$rowId';
 
 /** A column id of the todo grid. */
 export type TableColumnId = (typeof TABLE_COLUMN_IDS)[number];
@@ -91,7 +83,7 @@ export function todoToRow(todo: Todo): GridRow {
     status: todo.completed !== null,
     id: todo._id,
     title: todo.title,
-    context: todo.context,
+    context: todo.context || CONTEXT_DEFAULT,
     subtasks: '',
     tags: todo.tags,
     due: todo.due,

@@ -2,24 +2,23 @@
  * Context grouping for the ordito table view.
  *
  * The React table groups rows by context with a group header per section
- * and a per-context duration (components/todo_table_context_group.tsx).
- * This module derives the same render items from the grid's windowed
- * rows: context sections sorted alphabetically, rows in their current
- * grid order within a section.
- *
- * Workaround for the missing group-by primitive in createGrid/
- * virtualKeyed (walterra/ordito#100): group headers are synthesized as
- * pseudo rows of a hand-rolled WindowedSource.
+ * and a per-context duration (todo_table_context_group.tsx). The grid's
+ * native `groupBy` (createGrid, walterra/ordito#100) emits the group
+ * headers; this module supplies the header aggregate (per-context
+ * duration and row count), maps native group items onto the render item
+ * shape, and orders the source rows so group headers appear in
+ * alphabetical context order like the React table.
  */
 
 import { getFormattedDuration } from '@eddo/core-shared';
 
+import type { GridGroupItem, GridRow } from '@orditojs/core';
+
 import type { Todo } from '@eddo/core-shared';
 
-import type { GridRow } from './table_columns';
+import { CONTEXT_DEFAULT } from './table_columns';
 
-/** The default context label, mirroring the React table. */
-export const CONTEXT_DEFAULT = 'private';
+export { CONTEXT_DEFAULT };
 
 /** A renderable table item: one todo row or one group header. */
 export type RenderItem = TableRowItem | GroupHeaderItem | ChildRowItem;
@@ -46,10 +45,16 @@ export interface ChildRowItem {
   readonly depth: number;
 }
 
-/** Reads the group key of a row. */
-function rowContext(row: GridRow): string {
-  const context = row['context'];
-  return typeof context === 'string' && context !== '' ? context : CONTEXT_DEFAULT;
+/** The group header label carried by native group items. */
+export interface GroupLabel {
+  readonly context: string;
+  readonly duration: string;
+  readonly rowCount: number;
+}
+
+/** Formats a duration in milliseconds. */
+export function formatDuration(ms: number): string {
+  return getFormattedDuration(ms);
 }
 
 /** Sums the row durations of one group. */
@@ -57,39 +62,50 @@ function sumDurations(rows: readonly GridRow[]): number {
   return rows.reduce((total, row) => total + Number(row['active'] ?? 0), 0);
 }
 
-/** Formats a duration in milliseconds, falling back to '0m'. */
-export function formatDuration(ms: number): string {
-  return getFormattedDuration(ms);
-}
-
-/** Builds the items of one group: header first, then its rows in order. */
-function groupItems(context: string, rows: readonly GridRow[]): readonly RenderItem[] {
-  return [
-    {
-      kind: 'group',
-      context,
-      duration: formatDuration(sumDurations(rows)),
-      rowCount: rows.length,
-    },
-    ...rows.map((row) => ({ kind: 'row', row }) as const),
-  ];
+/**
+ * The `groupBy` aggregate: the group header label from the group's rows.
+ *
+ * @param rows the group's member rows (grid order)
+ * @return the header label: context, summed duration, row count
+ */
+export function contextGroupLabel(rows: readonly GridRow[]): GroupLabel {
+  const raw = rows[0]?.['context'];
+  const context = typeof raw === 'string' && raw !== '' ? raw : CONTEXT_DEFAULT;
+  return {
+    context,
+    duration: formatDuration(sumDurations(rows)),
+    rowCount: rows.length,
+  };
 }
 
 /**
- * Groups rows by context, mirroring the React table's grouping.
+ * Maps a native group item onto the render item shape, reading its label
+ * from the {@link contextGroupLabel} aggregate.
  *
- * @param rows the filtered/sorted/windowed rows to group
- * @return render items: group headers with per-context durations,
- *   sections sorted alphabetically, rows in their input order
+ * @param item the native grid group item
+ * @return the group header render item
  */
-export function groupRows(rows: readonly GridRow[]): readonly RenderItem[] {
-  const byContext = new Map<string, GridRow[]>();
-  for (const row of rows) {
-    const context = rowContext(row);
-    const existing = byContext.get(context);
-    if (existing) existing.push(row);
-    else byContext.set(context, [row]);
-  }
-  const contexts = [...byContext.keys()].sort((a, b) => a.localeCompare(b));
-  return contexts.flatMap((context) => groupItems(context, byContext.get(context) ?? []));
+export function toGroupHeader(item: GridGroupItem): GroupHeaderItem {
+  const label = item.label as GroupLabel;
+  return {
+    kind: 'group',
+    context: label.context,
+    duration: label.duration,
+    rowCount: label.rowCount,
+  };
+}
+
+/**
+ * Orders todos so their context groups appear alphabetically: native
+ * group order follows first appearance in the (sorted) set, so sorting
+ * the source by context decides the header order. The sort is stable —
+ * rows keep their input order within a group.
+ *
+ * @param todos the todos in data order
+ * @return the todos ordered by context (empty contexts count as 'private')
+ */
+export function sortTodosByContext(todos: readonly Todo[]): readonly Todo[] {
+  return [...todos].sort((a, b) =>
+    (a.context || CONTEXT_DEFAULT).localeCompare(b.context || CONTEXT_DEFAULT),
+  );
 }

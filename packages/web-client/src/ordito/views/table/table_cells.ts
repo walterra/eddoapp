@@ -7,25 +7,22 @@
  * headers and rows stay aligned when a column is toggled off.
  */
 
-import { computed, html, type TemplateResult } from '@orditojs/core';
+import { computed, DEFAULT_ROW_ID_COLUMN, html, type TemplateResult } from '@orditojs/core';
 
 import { getActiveDuration } from '@eddo/core-shared';
 
 import type { Todo } from '@eddo/core-shared';
 
 import { editableDueCell, editableTitleCell } from './editable_cells';
-import type { PopoverManager } from './popovers';
 import { subtasksCell, tagsCell } from './popovers';
 import { completionToggleButton, copyIdButton, rowActionsMenu } from './row_actions';
 import type { GridRow, TableColumnId, TableColumnSpec } from './table_columns';
-import { ROW_ID_COLUMN, cellText } from './table_columns';
+import { cellText } from './table_columns';
 import type { TodoTableController } from './table_grid';
 import { formatDuration } from './table_grouping';
 
 /** Per-row context shared by every widget cell. */
 export interface RowRenderingContext {
-  /** The view's popover manager. */
-  readonly manager: PopoverManager;
   /** Host edit callback; the action-menu item is hidden when absent. */
   readonly onEdit?: (todo: Todo) => void;
   /** Display timezone for scheduled times; defaults to the system zone. */
@@ -62,7 +59,7 @@ function cellScope(
 
 /** Reads a row's todo: child rows carry it, top-level rows resolve it. */
 function todoFor(scope: CellScope, context: RowRenderingContext): Todo | undefined {
-  return context.todo ?? scope.controller.todoAt(Number(scope.row[ROW_ID_COLUMN]));
+  return context.todo ?? scope.controller.todoAt(Number(scope.row[DEFAULT_ROW_ID_COLUMN]));
 }
 
 /** Plain text cell for non-interactive columns (and stale widgets). */
@@ -193,12 +190,10 @@ const WIDGETS: Partial<Record<TableColumnId, WidgetFactory>> = {
     ),
   subtasks: (controller, columnId, row, context) =>
     withTodo(cellScope(controller, columnId, row), context, (todo) =>
-      subtasksCell(controller, todo, context.manager),
+      subtasksCell(controller, todo),
     ),
   tags: (controller, columnId, row, context) =>
-    withTodo(cellScope(controller, columnId, row), context, (todo) =>
-      tagsCell(todo, context.manager),
-    ),
+    withTodo(cellScope(controller, columnId, row), context, (todo) => tagsCell(todo)),
   due: (controller, columnId, row, context) =>
     withTodo(cellScope(controller, columnId, row), context, editableDueCell),
   actions: (controller, columnId, row, context) =>

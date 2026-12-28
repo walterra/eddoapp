@@ -332,6 +332,24 @@ describe('createTodoTableController', () => {
     controller.dispose();
   });
 
+  it('collapses a group to its header alone and expands it again', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse({ todos: TODOS })),
+    );
+    const controller = createTodoTableController('2026-12-21', '2026-12-28');
+    await controller.refresh();
+    await settle();
+
+    controller.grid.peek().toggleGroup('work');
+    expect(controller.grouped.count()).toBe(1);
+    expect(controller.grouped.slice(0, 1)[0]?.kind).toBe('group');
+
+    controller.grid.peek().toggleGroup('work');
+    expect(controller.grouped.count()).toBe(4);
+    controller.dispose();
+  });
+
   it('pages the windowed source by the grid page state', async () => {
     vi.stubGlobal(
       'fetch',

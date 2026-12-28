@@ -4,7 +4,7 @@
  * and the startup restore of the stored configuration.
  */
 
-import { signal, type Grid, type Signal } from '@orditojs/core';
+import { signal, type Grid, type GridRow, type Signal } from '@orditojs/core';
 
 import { TABLE_COLUMNS, defaultColumnWidth } from './table_columns';
 import {
@@ -19,9 +19,9 @@ import {
 export const MIN_COLUMN_WIDTH = 40;
 
 /** Controller state surface used by the column configuration API. */
-export interface ColumnConfigState {
+export interface ColumnConfigState<TItem = GridRow> {
   /** The current grid; visibility toggles write its signals. */
-  readonly grid: Signal<Grid>;
+  readonly grid: Signal<Grid<TItem>>;
   /** Per-column width overrides; restored widths and edits write it. */
   readonly columnWidths: Signal<ReadonlyMap<string, number>>;
 }
@@ -37,14 +37,14 @@ export interface ColumnApi {
 }
 
 /** Visible column ids of a grid, in display order. */
-export function visibleColumnIds(grid: Grid): string[] {
+export function visibleColumnIds<TItem>(grid: Grid<TItem>): string[] {
   return TABLE_COLUMNS.filter((column) => grid.columnVisibility[column.id]?.peek() ?? true).map(
     (column) => column.id,
   );
 }
 
 /** Applies a persisted column configuration to a grid's visibility signals. */
-export function applyColumnConfig(grid: Grid, stored: readonly string[]): void {
+export function applyColumnConfig<TItem>(grid: Grid<TItem>, stored: readonly string[]): void {
   const known = stored.filter((id) => TABLE_COLUMNS.some((column) => column.id === id));
   if (known.length === 0) return;
   for (const column of TABLE_COLUMNS) {
@@ -53,7 +53,7 @@ export function applyColumnConfig(grid: Grid, stored: readonly string[]): void {
 }
 
 /** Applies the persisted column configuration once loaded. */
-export function applyPersistedColumns(state: ColumnConfigState): void {
+export function applyPersistedColumns<TItem>(state: ColumnConfigState<TItem>): void {
   void fetchTableColumnIds()
     .then((stored) => {
       if (stored !== null) applyColumnConfig(state.grid.peek(), stored);
@@ -77,7 +77,7 @@ export function createColumnWidths(): Signal<ReadonlyMap<string, number>> {
  * @param state grid and width-override state
  * @return the setColumnVisible, columnWidth and setColumnWidth methods
  */
-export function createColumnApi(state: ColumnConfigState): ColumnApi {
+export function createColumnApi<TItem>(state: ColumnConfigState<TItem>): ColumnApi {
   return {
     setColumnVisible: (columnId: string, visible: boolean): void => {
       const current = state.grid();

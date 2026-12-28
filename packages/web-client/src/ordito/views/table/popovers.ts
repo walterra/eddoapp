@@ -2,22 +2,17 @@
  * Per-row popovers for the ordito table: tags and subtasks.
  *
  * Mirrors components/tags_popover.tsx and components/subtasks_popover.tsx
- * with @orditojs/ui-components' anchored popover(). Popovers open
- * imperatively from a click handler, so the trigger's element is passed as
- * the anchor; one manager per view owns the single open popover and its
- * dismiss listeners (Escape or click outside).
- *
- * Workaround for popover() lacking a built-in trigger mode the way
- * dropdown() has one (walterra/ordito#99): the manager owns the
- * imperative open/close lifecycle instead of the kit.
+ * with @orditojs/ui-components' popover() trigger mode (walterra/ordito#99):
+ * the cell renders the kit's built-in trigger and a caller-owned open
+ * signal; dismissal (outside click, Escape) comes from the kit, so no
+ * imperative popover manager exists anymore.
  */
 
 import {
   computed,
   html,
   signal,
-  type OverlayPlacement,
-  type OverlayResult,
+  type Computed,
   type Signal,
   type TemplateResult,
 } from '@orditojs/core';
@@ -29,70 +24,20 @@ import type { SubtaskCount } from './children';
 import { childTodosResource } from './children';
 import { formatTags } from './table_columns';
 
-/** Owns the single open row popover and its dismiss wiring. */
-export interface PopoverManager {
-  /**
-   * Opens (or replaces) the popover anchored at the element.
-   *
-   * @param anchor trigger element the popover positions against
-   * @param content popover body
-   * @param placement popover placement; defaults to bottom-start
-   */
-  open(anchor: Element, content: TemplateResult, placement?: OverlayPlacement): void;
-  /** Closes the open popover, if any. */
-  close(): void;
-  /** Closes and detaches the dismiss listeners. */
-  dispose(): void;
-}
-
-/**
- * Creates a popover manager.
- *
- * @return the manager handle
- */
-export function createPopoverManager(): PopoverManager {
-  let active: OverlayResult | null = null;
-  let anchor: Element | null = null;
-
-  const removeListeners = (): void => {
-    document.removeEventListener('mousedown', onOutsideClick);
-    document.removeEventListener('keydown', onKeyDown);
-  };
-  const onOutsideClick = (event: MouseEvent): void => {
-    const target = event.target as Node;
-    if (active?.element.contains(target) || anchor?.contains(target)) return;
-    close();
-  };
-  const onKeyDown = (event: KeyboardEvent): void => {
-    if (event.key === 'Escape') close();
-  };
-  function close(): void {
-    active?.dispose();
-    active = null;
-    anchor = null;
-    removeListeners();
-  }
-
-  return {
-    open(
-      openAnchor: Element,
-      content: TemplateResult,
-      placement: OverlayPlacement = 'bottom-start',
-    ): void {
-      close();
-      anchor = openAnchor;
-      active = popover({ anchor: openAnchor, content, placement });
-      document.addEventListener('mousedown', onOutsideClick);
-      document.addEventListener('keydown', onKeyDown);
-    },
-    close,
-    dispose: close,
-  };
-}
-
 /** Surface the subtasks cell reads from the controller. */
 export interface SubtaskCountsSurface {
   readonly subtaskCounts: Signal<ReadonlyMap<string, SubtaskCount>>;
+}
+
+/**
+ * Types the built-in trigger label as a reactive value.
+ *
+ * popover()'s trigger label is typed as a plain string, but html text
+ * bindings accept any reactive value: a computed label re-renders the
+ * trigger text on every change (the subtask count).
+ */
+function reactiveLabel(label: Computed<string>): string {
+  return label as unknown as string;
 }
 
 /** Renders one subtask line inside the popover. */
@@ -165,42 +110,38 @@ export function tagsPopoverContent(todo: Todo): TemplateResult {
  *
  * @param surface controller surface exposing subtask counts
  * @param todo the parent todo
- * @param manager the view's popover manager
  * @return a cell template
  */
-export function subtasksCell(
-  surface: SubtaskCountsSurface,
-  todo: Todo,
-  manager: PopoverManager,
-): TemplateResult {
+export function subtasksCell(surface: SubtaskCountsSurface, todo: Todo): TemplateResult {
+  const open = signal(false);
   const label = computed(() => {
     const count = surface.subtaskCounts().get(todo._id);
     return count === undefined ? '-' : `${count.completed}/${count.total}`;
   });
-  return html`<button
-    type="button"
-    class="cell-subtasks table-cell"
-    title="Subtasks"
-    onclick=${(event: MouseEvent) => manager.open(event.currentTarget as Element, subtasksPopoverContent(todo._id))}
-  >
-    ${label}
-  </button>`;
+  return popover({
+    open,
+    onClose: () => open.set(false),
+    label: reactiveLabel(label),
+    content: () => subtasksPopoverContent(todo._id),
+    placement: 'bottom-start',
+    triggerClass: 'cell-subtasks table-cell',
+  });
 }
 
 /**
  * Tags cell: tag text trigger opening the tags popover.
  *
  * @param todo the todo whose tags are shown
- * @param manager the view's popover manager
  * @return a cell template
  */
-export function tagsCell(todo: Todo, manager: PopoverManager): TemplateResult {
-  return html`<button
-    type="button"
-    class="cell-tags table-cell"
-    title="Tags"
-    onclick=${(event: MouseEvent) => manager.open(event.currentTarget as Element, tagsPopoverContent(todo))}
-  >
-    ${formatTags(todo.tags)}
-  </button>`;
+export function tagsCell(todo: Todo): TemplateResult {
+  const open = signal(false);
+  return popover({
+    open,
+    onClose: () => open.set(false),
+    label: formatTags(todo.tags),
+    content: () => tagsPopoverContent(todo),
+    placement: 'bottom-start',
+    triggerClass: 'cell-tags table-cell',
+  });
 }

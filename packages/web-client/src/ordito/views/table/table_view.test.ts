@@ -293,7 +293,9 @@ describe('todoTableView', () => {
         cell.textContent?.trim(),
       );
       expect(activeCells[1]).toBe('0m');
-      expect(activeCells[0]).toMatch(/\d+m/);
+      // Clock-independent: the running tracker formats to whatever unit
+      // (m/h) the elapsed duration reaches.
+      expect(activeCells[0]).toMatch(/\d+[mh]/);
 
       const shown = activeCells[0];
       vi.advanceTimersByTime(61000);

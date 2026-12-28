@@ -5,8 +5,8 @@ import { html } from '@orditojs/core';
 import { render, settle, userEvent, type RenderResult } from '@orditojs/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createPopoverManager } from './popovers';
 import type { TodoTableController } from './table_grid';
+
 import { createTodoGrid } from './table_grid';
 import { columnSettingsButton, columnSettingsContent } from './table_settings';
 
@@ -26,18 +26,15 @@ const localStorageMock = {
   length: 0,
 };
 
-let manager: ReturnType<typeof createPopoverManager>;
 let result: RenderResult | undefined;
 
 beforeEach(() => {
   vi.stubGlobal('localStorage', localStorageMock);
-  manager = createPopoverManager();
   result = undefined;
 });
 
 afterEach(() => {
   result?.dispose();
-  manager.dispose();
   vi.unstubAllGlobals();
 });
 
@@ -82,7 +79,7 @@ describe('columnSettingsButton', () => {
       'fetch',
       vi.fn(async () => new Response('{}', { status: 200 })),
     );
-    result = render(() => html`${columnSettingsButton(controller, manager)}`);
+    result = render(() => html`${columnSettingsButton(controller)}`);
 
     await userEvent.click(result.container.querySelector<HTMLElement>('.table-settings-button')!);
     await settle();

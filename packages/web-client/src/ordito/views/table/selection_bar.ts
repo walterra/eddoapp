@@ -5,9 +5,7 @@
  * clearSelection) with the shared row mutations.
  */
 
-import { computed, html, signal, type TemplateResult } from '@orditojs/core';
-
-import { ROW_ID_COLUMN } from './table_columns';
+import { computed, DEFAULT_ROW_ID_COLUMN, html, signal, type TemplateResult } from '@orditojs/core';
 
 import type { Todo } from '@eddo/core-shared';
 
@@ -22,7 +20,7 @@ import type { TodoTableController } from './table_grid';
 
 /** Reads a row's grid row id (source row index). */
 export function rowIdOf(row: GridRow): number {
-  return Number(row[ROW_ID_COLUMN]);
+  return Number(row[DEFAULT_ROW_ID_COLUMN]);
 }
 
 /** Collects the todos behind the current selection. */

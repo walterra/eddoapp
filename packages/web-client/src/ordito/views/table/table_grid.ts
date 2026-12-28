@@ -11,6 +11,7 @@
  */
 
 import {
+  DEFAULT_ROW_ID_COLUMN,
   computed,
   createGrid,
   effect,
@@ -19,6 +20,7 @@ import {
   type Computed,
   type Effect,
   type Grid,
+  type GridWindowedItem,
   type Resource,
   type ResourceState,
   type Signal,
@@ -30,7 +32,6 @@ import type { Todo } from '@eddo/core-shared';
 
 import { todosInRange } from '../../todo_resources';
 import { childTodosResource, countSubtasks, type SubtaskCount } from './children';
-// GridRow mirrors the unexported core type (walterra/ordito#71).
 import { applyPersistedColumns, createColumnApi, createColumnWidths } from './table_column_config';
 import type { GridRow } from './table_columns';
 import { TABLE_COLUMN_IDS, gridColumnDefs, hasRunningTracker, todoToRow } from './table_columns';
@@ -40,7 +41,12 @@ import {
   groupChildrenById,
   type RowExpansion,
 } from './table_expansion';
-import { groupRows, type RenderItem } from './table_grouping';
+import {
+  contextGroupLabel,
+  sortTodosByContext,
+  toGroupHeader,
+  type RenderItem,
+} from './table_grouping';
 
 /** Lifecycle status of the table's todo resource, from the view's angle. */
 export type TodoTableStatus = 'loading' | 'ready' | 'error';
@@ -60,12 +66,27 @@ export function createTodoGrid(todos: readonly Todo[]): Grid {
   return createGrid(todosToTable(todos), gridColumnDefs());
 }
 
+/** A todo grid whose windowed source emits native grouped items (#100). */
+export type GroupedTodoGrid = Grid<GridWindowedItem>;
+
+/**
+ * Creates the todo grid with native context grouping: headers carry the
+ * per-context duration and row count from the group aggregate. Group
+ * headers appear in the source rows' context order, so callers pass
+ * todos ordered by {@link sortTodosByContext}.
+ */
+export function createGroupedTodoGrid(todos: readonly Todo[]): GroupedTodoGrid {
+  return createGrid(todosToTable(todos), gridColumnDefs(), {
+    groupBy: { column: 'context', aggregate: contextGroupLabel },
+  });
+}
+
 /**
  * Carries sort, pagination, filter and visibility state onto a rebuilt grid.
  * Selection is carried separately by todo id (the row ids are source row
  * indices, which the rebuild invalidates).
  */
-export function transferViewState(previous: Grid, next: Grid): Grid {
+export function transferViewState<TItem>(previous: Grid<TItem>, next: Grid<TItem>): Grid<TItem> {
   next.sortState.set(previous.sortState.peek());
   next.page.set(previous.page.peek());
   next.pageSize.set(previous.pageSize.peek());
@@ -115,7 +136,7 @@ export function pageBounds(grid: Grid): { readonly start: number; readonly end: 
  */
 export interface TodoTableController {
   /** The current grid; a new instance whenever the source data rebuilds. */
-  readonly grid: Signal<Grid>;
+  readonly grid: Signal<GroupedTodoGrid>;
   /** View-facing status derived from the resource state. */
   readonly status: Computed<TodoTableStatus>;
   /** Row count of the filtered set, tracked across grid rebuilds. */
@@ -146,37 +167,55 @@ export interface TodoTableController {
   dispose(): void;
 }
 
-/** Builds the paginated window over a grid's filtered set. */
-function createWindowedSource(grid: Signal<Grid>): WindowedSource<GridRow> {
+/** Builds the paginated window over a grid's current page rows. */
+function createWindowedSource(grid: Signal<GroupedTodoGrid>): WindowedSource<GridRow> {
   return {
-    count: (): number => {
-      const { start, end } = pageBounds(grid());
-      return end - start;
-    },
+    count: (): number => grid().rows().length,
     slice: (sliceStart: number, sliceEnd: number): readonly GridRow[] => {
-      const current = grid();
-      const { start } = pageBounds(current);
       if (sliceEnd <= sliceStart) return [];
-      return current.windowed.slice(start + sliceStart, start + sliceEnd);
+      return grid().rows().slice(sliceStart, sliceEnd);
     },
   };
 }
 
-/** Builds the context-grouped render source over the paginated window. */
+/**
+ * Maps the native grouped sequence onto render items, keeping the group
+ * headers and rows of the current page window (grouping windows the whole
+ * filtered set; pagination windows the rows). Reads grid.rows reactively,
+ * so page and sort changes re-render the grouped source.
+ */
+function pageRenderItems(grid: GroupedTodoGrid): readonly RenderItem[] {
+  const pageIds = new Set(grid.rows().map((row) => Number(row[DEFAULT_ROW_ID_COLUMN])));
+  const items: RenderItem[] = [];
+  const sequence = grid.windowed.slice(0, grid.windowed.count());
+  for (const item of sequence) {
+    if (item.kind === 'group') {
+      if (item.rowIds.some((rowId) => pageIds.has(rowId))) items.push(toGroupHeader(item));
+      continue;
+    }
+    if (pageIds.has(Number(item.row[DEFAULT_ROW_ID_COLUMN]))) {
+      items.push({ kind: 'row', row: item.row });
+    }
+  }
+  return items;
+}
+
+/**
+ * Builds the context-grouped render source over the paginated window.
+ * Expansion is a row-level injection around the native grouped items:
+ * expanded rows' children splice in below them (table_expansion.ts).
+ * The expansion signals read reactively, so toggling re-renders.
+ */
 function createGroupedSource(
-  windowed: WindowedSource<GridRow>,
+  grid: Signal<GroupedTodoGrid>,
   expansion: RowExpansion,
 ): WindowedSource<RenderItem> {
   const items = (): readonly RenderItem[] =>
-    expandRenderItems(
-      groupRows(windowed.slice(0, windowed.count())),
-      expansion.childrenByParent(),
-      expansion.expanded(),
-    );
+    expandRenderItems(pageRenderItems(grid()), expansion.childrenByParent(), expansion.expanded());
   return {
     count: (): number => items().length,
     slice: (sliceStart: number, sliceEnd: number): readonly RenderItem[] =>
-      items().slice(sliceStart, sliceEnd),
+      sliceEnd <= sliceStart ? [] : items().slice(sliceStart, sliceEnd),
   };
 }
 
@@ -199,7 +238,7 @@ function createChildrenSync(expansion: RowExpansion): Effect {
 
 /** Shared controller state carried across the controller's effects. */
 interface ControllerState {
-  readonly grid: Signal<Grid>;
+  readonly grid: Signal<GroupedTodoGrid>;
   readonly todos: Signal<readonly Todo[]>;
   readonly tick: Signal<number>;
   readonly subtaskCounts: Signal<ReadonlyMap<string, SubtaskCount>>;
@@ -254,7 +293,9 @@ function createStatus(todosResource: Resource<Todo[]>): Computed<TodoTableStatus
 
 /**
  * Rebuilds the grid when the range resource settles, carrying view state
- * and the selection (keyed by todo id) over.
+ * and the selection (keyed by todo id) over. Source rows are ordered by
+ * context so the native group headers appear alphabetically; todo ids
+ * index the same ordered list (todoAt, selection carry-over).
  *
  * @param state the controller state
  * @param todosResource the range resource to track
@@ -264,10 +305,13 @@ function createGridSync(state: ControllerState, todosResource: Resource<Todo[]>)
   return effect(() => {
     const resourceState = todosResource();
     if (resourceState.data === undefined) return;
-    const next = transferViewState(state.grid.peek(), createTodoGrid(resourceState.data));
-    next.selected.set(rowIdsForTodoIds(state.rememberedSelection, resourceState.data));
+    const ordered = sortTodosByContext(resourceState.data);
+    const previous = state.grid.peek();
+    const next = transferViewState(previous, createGroupedTodoGrid(ordered));
+    for (const key of previous.collapsedGroups.peek()) next.toggleGroup(key);
+    next.selected.set(rowIdsForTodoIds(state.rememberedSelection, ordered));
     state.grid.set(next);
-    state.todos.set(resourceState.data);
+    state.todos.set(ordered);
     refreshSubtaskCounts(state);
   });
 }
@@ -284,7 +328,7 @@ function createGridSync(state: ControllerState, todosResource: Resource<Todo[]>)
 export function createTodoTableController(start: string, end: string): TodoTableController {
   const todosResource = todosInRange(start, end);
   const state: ControllerState = {
-    grid: signal<Grid>(createTodoGrid([])),
+    grid: signal<GroupedTodoGrid>(createGroupedTodoGrid([])),
     todos: signal<readonly Todo[]>([]),
     tick: signal<number>(Date.now()),
     subtaskCounts: signal<ReadonlyMap<string, SubtaskCount>>(new Map()),
@@ -303,7 +347,7 @@ export function createTodoTableController(start: string, end: string): TodoTable
 
   const columns = createColumnApi(state);
   const windowed = createWindowedSource(state.grid);
-  const grouped = createGroupedSource(windowed, state.expansion);
+  const grouped = createGroupedSource(state.grid, state.expansion);
 
   return {
     grid: state.grid,

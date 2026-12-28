@@ -8,7 +8,8 @@
  *
  * The scroll container is injectable: tests drive the Viewport signals
  * directly; production mounts through mountTodoTable(), which wires
- * createScrollViewport().attach() onto the rendered scroll element.
+ * createScrollViewport().attach() onto the rendered scroll element via a
+ * ref binding (#98).
  */
 
 import {
@@ -18,13 +19,13 @@ import {
   mount,
   signal,
   virtualKeyed,
+  type TemplateRef,
   type TemplateResult,
   type Viewport,
 } from '@orditojs/core';
 
 import type { Todo } from '@eddo/core-shared';
 
-import { createPopoverManager, type PopoverManager } from './popovers';
 import { bulkToolbar, selectionCell } from './selection_bar';
 import { renderCell, type RowRenderingContext } from './table_cells';
 import type { GridRow } from './table_columns';
@@ -34,6 +35,9 @@ import type { ChildRowItem, GroupHeaderItem, RenderItem } from './table_grouping
 import { tablePagination } from './table_pagination';
 import { columnSettingsButton } from './table_settings';
 
+/** No-op ref binding for views without a scroll-wiring callback. */
+const noopRef: TemplateRef<HTMLElement> = () => undefined;
+
 /** Options for {@link todoTableView}. */
 export interface TableViewOptions {
   /** Reactive table surface (grid, status, windowed rows). */
@@ -42,8 +46,12 @@ export interface TableViewOptions {
   readonly viewport: Viewport;
   /** Items rendered beyond the visible range on each side. */
   readonly overscan?: number;
-  /** Popover manager for row popovers; created per render when absent. */
-  readonly popoverManager?: PopoverManager;
+  /**
+   * Ref binding applied to the scroll container: called with the element
+   * when the template instantiates and with its cleanup (or null) when the
+   * template disposes. mountTodoTable wires the scroll viewport through it.
+   */
+  readonly scrollRef?: TemplateRef<HTMLElement>;
   /** Host edit callback; the action-menu item is hidden when absent. */
   readonly onEdit?: (todo: Todo) => void;
   /** Display timezone for scheduled times; defaults to the system zone. */
@@ -62,6 +70,10 @@ export interface ScrollViewport {
 /**
  * Creates a Viewport driven by a real scroll container.
  *
+ * The initial measurement re-runs on a microtask: a ref binding fires at
+ * template instantiation, which can precede mounting the element into the
+ * document (where clientHeight becomes real).
+ *
  * @return viewport signals plus an attach() wiring function
  */
 export function createScrollViewport(): ScrollViewport {
@@ -76,6 +88,7 @@ export function createScrollViewport(): ScrollViewport {
       };
       element.addEventListener('scroll', update);
       update();
+      queueMicrotask(update);
       return () => element.removeEventListener('scroll', update);
     },
   };
@@ -118,7 +131,7 @@ function headerCell(
 }
 
 /** Builds the sticky header row: select-all toggle, columns, settings. */
-function tableHeader(controller: TodoTableController, manager: PopoverManager): TemplateResult {
+function tableHeader(controller: TodoTableController): TemplateResult {
   const allSelected = computed(() => {
     const grid = controller.grid();
     return controller.filteredCount() > 0 && grid.selected().size === controller.filteredCount();
@@ -136,7 +149,7 @@ function tableHeader(controller: TodoTableController, manager: PopoverManager): 
       ${allSelected}
     </button>
     ${TABLE_COLUMNS.map((column) => headerCell(controller, column.id, column.label))}
-    ${columnSettingsButton(controller, manager)}
+    ${columnSettingsButton(controller)}
   </div>`;
 }
 
@@ -211,14 +224,12 @@ function statusMessage(controller: TodoTableController): string {
 /**
  * Renders the todo table view.
  *
- * @param options controller, viewport, overscan, popover manager, onEdit
+ * @param options controller, viewport, overscan, scroll ref, onEdit
  * @return a mountable template result
  */
 export function todoTableView(options: TableViewOptions): TemplateResult {
   const { controller } = options;
-  const manager = options.popoverManager ?? createPopoverManager();
   const rowContext: RowRenderingContext = {
-    manager,
     ...(options.onEdit ? { onEdit: options.onEdit } : {}),
     ...(options.timeZone !== undefined ? { timeZone: options.timeZone } : {}),
     ...(options.onShowDependencies ? { onShowDependencies: options.onShowDependencies } : {}),
@@ -239,8 +250,8 @@ export function todoTableView(options: TableViewOptions): TemplateResult {
   const body = errorBoundary(
     (error: unknown) => html`<p class="table-error">Failed to render todos: ${String(error)}</p>`,
     () =>
-      html`<div class="table-scroll">
-        ${tableHeader(controller, manager)}
+      html`<div class="table-scroll" ref=${options.scrollRef ?? noopRef}>
+        ${tableHeader(controller)}
         <div class="table-rows">${items}</div>
       </div>`,
   );
@@ -268,35 +279,26 @@ export interface MountTodoTableOptions {
 }
 
 /**
- * Mounts the table into a real container and auto-wires the scroll
- * viewport onto the rendered scroll element.
- *
- * Ordito templates expose no post-render element hook
- * (walterra/ordito#98), so the scroll element is located in the DOM
- * after mounting and wired there.
+ * Mounts the table into a real container and wires the scroll viewport
+ * onto the rendered scroll element through a ref binding (#98).
  *
  * @param el container element to mount into
  * @param options controller and optional view options
  * @return teardown disposing template, popovers and scroll wiring
  */
 export function mountTodoTable(el: Element, options: MountTodoTableOptions): () => void {
-  const manager = createPopoverManager();
   const scroll = createScrollViewport();
+  const attachScroll: TemplateRef<HTMLElement> = (element) =>
+    element === null ? undefined : scroll.attach(element);
   const result = todoTableView({
     controller: options.controller,
     viewport: scroll.viewport,
-    popoverManager: manager,
+    scrollRef: attachScroll,
     ...(options.overscan !== undefined ? { overscan: options.overscan } : {}),
     ...(options.onEdit ? { onEdit: options.onEdit } : {}),
     ...(options.timeZone !== undefined ? { timeZone: options.timeZone } : {}),
     ...(options.onShowDependencies ? { onShowDependencies: options.onShowDependencies } : {}),
   });
-  const disposeTemplate = mount(result, el);
-  const scrollEl = el.querySelector('.table-scroll');
-  const detach = scrollEl instanceof HTMLElement ? scroll.attach(scrollEl) : undefined;
-  return () => {
-    detach?.();
-    manager.dispose();
-    disposeTemplate();
-  };
+  // Template disposal cascades: the scroll ref cleanup detaches the wiring.
+  return mount(result, el);
 }
