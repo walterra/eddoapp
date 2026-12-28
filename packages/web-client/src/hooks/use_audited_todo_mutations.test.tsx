@@ -1,9 +1,8 @@
 /**
  * Tests for audited todo mutation hooks.
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { clearResourceCache } from '@orditojs/core';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Todo } from '@eddo/core-shared';
@@ -59,13 +58,6 @@ function makeTodo(overrides: Partial<Todo> = {}): Todo {
   };
 }
 
-/** Builds a wrapper component providing a fresh QueryClient. */
-function createWrapper(queryClient: QueryClient) {
-  return function Wrapper({ children }: { children: ReactNode }) {
-    return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
-  };
-}
-
 /** Flushes pending onSuccess promises. */
 async function flush() {
   await act(async () => {
@@ -75,6 +67,7 @@ async function flush() {
 
 describe('useAuditedTodoMutation', () => {
   beforeEach(() => {
+    clearResourceCache();
     vi.clearAllMocks();
     recentMutations.clear();
   });
@@ -83,10 +76,7 @@ describe('useAuditedTodoMutation', () => {
     const completedAt = '2026-01-05T10:00:00.000Z';
     const saved = makeTodo({ completed: completedAt });
     mockedUpdateTodo.mockResolvedValue(saved);
-    const queryClient = new QueryClient();
-    const { result } = renderHook(() => useAuditedTodoMutation(), {
-      wrapper: createWrapper(queryClient),
-    });
+    const { result } = renderHook(() => useAuditedTodoMutation());
 
     await result.current.mutateAsync({ todo: saved, originalTodo: makeTodo() });
     await flush();
@@ -100,6 +90,7 @@ describe('useAuditedTodoMutation', () => {
 
 describe('useAuditedCreateTodoMutation', () => {
   beforeEach(() => {
+    clearResourceCache();
     vi.clearAllMocks();
     recentMutations.clear();
   });
@@ -107,10 +98,7 @@ describe('useAuditedCreateTodoMutation', () => {
   it('creates through the API and logs a create action', async () => {
     const saved = makeTodo();
     mockedCreateTodo.mockResolvedValue(saved);
-    const queryClient = new QueryClient();
-    const { result } = renderHook(() => useAuditedCreateTodoMutation(), {
-      wrapper: createWrapper(queryClient),
-    });
+    const { result } = renderHook(() => useAuditedCreateTodoMutation());
 
     await result.current.mutateAsync(saved);
     await flush();
@@ -124,16 +112,14 @@ describe('useAuditedCreateTodoMutation', () => {
 
 describe('useAuditedDeleteTodoMutation', () => {
   beforeEach(() => {
+    clearResourceCache();
     vi.clearAllMocks();
     recentMutations.clear();
   });
 
   it('deletes through the API and logs a delete action', async () => {
     mockedDeleteTodo.mockResolvedValue(undefined);
-    const queryClient = new QueryClient();
-    const { result } = renderHook(() => useAuditedDeleteTodoMutation(), {
-      wrapper: createWrapper(queryClient),
-    });
+    const { result } = renderHook(() => useAuditedDeleteTodoMutation());
 
     const deleted = await result.current.mutateAsync(makeTodo());
     await flush();
@@ -148,6 +134,7 @@ describe('useAuditedDeleteTodoMutation', () => {
 
 describe('useAuditedSaveTodoMutation', () => {
   beforeEach(() => {
+    clearResourceCache();
     vi.clearAllMocks();
     recentMutations.clear();
   });
@@ -156,10 +143,7 @@ describe('useAuditedSaveTodoMutation', () => {
     const completedAt = '2026-01-05T10:00:00.000Z';
     mockedUpdateTodo.mockImplementation(async (_id, todo) => todo);
     mockedCreateTodo.mockResolvedValue(makeTodo());
-    const queryClient = new QueryClient();
-    const { result } = renderHook(() => useAuditedSaveTodoMutation(), {
-      wrapper: createWrapper(queryClient),
-    });
+    const { result } = renderHook(() => useAuditedSaveTodoMutation());
 
     const completedTodo = makeTodo({ completed: completedAt, repeat: 7 });
     await result.current.mutateAsync({ todo: completedTodo, originalTodo: makeTodo() });
@@ -183,16 +167,14 @@ describe('useAuditedSaveTodoMutation', () => {
 
 describe('useAuditedToggleCompletionMutation', () => {
   beforeEach(() => {
+    clearResourceCache();
     vi.clearAllMocks();
     recentMutations.clear();
   });
 
   it('toggles completion through the audited update mutation', async () => {
     mockedUpdateTodo.mockImplementation(async (_id, todo) => todo);
-    const queryClient = new QueryClient();
-    const { result } = renderHook(() => useAuditedToggleCompletionMutation(), {
-      wrapper: createWrapper(queryClient),
-    });
+    const { result } = renderHook(() => useAuditedToggleCompletionMutation());
 
     const saved = await result.current.mutateAsync(makeTodo());
     await flush();
@@ -205,16 +187,14 @@ describe('useAuditedToggleCompletionMutation', () => {
 
 describe('useAuditedToggleTimeTrackingMutation', () => {
   beforeEach(() => {
+    clearResourceCache();
     vi.clearAllMocks();
     recentMutations.clear();
   });
 
   it('starts tracking and logs time_tracking_start', async () => {
     mockedUpdateTodo.mockImplementation(async (_id, todo) => todo);
-    const queryClient = new QueryClient();
-    const { result } = renderHook(() => useAuditedToggleTimeTrackingMutation(), {
-      wrapper: createWrapper(queryClient),
-    });
+    const { result } = renderHook(() => useAuditedToggleTimeTrackingMutation());
 
     const saved = await result.current.mutateAsync(makeTodo());
     await flush();
@@ -227,10 +207,7 @@ describe('useAuditedToggleTimeTrackingMutation', () => {
 
   it('stops tracking and logs time_tracking_stop', async () => {
     mockedUpdateTodo.mockImplementation(async (_id, todo) => todo);
-    const queryClient = new QueryClient();
-    const { result } = renderHook(() => useAuditedToggleTimeTrackingMutation(), {
-      wrapper: createWrapper(queryClient),
-    });
+    const { result } = renderHook(() => useAuditedToggleTimeTrackingMutation());
 
     const runningAt = '2026-01-05T09:00:00.000Z';
     await result.current.mutateAsync(makeTodo({ active: { [runningAt]: null } }));
@@ -244,10 +221,7 @@ describe('useAuditedToggleTimeTrackingMutation', () => {
 
 describe('useAuditLog usage', () => {
   it('exposes the mocked hook used by audited mutations', () => {
-    const queryClient = new QueryClient();
-    const { result } = renderHook(() => useAuditLog(), {
-      wrapper: createWrapper(queryClient),
-    });
+    const { result } = renderHook(() => useAuditLog());
     expect(result.current.logAudit).toBe(logAudit);
     void waitFor;
   });
