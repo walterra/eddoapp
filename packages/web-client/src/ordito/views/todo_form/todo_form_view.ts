@@ -5,8 +5,15 @@
  * `@orditojs/ui-components`' `field()`, the tags array field renders as
  * chips with suggestions (`tag_entry.ts`), and submit runs the create
  * mutation with server field errors applied through `applyServerErrors`.
- * Ported from the React add_todo_popover_* components; see PARITY.md for
- * the remaining gaps.
+ * Ported from the React add_todo_popover_* components.
+ *
+ * Submit performs no optimistic cache insert: the server generates the
+ * `_id`, so the created todo cannot be faked in cached ranges — the
+ * changes bridge refreshes the lists instead.
+ *
+ * The form has no attachment upload or paste: POST attachments require an
+ * existing `todoId`, which the add form only learns after creation. The
+ * editor's description field owns attachment UI instead.
  */
 
 import {

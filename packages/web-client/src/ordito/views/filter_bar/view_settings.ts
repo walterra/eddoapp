@@ -4,7 +4,7 @@
  * React parity: ViewSettingsPopover (src/components/view_settings_popover.tsx).
  * The view-mode switch drives the module-level viewMode signal — the
  * integration contract the host maps onto ordito islands ('kanban',
- * 'table') vs the React TodoGraph ('graph'); see PARITY.md. Column
+ * 'table') vs the React TodoGraph ('graph'). Column
  * visibility persists through the ordito table's own mechanism
  * (views/table/table_preferences.ts), so the table view restores the
  * same configuration on its next mount.

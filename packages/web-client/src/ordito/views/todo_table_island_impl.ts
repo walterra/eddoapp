@@ -18,8 +18,9 @@ import { type OrditoIslandSettings, toTimeRangeSelection } from './island_settin
  *
  * Row-action "Edit todo" opens the ordito flyout in edit mode (the host
  * flyout is a module singleton, so the island wires it directly). The
- * dependency-graph drilldown still needs host-side state (see table PARITY
- * "Parity gaps"), so that menu item stays hidden.
+ * dependency-graph drilldown stays host-owned — the table view stops at
+ * the `onShowDependencies` callback and the grid has no graph rendering or
+ * navigation state — so that menu item stays hidden.
  *
  * @param el marker element the table renders into
  * @param settings host settings snapshot published by the shell

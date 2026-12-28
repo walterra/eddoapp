@@ -100,7 +100,12 @@ function onRememberMeChange(target: Signal<boolean>): (event: Event) => void {
   };
 }
 
-/** Login submit: validate, call authState.login, banner on failure. */
+/**
+ * Login submit: validate, call authState.login, banner on failure. Double
+ * submits are guarded with a local flag: `button()` takes static options
+ * and `field()` exposes no disabled binding, so the button cannot be
+ * disabled while authenticating.
+ */
 function createLoginSubmit(
   form: FormApi<LoginFormValues>,
   rememberMe: Signal<boolean>,
@@ -130,7 +135,11 @@ function createLoginSubmit(
   };
 }
 
-/** Register submit: validate, call authState.register, banner on failure. */
+/**
+ * Register submit: validate, call authState.register, banner on failure.
+ * Guards double submits with the same local flag as the login submit —
+ * the kit `button()` has no disabled binding.
+ */
 function createRegisterSubmit(
   form: FormApi<RegisterFormValues>,
   deps: AuthScreenDeps,

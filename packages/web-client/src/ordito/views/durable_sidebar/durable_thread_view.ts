@@ -8,6 +8,10 @@
  * projection, running, and send-disabled predicates are ported here as pure
  * functions; optimistic user text reconciles by exact projection ID, never
  * by message content. Copy actions replace the old library ActionBar.Copy.
+ *
+ * The message list renders on the plain, unvirtualized path: no windowed
+ * messageList option is wired here, and older history paginates through
+ * the Load earlier messages control instead.
  */
 
 import { computed, html, signal, type Signal, type TemplateResult } from '@orditojs/core';

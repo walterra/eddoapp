@@ -8,6 +8,12 @@
  * user message optimistically (mutation optimistic write) and roll it back
  * when the stream fails; on success the thread resource revalidates so the
  * server-persisted exchange replaces the optimistic entry.
+ *
+ * The transform ignores `message_end`: every assistant delta of one prompt
+ * turn accumulates into a single growing message. Core #97 per-message
+ * segmentation is deliberately not used here (the assistant panel segments
+ * per message); do not wire segmentation into this transform without
+ * reworking the thread view's tail handling.
  */
 
 import { invalidateResource, mutation, stream, type Mutation, type Stream } from '@orditojs/core';

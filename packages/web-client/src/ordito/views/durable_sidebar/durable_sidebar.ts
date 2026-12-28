@@ -261,6 +261,9 @@ export function mountDurableSidebar(
       teardown();
       return;
     }
+    // Re-key on username change only: a token refresh under the same
+    // username keeps the mounted session until it is reopened (React
+    // re-created the session on token change as well).
     if (view !== undefined) return;
     previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     view = createDurableSidebarView({

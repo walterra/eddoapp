@@ -3,8 +3,8 @@
  *
  * Renders the todo's work-diary notes chronologically and adds new notes
  * through the audited update mutation (audit action 'update'). React
- * parity is partial: the React NotesField edits and deletes individual
- * notes with attachments — see PARITY.md.
+ * parity is partial: React's NotesField also edits and deletes individual
+ * notes (with attachments); this section only appends notes.
  */
 
 import { computed, html, signal, type TemplateResult } from '@orditojs/core';

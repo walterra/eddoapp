@@ -158,7 +158,8 @@ function messageOf(
  *
  * Rich content lands on the kit's parts model (ordito #115): thinking
  * blocks, images, and assistant text become parts; plain messages carry
- * their text as `content`.
+ * their text as `content`. Tool calls and tool results are not projected:
+ * chat history renders text, thinking, and images only.
  *
  * @param entries the persisted session entries
  * @return the kit messages, oldest first

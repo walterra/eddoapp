@@ -90,6 +90,10 @@ import { flyout } from '../flyout/flyout_state';
 /**
  * Renders one todo card.
  *
+ * The completion control is a `role="checkbox"` button, not a native
+ * `<input type="checkbox">`: ordito's `html` bindings cannot set the
+ * `checked` property reactively.
+ *
  * @param todo the todo to render
  * @param deps reactive card state and the board's handlers
  * @return the card template

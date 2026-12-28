@@ -6,7 +6,7 @@
  * apiRequest's ApiError keeps only the top-level message string and drops
  * the response body, while the per-field server errors (a required feature,
  * applied through `FormApi.applyServerErrors`) need the validation
- * `details` the server attaches to 400 responses. Noted in PARITY.md.
+ * `details` the server attaches to 400 responses.
  */
 
 import { mutation, type Mutation } from '@orditojs/core';

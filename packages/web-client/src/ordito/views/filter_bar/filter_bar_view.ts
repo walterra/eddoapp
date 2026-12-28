@@ -10,7 +10,7 @@
  * the tag/context suggestion resources, and starts the debounced write-back.
  *
  * The host contract (view-mode signal ↔ islands vs React graph, timezone
- * bridge, persistence keys) is documented in PARITY.md.
+ * bridge, persistence keys) is documented in filter_bar_state.ts.
  */
 
 import {

@@ -10,10 +10,15 @@
  * column visibility persists through the ordito table's own mechanism
  * (views/table/table_preferences.ts).
  *
- * INTEGRATION CONTRACT (see PARITY.md): the host wires `viewMode` to the
- * content area — 'kanban'/'table' render ordito islands, 'graph' renders
- * the React TodoGraph. Setters persist automatically; hydrate
- * `timeZone` feeds island views that need IANA dates (todo_form, board).
+ * INTEGRATION CONTRACT: the host wires `viewMode` to the content area —
+ * 'kanban'/'table' render ordito islands, 'graph' renders the React
+ * TodoGraph. Content views derive their query range from
+ * `deriveDateRange(currentDate(), timeRange())` and apply `status()`,
+ * `timeTracking()`, `selectedTags()`, and `selectedContexts()` themselves
+ * (empty tag/context selections mean "no filter"). Setters persist
+ * automatically. `timeZone` hydration is async (profile fetch): mount the
+ * island views that do date math after hydration or re-read the signal
+ * reactively.
  */
 
 import { signal, type Resource, type Signal } from '@orditojs/core';

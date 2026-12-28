@@ -6,6 +6,9 @@
  * delete) with the assistant panel. Selecting or creating a session drives
  * the panel's switchSession(id), which re-keys the thread resource and
  * re-hydrates history; the first selection lazily creates the panel.
+ *
+ * No host mounts this workspace view yet — the exports are the intended
+ * composition surface for a future host; do not delete them as dead code.
  */
 
 import {

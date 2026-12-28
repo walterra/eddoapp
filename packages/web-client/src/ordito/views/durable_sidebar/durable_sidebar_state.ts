@@ -4,9 +4,9 @@
  * Port of the former React assistant visibility hook
  * (since deleted): visibility starts closed, and the mount bridge
  * (durable_sidebar.ts) closes the sidebar when the authenticated account
- * changes. The React hook also persists the open flag
- * in the user profile (assistantSidebarOpen); this port does not persist it
- * yet — see PARITY.md.
+ * changes. The React hook persisted the open flag in the user profile
+ * (`assistantSidebarOpen`); this port starts closed every time and does
+ * not persist across reloads.
  *
  * Opening or closing the sidebar never touches activity-log or sandbox
  * visibility preferences; the state is module-local.

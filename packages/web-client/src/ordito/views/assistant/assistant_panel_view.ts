@@ -13,6 +13,10 @@
  * into the thread signal while `stream.mark()` closes the live tail (core
  * #97 per-message segmentation — no committed-offset bookkeeping).
  *
+ * This panel speaks the container chat API (`/api/chat` sessions and
+ * prompts); the durable projection assistant (`/api/assistant`) is a
+ * different surface owned by ../durable_sidebar.
+ *
  * History hydration: the panel reads the session's persisted entries from
  * the keyed thread resource (["chat","thread",id]) and projects them
  * through the same message projection as the live feed. Sessions switch

@@ -6,6 +6,11 @@
  * indented rows below it, recursively up to a fixed depth. This module owns
  * the expansion state, the per-parent children batches, and the pure
  * flattening of grouped render items into rows plus expanded children.
+ *
+ * Expansion is a hybrid over the grid's native `groupBy`: native groupBy
+ * items host no child rows, so expanded children are spliced in as
+ * row-level injections around the grouped render items — do not move the
+ * flattening into the grid grouping.
  */
 
 import { signal, type Signal } from '@orditojs/core';

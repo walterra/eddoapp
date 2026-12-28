@@ -9,6 +9,11 @@
  * completion toggle, time-tracking start/stop, and context/due-date moves;
  * failures roll back and surface in the error banner. The changes bridge
  * revalidates every cached resource on server events.
+ *
+ * The view carries its own semantic `ob-*` classes and ships no
+ * stylesheet: the `ob-*` rules still need a home in the app's CSS, so the
+ * board renders unstyled until they are added — a missing `ob-*` rule is
+ * not a rendering bug in this module.
  */
 
 import {
