@@ -65,6 +65,8 @@ export function createChatSidebarView(options: ChatSidebarOptions = {}): ChatSid
 
   scope.run(() => {
     const sessions = chatSessionsResource();
+    // Self-load: the sidebar owns its data lifecycle (resources fetch lazily).
+    void sessions.refresh();
     const createMutation = createSessionMutation();
     const deleteMutation = deleteSessionMutation();
     // Cards stay alive between renders (their listeners must survive);

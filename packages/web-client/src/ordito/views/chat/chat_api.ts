@@ -24,7 +24,6 @@ import type {
   ContentBlock,
   CreateChatSessionRequest,
   SessionEntry,
-  TextContent,
 } from '@eddo/core-shared';
 
 import { apiRequest } from '../../../api/http';
@@ -65,19 +64,71 @@ export interface ThreadMessage {
   readonly id: string;
   readonly role: 'user' | 'assistant';
   readonly content: string;
+  /** Joined thinking blocks (assistant reasoning); omitted when empty. */
+  readonly thinking?: string;
+  /** Images carried by the message as data or remote URLs; omitted when empty. */
+  readonly images?: readonly string[];
+}
+
+/** Text, thinking, and image parts extracted from one message content. */
+interface ContentParts {
+  readonly text: string;
+  readonly thinking: string;
+  readonly images: readonly string[];
 }
 
 function byUpdatedAtDesc(a: ChatSession, b: ChatSession): number {
   return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
 }
 
-/** Extracts text from a message's string or content-block content. */
-function blockText(content: string | ContentBlock[]): string {
-  if (typeof content === 'string') return content;
-  return content
-    .filter((block): block is TextContent => block.type === 'text')
-    .map((block) => block.text)
-    .join('\n');
+/**
+ * Extracts the image source of one content block as a URL.
+ *
+ * Supports the persisted core-shared shape (`source` union) and the
+ * pi-coding-agent wire shape (`data` + `mimeType` directly).
+ *
+ * @param block the content block to inspect
+ * @return data or remote URL, or undefined for non-image blocks
+ */
+function imageSrcOf(block: ContentBlock | Record<string, unknown>): string | undefined {
+  const candidate = block as {
+    type?: unknown;
+    source?: unknown;
+    data?: unknown;
+    mimeType?: unknown;
+  };
+  if (candidate.type !== 'image') return undefined;
+  const source = candidate.source as
+    { type?: unknown; data?: unknown; mediaType?: unknown; url?: unknown } | undefined;
+  if (source !== undefined) {
+    if (source.type === 'base64' && typeof source.data === 'string') {
+      return `data:${String(source.mediaType ?? 'image/png')};base64,${source.data}`;
+    }
+    if (source.type === 'url' && typeof source.url === 'string') return source.url;
+  }
+  if (typeof candidate.data === 'string') {
+    return `data:${String(candidate.mimeType ?? 'image/png')};base64,${candidate.data}`;
+  }
+  return undefined;
+}
+
+/** Splits a message's string or content-block content into parts. */
+function splitContent(content: string | ContentBlock[]): ContentParts {
+  if (typeof content === 'string') return { text: content, thinking: '', images: [] };
+  const texts: string[] = [];
+  const thoughts: string[] = [];
+  const images: string[] = [];
+  for (const block of content) {
+    const candidate = block as { type?: unknown; text?: unknown; thinking?: unknown };
+    if (candidate.type === 'text' && typeof candidate.text === 'string') texts.push(candidate.text);
+    else if (candidate.type === 'thinking' && typeof candidate.thinking === 'string') {
+      thoughts.push(candidate.thinking);
+    } else {
+      const src = imageSrcOf(block);
+      if (src !== undefined) images.push(src);
+    }
+  }
+  return { text: texts.join('\n'), thinking: thoughts.join('\n'), images };
 }
 
 /** Converts persisted message entries into kit messages (user/assistant). */
@@ -87,11 +138,15 @@ export function entriesToThreadMessages(entries: readonly SessionEntry[]): Threa
     if (entry.type !== 'message') return;
     const message = entry.message;
     if (message.role !== 'user' && message.role !== 'assistant') return;
-    messages.push({
+    const parts = splitContent(message.content);
+    const rich = {
       id: `${entry.id}-${String(index)}`,
       role: message.role,
-      content: blockText(message.content),
-    });
+      content: parts.text,
+      thinking: parts.thinking === '' ? undefined : parts.thinking,
+      images: parts.images.length === 0 ? undefined : parts.images,
+    };
+    messages.push(rich);
   });
   return messages;
 }

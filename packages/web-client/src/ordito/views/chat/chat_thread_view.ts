@@ -32,8 +32,10 @@ import {
   entriesToThreadMessages,
   startSessionMutation,
   type ChatThread,
+  type ThreadMessage,
 } from './chat_api';
 import { createPromptSession, sendPromptMutation, type PromptSession } from './chat_prompt_stream';
+import { createSessionStatusView } from './session_status_view';
 
 /**
  * Structural stand-in for the kit's unexported handle type
@@ -64,63 +66,86 @@ export interface ChatThreadViewOptions {
   readonly placeholder?: string;
 }
 
-/** Renders one kit message: assistant text as markdown, user text as text. */
-function renderMessage(msg: ChatMessage): TemplateResult | string {
-  if (msg.role !== 'assistant') return msg.content;
-  const body = markdownView(msg.content);
-  return html`<div
-    class="oc-chat-view__msg oc-chat-view__msg--assistant"
-    data-message-id="${msg.id}"
-  >
-    ${body}
-  </div>`;
+/** Merges template parts into one disposable template. */
+function composeTemplates(parts: readonly TemplateResult[]): TemplateResult {
+  const fragment = document.createDocumentFragment();
+  for (const part of parts) {
+    for (const node of Array.from(part.fragment.childNodes)) fragment.appendChild(node);
+  }
+  return { fragment, dispose: () => parts.forEach((part) => part.dispose()) };
 }
 
+/** Builds the rich assistant render: thinking, images, then markdown text. */
+function assistantBody(rich: ThreadMessage | undefined, msg: ChatMessage): TemplateResult {
+  const parts: TemplateResult[] = [];
+  if (rich?.thinking !== undefined && rich.thinking !== '') {
+    parts.push(html`
+      <details class="oc-chat-view__thinking">
+        <summary>Thinking</summary>
+        <p>${rich.thinking}</p>
+      </details>
+    `);
+  }
+  for (const src of rich?.images ?? []) {
+    parts.push(html`<img class="oc-chat-view__image" alt="Attached image" src="${src}" />`);
+  }
+  parts.push(markdownView(msg.content));
+  const wrapper = html`
+    <div class="oc-chat-view__msg oc-chat-view__msg--assistant" data-message-id="${msg.id}">
+      ${composeTemplates(parts)}
+    </div>
+  `;
+  return wrapper;
+}
+
+/**
+ * Renders one kit message: assistant text as markdown (plus thinking and
+ * images when the entry carries them), user text as text.
+ */
+function createRenderMessage(
+  richMessages: Computed<readonly ThreadMessage[]>,
+): (msg: ChatMessage) => TemplateResult | string {
+  return (msg) => {
+    if (msg.role !== 'assistant') return msg.content;
+    const rich = richMessages().find((candidate) => candidate.id === msg.id);
+    return assistantBody(rich, msg);
+  };
+}
+
+/** Combined messages source: rich entries (thinking/images) plus kit messages. */
+type MessagesSource = {
+  rich: Computed<readonly ThreadMessage[]>;
+  messages: Computed<readonly ChatMessage[]>;
+};
+
 /** Builds the messages source: loaded entries plus the streaming tail. */
-function createMessagesSource(
-  thread: Resource<ChatThread>,
-  prompt: PromptSession,
-): Computed<readonly ChatMessage[]> {
-  return computed(() => {
+function createMessagesSource(thread: Resource<ChatThread>, prompt: PromptSession): MessagesSource {
+  const rich = computed(() => {
     const state = thread();
-    const base = state.data === undefined ? [] : entriesToThreadMessages(state.data.entries);
+    return state.data === undefined ? [] : entriesToThreadMessages(state.data.entries);
+  });
+  const messages = computed(() => {
+    const base: readonly ChatMessage[] = rich().map((message) => ({
+      id: message.id,
+      role: message.role,
+      content: message.content,
+    }));
     const status = prompt.stream.status();
     const streaming = status === 'pending' || status === 'streaming';
     const text = streaming ? prompt.stream.text() : '';
     if (text === '') return base;
-    return [...base, { id: 'streaming-reply', role: 'assistant', content: text }];
+    return [...base, { id: 'streaming-reply', role: 'assistant' as const, content: text }];
   });
-}
-
-/** Builds the section visibility labels for loading/error/panel states. */
-function createStatusSource(thread: Resource<ChatThread>) {
-  const statusText = computed(() => {
-    const state = thread();
-    if (state.status === 'pending') return 'Loading session…';
-    if (state.status === 'errored' && state.data === undefined) return 'Failed to load session';
-    return '';
-  });
-  const statusHidden = computed(() => (statusText() === '' ? 'true' : undefined));
-  const panelText = computed(() => {
-    const state = thread();
-    const containerState = state.data?.session.containerState;
-    return containerState !== undefined && containerState !== 'running'
-      ? `Session is ${containerState}`
-      : '';
-  });
-  const panelHidden = computed(() => (panelText() === '' ? 'true' : undefined));
-  const threadHidden = computed(() => (panelText() === '' ? undefined : 'true'));
-  return { statusText, statusHidden, panelText, panelHidden, threadHidden };
+  return { rich, messages };
 }
 
 /** Builds the kit components (list, composer, indicator) for a view. */
 function createKits(
   sessionId: string,
-  thread: Resource<ChatThread>,
+  messagesSource: MessagesSource,
   prompt: PromptSession,
   options: ChatThreadViewOptions,
 ): {
-  messages: Computed<readonly ChatMessage[]>;
   kits: KitHandle[];
   resultNodes: TemplateResult[];
 } {
@@ -129,8 +154,10 @@ function createKits(
     const status = prompt.stream.status();
     return status === 'pending' || status === 'streaming';
   });
-  const messages = createMessagesSource(thread, prompt);
-  const list = messageList({ messages, render: renderMessage });
+  const list = messageList({
+    messages: messagesSource.messages,
+    render: createRenderMessage(messagesSource.rich),
+  });
   const box = composer({
     onSend: (text) => sendMutation.run({ text }).catch(() => undefined),
     pending: computed(() => busy() || sendMutation.pending()),
@@ -141,9 +168,34 @@ function createKits(
     onCancel: () => void prompt.abortPrompt(),
   });
   return {
-    messages,
     kits: [list, indicator, box],
     resultNodes: [list.result, indicator.result, box.result],
+  };
+}
+
+/** Load/error status labels for the thread area. */
+function createLoadStatusSource(thread: Resource<ChatThread>): {
+  statusText: Computed<string>;
+  statusHidden: Computed<string | undefined>;
+} {
+  const statusText = computed(() => {
+    const state = thread();
+    if (state.status === 'pending') return 'Loading session…';
+    if (state.status === 'errored' && state.data === undefined) return 'Failed to load session';
+    return '';
+  });
+  return { statusText, statusHidden: computed(() => (statusText() === '' ? 'true' : undefined)) };
+}
+
+/** Start-mutation control shared by the session status panel. */
+function createStartControl(
+  sessionId: string,
+  thread: Resource<ChatThread>,
+): { starting: Computed<boolean>; onStart: () => void } {
+  const startMutation = startSessionMutation();
+  return {
+    starting: computed(() => startMutation.pending()),
+    onStart: () => void startMutation.run(sessionId).then(() => thread.refresh()),
   };
 }
 
@@ -162,28 +214,27 @@ export function createChatThreadView(
   scope.run(() => {
     thread = chatThreadResource(sessionId);
     prompt = createPromptSession(sessionId);
-    const startMutation = startSessionMutation();
-    const statuses = createStatusSource(thread);
-    const built = createKits(sessionId, thread, prompt, options);
+    const control = createStartControl(sessionId, thread);
+    const status = createSessionStatusView({
+      threadResource: () => thread,
+      onStart: control.onStart,
+      starting: control.starting,
+    });
+    const loading = createLoadStatusSource(thread);
+    const threadHidden = computed(() => status.hidden());
+    const messagesSource = createMessagesSource(thread, prompt);
+    messages = messagesSource.messages;
+    const built = createKits(sessionId, messagesSource, prompt, options);
     kits = built.kits;
-    messages = built.messages;
-
-    const startSession = (): void => {
-      void startMutation.run(sessionId).then(() => thread.refresh());
-    };
 
     result = html`<div class="oc-chat-view" data-session-id="${sessionId}">
-      <div class="oc-chat-view__status" hidden="${statuses.statusHidden}">
-        ${statuses.statusText}
-      </div>
-      <div class="oc-chat-view__panel" hidden="${statuses.panelHidden}">
-        <span>${statuses.panelText}</span>
-        <button type="button" onclick=${startSession}>Start session</button>
-      </div>
-      <div class="oc-chat-view__thread" hidden="${statuses.threadHidden}">${built.resultNodes}</div>
+      <div class="oc-chat-view__status" hidden="${loading.statusHidden}">${loading.statusText}</div>
+      ${status.result}
+      <div class="oc-chat-view__thread" hidden="${threadHidden}">${built.resultNodes}</div>
     </div>`;
 
     scope.onDispose(() => {
+      status.dispose();
       prompt.dispose();
       for (const kit of kits) kit.dispose();
     });

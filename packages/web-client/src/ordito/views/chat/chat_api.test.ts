@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type {
   ChatSession,
+  ContentBlock,
   SessionEntry,
   SessionMessageEntry,
   UserMessage,
@@ -158,6 +159,68 @@ describe('chatThreadResource', () => {
       { id: 'e1-0', role: 'user', content: 'hello' },
       { id: 'e2-1', role: 'assistant', content: 'hi there' },
     ]);
+  });
+
+  it('extracts thinking blocks and image blocks into thread messages', async () => {
+    const entries: SessionEntry[] = [
+      {
+        type: 'message',
+        id: 'e1',
+        parentId: null,
+        timestamp: '2026-01-01T00:00:00.000Z',
+        message: {
+          role: 'user',
+          content: [
+            {
+              type: 'image',
+              data: 'BASE64DATA',
+              mimeType: 'image/jpeg',
+            } as unknown as ContentBlock,
+          ],
+        },
+      },
+      {
+        type: 'message',
+        id: 'e2',
+        parentId: null,
+        timestamp: '2026-01-01T00:00:00.000Z',
+        message: {
+          role: 'assistant',
+          content: [
+            { type: 'thinking', thinking: 'let me consider' },
+            { type: 'text', text: 'the answer' },
+            {
+              type: 'image',
+              source: { type: 'base64', mediaType: 'image/png', data: 'PNGDATA' },
+            },
+          ],
+        },
+      },
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse({ session: makeSession('s1'), entries })),
+    );
+
+    await chatThreadResource('s1').refresh();
+    await waitFor(() => peekResource<ChatThread>(chatThreadKey('s1')) !== undefined);
+
+    const messages = entriesToThreadMessages(
+      peekResource<ChatThread>(chatThreadKey('s1'))?.entries ?? [],
+    );
+    expect(messages[0]).toEqual({
+      id: 'e1-0',
+      role: 'user',
+      content: '',
+      images: ['data:image/jpeg;base64,BASE64DATA'],
+    });
+    expect(messages[1]).toEqual({
+      id: 'e2-1',
+      role: 'assistant',
+      content: 'the answer',
+      thinking: 'let me consider',
+      images: ['data:image/png;base64,PNGDATA'],
+    });
   });
 });
 

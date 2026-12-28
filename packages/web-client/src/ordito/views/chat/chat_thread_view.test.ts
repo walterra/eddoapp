@@ -9,7 +9,7 @@ import { render, settle, userEvent, waitFor } from '@orditojs/core/testing';
 import { clearMarkdownCache } from '@orditojs/markdown';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { SessionEntry, SessionMessageEntry } from '@eddo/core-shared';
+import type { ContentBlock, SessionEntry, SessionMessageEntry } from '@eddo/core-shared';
 
 import { chatThreadKey, type ChatThread } from './chat_api';
 import { createChatThreadView, type ChatThreadView } from './chat_thread_view';
@@ -33,6 +33,24 @@ function assistantEntry(id: string, text: string): SessionMessageEntry {
     parentId: null,
     timestamp: '2026-01-01T00:00:00.000Z',
     message: { role: 'assistant', content: [{ type: 'text', text }] },
+  };
+}
+
+/** Assistant entry carrying a thinking block, text, and an image block. */
+function richAssistantEntry(id: string): SessionMessageEntry {
+  return {
+    type: 'message',
+    id,
+    parentId: null,
+    timestamp: '2026-01-01T00:00:00.000Z',
+    message: {
+      role: 'assistant',
+      content: [
+        { type: 'thinking', thinking: 'pondering the question' },
+        { type: 'text', text: 'rich reply' },
+        { type: 'image', data: 'QUVDUg', mimeType: 'image/png' } as unknown as ContentBlock,
+      ],
+    },
   };
 }
 
@@ -61,6 +79,7 @@ function threadResponse(): Response {
       worktreeState: 'ready',
       createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: '2026-01-01T00:00:00.000Z',
+      ...sessionPatch,
       stats: {
         messageCount: 0,
         userMessageCount: 0,
@@ -94,7 +113,10 @@ const localStorageMock = {
 
 /** Entries served by the thread GET; the prompt appends the exchange. */
 let persisted: SessionEntry[] = [];
+/** Session fields overlaid on the served session (container state, logs). */
+let sessionPatch: Record<string, unknown> = {};
 let promptsSent = 0;
+let startCalls = 0;
 /** Resolves the gated prompt response (tests open it to let the POST through). */
 let openPrompt!: () => void;
 /** Fails the prompt response with HTTP 500 instead of streaming. */
@@ -106,12 +128,18 @@ let closeStream: () => void = () => undefined;
 beforeEach(() => {
   vi.stubGlobal('localStorage', localStorageMock);
   persisted = [userEntry('u1', 'hello'), assistantEntry('a1', 'earlier reply')];
+  sessionPatch = {};
   promptsSent = 0;
+  startCalls = 0;
   failPrompt = false;
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
+      if (url.endsWith('/start')) {
+        startCalls += 1;
+        return jsonResponse({ success: true });
+      }
       if (!url.endsWith('/prompt')) return threadResponse();
       // Hold the response until the test opens the gate.
       await new Promise<void>((resolve) => {
@@ -225,5 +253,74 @@ describe('chatThreadView', () => {
     await waitFor(() => cachedEntries().length === 2);
     await waitFor(() => !(container.textContent?.includes('boom prompt') ?? false));
     view.dispose();
+  });
+
+  it('renders thinking blocks and images from persisted entries', async () => {
+    persisted = [richAssistantEntry('a1')];
+    const result = render<ThreadHandles>((handles) => {
+      const view = createChatThreadView(SESSION_ID);
+      handles.collect('view', view);
+      return view.result;
+    });
+    await waitFor(() => result.container.textContent?.includes('rich reply') ?? false);
+
+    const thinking = result.container.querySelector('.oc-chat-view__thinking p');
+    expect(thinking?.textContent).toBe('pondering the question');
+    const image = result.container.querySelector('.oc-chat-view__image');
+    expect(image?.getAttribute('src')).toBe('data:image/png;base64,QUVDUg');
+    result.view.dispose();
+  });
+
+  it('shows the setup panel with logs and a start button while starting', async () => {
+    sessionPatch = {
+      containerState: 'pending',
+      setupLogs: [
+        {
+          step: 'clone',
+          status: 'completed',
+          message: 'Cloned repository',
+          timestamp: '2026-01-01T00:00:00.000Z',
+        },
+        {
+          step: 'install',
+          status: 'started',
+          message: 'Installing dependencies',
+          timestamp: '2026-01-01T00:00:01.000Z',
+        },
+      ],
+    };
+    const result = render<ThreadHandles>((handles) => {
+      const view = createChatThreadView(SESSION_ID);
+      handles.collect('view', view);
+      return view.result;
+    });
+    await waitFor(() => result.container.querySelector('.oc-session-status__start') !== null);
+    const container = result.container;
+
+    await waitFor(() => container.textContent?.includes('Installing dependencies') ?? false);
+    expect(container.textContent).toContain('Cloned repository');
+    expect(container.querySelector('.oc-session-status__log--completed')).not.toBeNull();
+    expect(container.querySelector('.oc-session-status__log--started')).not.toBeNull();
+    expect(container.textContent).toContain('Session is pending');
+
+    userEvent.click(container.querySelector<HTMLButtonElement>('.oc-session-status__start')!);
+    await waitFor(() => startCalls === 1);
+    result.view.dispose();
+  });
+
+  it('shows Setup failed with the error panel when setup errored without logs', async () => {
+    sessionPatch = { containerState: 'error', setupError: 'Docker daemon unreachable' };
+    const result = render<ThreadHandles>((handles) => {
+      const view = createChatThreadView(SESSION_ID);
+      handles.collect('view', view);
+      return view.result;
+    });
+    await waitFor(() => result.container.textContent?.includes('Setup failed') ?? false);
+
+    const container = result.container;
+    await waitFor(() => container.textContent?.includes('Docker daemon unreachable') ?? false);
+    const startButton = container.querySelector<HTMLButtonElement>('.oc-session-status__start')!;
+    expect(startButton.textContent?.trim()).toBe('Retry');
+    result.view.dispose();
   });
 });
