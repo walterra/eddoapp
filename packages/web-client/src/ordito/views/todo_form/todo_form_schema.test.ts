@@ -69,7 +69,7 @@ describe('todoFormSchema', () => {
 describe('createForm tags array field', () => {
   /** Fresh form over the shared schema with the boundary parser wired. */
   function makeForm() {
-    return createForm(todoFormSchema, { parse: parseTodoForm });
+    return createForm(todoFormSchema, { url: '/api/todos', method: 'POST', parse: parseTodoForm });
   }
 
   it('builds the optional array as a real array field with addItem/removeAt', () => {
@@ -88,14 +88,14 @@ describe('createForm tags array field', () => {
 
   it('validates a form whose tags array is empty', async () => {
     const form = makeForm();
-    form.fields.title.value.set('Buy milk');
+    form.fields.title!.value.set('Buy milk');
 
     expect(await form.validateAll()).toBe(true);
   });
 
   it('keeps item rules on array items', async () => {
     const form = makeForm();
-    form.fields.title.value.set('Buy milk');
+    form.fields.title!.value.set('Buy milk');
     form.fields.tags!.addItem('');
 
     expect(await form.validateAll()).toBe(false);
