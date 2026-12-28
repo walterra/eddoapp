@@ -11,7 +11,7 @@ overrides:
   zod: '4.4.3'
   # Single @orditojs/core instance: companion packages link their own copy,
   # and effects registered in a second instance never see our signals.
-  '@orditojs/core': '0.10.0'
+  '@orditojs/core': '0.11.0'
   # Preserve the lookup export required by @assistant-ui/core@0.1.17.
   '@assistant-ui/core@0.1.17>@assistant-ui/store': '0.2.9'
   '@assistant-ui/react@0.12.28>@assistant-ui/store': '0.2.9'
@@ -42,7 +42,7 @@ allowBuilds:
 
 minimumReleaseAgeExclude:
   - pi-durable-couchdb@0.0.2
-  - '@orditojs/core@0.8.0 || 0.8.1 || 0.9.0 || 0.10.0'
-  - '@orditojs/icons@0.1.1 || 0.1.2'
-  - '@orditojs/markdown@0.2.0 || 0.2.1'
-  - '@orditojs/ui-components@0.2.0 || 0.2.1'
+  - '@orditojs/core@0.8.0 || 0.8.1 || 0.9.0 || 0.10.0 || 0.11.0'
+  - '@orditojs/icons@0.1.1 || 0.1.2 || 0.1.3'
+  - '@orditojs/markdown@0.2.0 || 0.2.1 || 0.2.3'
+  - '@orditojs/ui-components@0.2.0 || 0.2.1 || 0.3.0'
