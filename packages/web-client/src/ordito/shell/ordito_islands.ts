@@ -71,19 +71,15 @@ export function registerIsland(name: string, load: IslandViewLoader): void {
  * Scans `root` for island markers and mounts every unmounted one. Injects
  * the ui-components stylesheet first (idempotent), so views render themed.
  *
- * The scan root itself is included when it carries the marker attribute:
- * core's mountIslands (0.11.0) resolves candidates via querySelectorAll,
- * which excludes the root — a marker passed as its own scan root would be
- * silently skipped (ordito#135). We mount the root directly in that case.
+ * Core ≥ 0.11.1 matches a marker on the scan root itself (ordito#135/
+ * PR #136); the React host relies on that — it passes the marker element
+ * itself (containerRef.current) as the scan root.
  *
  * @param root element to scan (typically the host component's container)
  * @return disposer that unmounts what this scan mounted; idempotent
  */
 export function mountOrditoIslands(root: HTMLElement): () => void {
   injectUiStyles();
-  const ISLAND_ATTR = 'data-ordito-island';
-  const mountRoot = root.hasAttribute(ISLAND_ATTR) ? root.parentElement : root;
-  if (mountRoot === null) return () => undefined;
-  const scan = mountIslands(mountRoot);
+  const scan = mountIslands(root);
   return () => scan.dispose();
 }
