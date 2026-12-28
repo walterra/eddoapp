@@ -6,6 +6,8 @@ import { lazy, Suspense, useCallback, useEffect, useState, type FC } from 'react
 import { useAssistantSidebar } from '../hooks/use_assistant_sidebar';
 import { useProfile } from '../hooks/use_profile';
 import { useTodoFlyoutContext } from '../hooks/use_todo_flyout';
+import { auditSidebar } from '../ordito/views/audit/audit_sidebar_state';
+import { useOrditoSignal } from '../ordito_react';
 import { TodosView } from './todos_view';
 import { UserProfile } from './user_profile';
 
@@ -29,30 +31,32 @@ const ViewLoadingFallback = () => (
   </div>
 );
 
-/** Hook for activity sidebar state with optimistic updates and persistence */
+/** Activity sidebar state: ordito singleton mirrored into React, persisted to preferences. */
 function useActivitySidebar() {
   const { profile, updatePreferences } = useProfile();
-  const [isOpen, setIsOpen] = useState(false);
+  const isOpen = useOrditoSignal(auditSidebar.expanded);
 
   useEffect(() => {
     if (profile?.preferences?.activitySidebarOpen !== undefined) {
-      setIsOpen(profile.preferences.activitySidebarOpen);
+      auditSidebar.initExpanded(profile.preferences.activitySidebarOpen);
     }
   }, [profile?.preferences?.activitySidebarOpen]);
 
-  const toggle = useCallback(() => {
-    const newState = !isOpen;
-    setIsOpen(newState);
-    void updatePreferences({ activitySidebarOpen: newState });
-  }, [isOpen, updatePreferences]);
-
-  const setOpen = useCallback(
-    (open: boolean) => {
-      setIsOpen(open);
+  // Sidebar-driven toggles (collapse button) persist through this handler.
+  useEffect(() => {
+    auditSidebar.onExpandedChange((open: boolean) => {
       void updatePreferences({ activitySidebarOpen: open });
-    },
-    [updatePreferences],
-  );
+    });
+    return () => auditSidebar.onExpandedChange(undefined);
+  }, [updatePreferences]);
+
+  const toggle = useCallback(() => {
+    auditSidebar.toggle();
+  }, []);
+
+  const setOpen = useCallback((open: boolean) => {
+    auditSidebar.setExpanded(open);
+  }, []);
 
   return { isOpen, toggle, setOpen };
 }

@@ -1,7 +1,7 @@
 /**
  * Todos view wrapper component with header and sidebars.
  */
-import { lazy, Suspense, type FC, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, type FC, type ReactNode } from 'react';
 import {
   HiOutlineChat,
   HiOutlineClipboardList,
@@ -11,7 +11,7 @@ import {
 } from 'react-icons/hi';
 
 import type { AssistantSidebarState } from '../hooks/use_assistant_sidebar';
-import { AuditSidebar } from './audit_sidebar';
+import { mountAuditSidebar } from '../ordito/views/audit/audit_sidebar';
 import { SearchPopover } from './search_popover';
 
 // Lazy load ChatSidebar - it's heavy due to @assistant-ui dependencies
@@ -167,6 +167,16 @@ export interface TodosViewProps {
   onSelectTodo: (todoId: string) => void;
 }
 
+/** Host bridge: mounts the ordito audit sidebar into a slot element. */
+const AuditSidebarSlot: FC = () => {
+  const slotRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (slotRef.current === null) return undefined;
+    return mountAuditSidebar(slotRef.current);
+  }, []);
+  return <div className="contents" data-testid="audit-sidebar-slot" ref={slotRef} />;
+};
+
 /** Main content area with header and children */
 const MainContent: FC<{
   children: ReactNode;
@@ -185,19 +195,16 @@ const MainContent: FC<{
 
 type TodoSidebarsProps = Pick<
   TodosViewProps,
-  'activitySidebar' | 'assistantSidebar' | 'chatSidebar' | 'isAuthenticated' | 'onExpandChat'
+  'assistantSidebar' | 'chatSidebar' | 'isAuthenticated' | 'onExpandChat'
 >;
 const TodoSidebars: FC<TodoSidebarsProps> = ({
-  activitySidebar,
   assistantSidebar,
   chatSidebar,
   isAuthenticated,
   onExpandChat,
 }) => (
   <>
-    {isAuthenticated && activitySidebar.isOpen && (
-      <AuditSidebar isOpen={activitySidebar.isOpen} onToggle={activitySidebar.setOpen} />
-    )}
+    {isAuthenticated && <AuditSidebarSlot />}
     {isAuthenticated && assistantSidebar.isOpen && (
       <Suspense fallback={null}>
         <AssistantSidebar onClose={assistantSidebar.close} />
@@ -249,7 +256,6 @@ export const TodosView: FC<TodosViewProps> = (props) => {
       <div className="flex min-h-0 flex-1">
         <MainContent headerProps={headerProps}>{children}</MainContent>
         <TodoSidebars
-          activitySidebar={activitySidebar}
           assistantSidebar={assistantSidebar}
           chatSidebar={chatSidebar}
           isAuthenticated={isAuthenticated}

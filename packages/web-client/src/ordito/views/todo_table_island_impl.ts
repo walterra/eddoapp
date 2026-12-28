@@ -10,14 +10,16 @@ import { createTodoTableController } from './table/table_grid';
 import { mountTodoTable } from './table/table_view';
 
 import { rangeForSelection } from './board/time_range';
+import { openFlyout } from './flyout/flyout_state';
 import { type OrditoIslandSettings, toTimeRangeSelection } from './island_settings';
 
 /**
  * Mounts the table into `el` with the given host settings.
  *
- * Host-owned extras stay unwired for now (table PARITY "Parity gaps"): the
- * edit modal and the dependency-graph drilldown need host-side state that the
- * island host does not own yet, so the row-action menu items stay hidden.
+ * Row-action "Edit todo" opens the ordito flyout in edit mode (the host
+ * flyout is a module singleton, so the island wires it directly). The
+ * dependency-graph drilldown still needs host-side state (see table PARITY
+ * "Parity gaps"), so that menu item stays hidden.
  *
  * @param el marker element the table renders into
  * @param settings host settings snapshot published by the shell
@@ -26,5 +28,9 @@ import { type OrditoIslandSettings, toTimeRangeSelection } from './island_settin
 export function todoTableIslandView(el: Element, settings: OrditoIslandSettings): () => void {
   const range = rangeForSelection(settings.now, toTimeRangeSelection(settings.selectedTimeRange));
   const controller = createTodoTableController(range.start, range.end);
-  return mountTodoTable(el, { controller, timeZone: settings.timeZone });
+  return mountTodoTable(el, {
+    controller,
+    onEdit: (todo): void => openFlyout(todo, 'edit'),
+    timeZone: settings.timeZone,
+  });
 }

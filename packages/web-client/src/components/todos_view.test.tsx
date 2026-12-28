@@ -3,7 +3,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TodosView, type TodosViewProps } from './todos_view';
 
 const fixture = vi.hoisted(() => ({ assistant: vi.fn() }));
-vi.mock('./audit_sidebar', () => ({ AuditSidebar: () => <div>Activity sidebar</div> }));
+vi.mock('../ordito/views/audit/audit_sidebar', () => ({
+  mountAuditSidebar: (slot: HTMLElement) => {
+    slot.textContent = 'Activity sidebar';
+    return () => undefined;
+  },
+}));
 vi.mock('./health_indicator_popover', () => ({ HealthIndicatorPopover: () => null }));
 vi.mock('./search_popover', () => ({ SearchPopover: () => null }));
 vi.mock('./chat', () => ({ ChatSidebar: () => null }));

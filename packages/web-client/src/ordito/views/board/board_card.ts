@@ -85,6 +85,8 @@ function linkButton(todo: Todo): TemplateResult {
   >`;
 }
 
+import { flyout } from '../flyout/flyout_state';
+
 /**
  * Renders one todo card.
  *
@@ -111,7 +113,14 @@ export function todoCard(todo: Todo, deps: TodoCardDeps): TemplateResult {
     >
       ${CheckIcon({ size: '1em', title: completed ? 'Completed' : 'Not completed' })}
     </button>
-    <span class="ob-card__title">${todo.title}</span>
+    <button
+      type="button"
+      class="ob-card__title"
+      aria-label=${`Open "${todo.title}"`}
+      onclick=${() => flyout.openTodo(todo)}
+    >
+      ${todo.title}
+    </button>
     ${subtaskIndicator(todo, deps)}
     ${todo.tags.map((tag) => badge({ tone: 'neutral', children: tag }))}
     ${todo.link ? linkButton(todo) : ''} ${timerButton(todo, deps)}
