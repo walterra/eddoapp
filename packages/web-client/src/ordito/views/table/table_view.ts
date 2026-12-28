@@ -1,26 +1,38 @@
 /**
  * Ordito todo table view.
  *
- * virtualKeyed over the controller's windowed rows, a sticky sortable
- * header, and loading/empty/errored status text plus a retry affordance.
+ * virtualKeyed over the controller's context-grouped render items, a
+ * sticky sortable header with a select-all toggle and column settings,
+ * per-row selection checkboxes, a bulk toolbar, pagination controls, and
+ * loading/empty/errored status text plus a retry affordance.
+ *
  * The scroll container is injectable: tests drive the Viewport signals
- * directly; production wires them with createScrollViewport().attach().
+ * directly; production mounts through mountTodoTable(), which wires
+ * createScrollViewport().attach() onto the rendered scroll element.
  */
 
 import {
   computed,
   errorBoundary,
   html,
+  mount,
   signal,
   virtualKeyed,
   type TemplateResult,
   type Viewport,
 } from '@orditojs/core';
 
-// GridRow mirrors the unexported core type (walterra/ordito#71).
-import type { GridRow, TableColumnId, TableColumnSpec } from './table_columns';
-import { TABLE_COLUMNS, cellText } from './table_columns';
+import type { Todo } from '@eddo/core-shared';
+
+import { createPopoverManager, type PopoverManager } from './popovers';
+import { bulkToolbar, selectionCell } from './selection_bar';
+import { renderCell, type RowRenderingContext } from './table_cells';
+import type { GridRow } from './table_columns';
+import { TABLE_COLUMNS } from './table_columns';
 import type { TodoTableController } from './table_grid';
+import type { GroupHeaderItem, RenderItem } from './table_grouping';
+import { tablePagination } from './table_pagination';
+import { columnSettingsButton } from './table_settings';
 
 /** Options for {@link todoTableView}. */
 export interface TableViewOptions {
@@ -30,6 +42,10 @@ export interface TableViewOptions {
   readonly viewport: Viewport;
   /** Items rendered beyond the visible range on each side. */
   readonly overscan?: number;
+  /** Popover manager for row popovers; created per render when absent. */
+  readonly popoverManager?: PopoverManager;
+  /** Host edit callback; the action-menu item is hidden when absent. */
+  readonly onEdit?: (todo: Todo) => void;
 }
 
 /** A scroll-driven viewport plus its wiring handle. */
@@ -62,39 +78,92 @@ export function createScrollViewport(): ScrollViewport {
 }
 
 /** Renders the sort-indicator glyph for one column header. */
-function sortIndicator(controller: TodoTableController, columnId: TableColumnId): string {
+function sortIndicator(controller: TodoTableController, columnId: string): string {
   const sort = controller.grid().sortState();
   if (sort === null || sort.column !== columnId) return '';
   return sort.direction === 'asc' ? '\u25B2' : '\u25BC';
 }
 
 /** Builds one sortable header cell. */
-function headerCell(controller: TodoTableController, column: TableColumnSpec): TemplateResult {
-  const indicator = computed(() => sortIndicator(controller, column.id));
-  return html`<button
-    type="button"
-    class="table-sort"
-    data-column="${column.id}"
-    onclick=${() => controller.grid().toggleSort(column.id)}
-  >
-    ${column.label} ${indicator}
-  </button>`;
+function headerCell(
+  controller: TodoTableController,
+  columnId: string,
+  label: string,
+): TemplateResult {
+  const indicator = computed(() => sortIndicator(controller, columnId));
+  const cellClass = computed(() => {
+    const visibility = controller.grid().columnVisibility[columnId];
+    const shown = visibility === undefined || visibility();
+    return shown ? 'table-header-cell' : 'table-header-cell table-cell-hidden';
+  });
+  return html`<span class=${cellClass}>
+    <button
+      type="button"
+      class="table-sort"
+      data-column="${columnId}"
+      onclick=${() => controller.grid().toggleSort(columnId)}
+    >
+      ${label} ${indicator}
+    </button>
+  </span>`;
 }
 
-/** Builds the sticky header row from the static column specs. */
-function tableHeader(controller: TodoTableController): TemplateResult {
+/** Builds the sticky header row: select-all toggle, columns, settings. */
+function tableHeader(controller: TodoTableController, manager: PopoverManager): TemplateResult {
+  const allSelected = computed(() => {
+    const grid = controller.grid();
+    return controller.filteredCount() > 0 && grid.selected().size === controller.filteredCount();
+  });
+  const allChecked = computed(() => String(allSelected()));
   return html`<div class="table-header" role="row">
-    ${TABLE_COLUMNS.map((column) => headerCell(controller, column))}
+    <button
+      type="button"
+      role="checkbox"
+      class="table-select-all"
+      aria-checked=${allChecked}
+      title="Select all"
+      onclick=${() => (allSelected() ? controller.grid().clearSelection() : controller.grid().selectAll())}
+    >
+      ${allSelected}
+    </button>
+    ${TABLE_COLUMNS.map((column) => headerCell(controller, column.id, column.label))}
+    ${columnSettingsButton(controller, manager)}
   </div>`;
 }
 
-/** Builds one virtualized row from a grid row. */
-function renderRow(row: GridRow): TemplateResult {
-  const cells = TABLE_COLUMNS.map(
-    (column) =>
-      html`<span class="${`table-cell cell-${column.id}`}">${cellText(column.id, row)}</span>`,
-  );
-  return html`<div class="table-row" data-todo-id="${String(row.id)}">${cells}</div>`;
+/** Builds the context group header row. */
+function renderGroupHeader(item: GroupHeaderItem): TemplateResult {
+  return html`<div class="table-group" role="row" data-context="${item.context}">
+    <h3 class="table-group-context">${item.context}</h3>
+    <span class="table-group-duration">${item.duration}</span>
+    <span class="table-group-count">${item.rowCount}</span>
+  </div>`;
+}
+
+/** Builds one virtualized todo row from a grid row. */
+function renderRow(
+  controller: TodoTableController,
+  row: GridRow,
+  context: RowRenderingContext,
+): TemplateResult {
+  const cells = TABLE_COLUMNS.map((column) => renderCell(controller, column, row, context));
+  return html`<div class="table-row" role="row" data-todo-id="${String(row['id'])}">
+    ${selectionCell(controller, row)}${cells}
+  </div>`;
+}
+
+/** Builds one grouped render item (group header or todo row). */
+function renderItem(
+  controller: TodoTableController,
+  item: RenderItem,
+  context: RowRenderingContext,
+): TemplateResult {
+  return item.kind === 'group' ? renderGroupHeader(item) : renderRow(controller, item.row, context);
+}
+
+/** Key of one grouped render item for virtualKeyed. */
+function itemKey(item: RenderItem): string {
+  return item.kind === 'group' ? `group:${item.context}` : String(item.row['id']);
 }
 
 /** Derives the status line text from resource status and row count. */
@@ -108,30 +177,35 @@ function statusMessage(controller: TodoTableController): string {
 /**
  * Renders the todo table view.
  *
- * @param options controller, viewport and overscan
+ * @param options controller, viewport, overscan, popover manager, onEdit
  * @return a mountable template result
  */
 export function todoTableView(options: TableViewOptions): TemplateResult {
   const { controller } = options;
+  const manager = options.popoverManager ?? createPopoverManager();
+  const rowContext: RowRenderingContext = {
+    manager,
+    ...(options.onEdit ? { onEdit: options.onEdit } : {}),
+  };
   const statusText = computed(() => statusMessage(controller));
   const retryClass = computed(() =>
     controller.status() === 'error' ? 'table-retry' : 'table-retry hidden',
   );
-  const rows = virtualKeyed(
-    controller.windowed,
+  const items = virtualKeyed(
+    controller.grouped,
     {
-      key: (row: GridRow) => String(row.id),
+      key: itemKey,
       viewport: options.viewport,
       ...(options.overscan !== undefined ? { overscan: options.overscan } : {}),
     },
-    renderRow,
+    (item: RenderItem) => renderItem(controller, item, rowContext),
   );
   const body = errorBoundary(
     (error: unknown) => html`<p class="table-error">Failed to render todos: ${String(error)}</p>`,
     () =>
       html`<div class="table-scroll">
-        ${tableHeader(controller)}
-        <div class="table-rows">${rows}</div>
+        ${tableHeader(controller, manager)}
+        <div class="table-rows">${items}</div>
       </div>`,
   );
   return html`<div class="todo-table">
@@ -139,6 +213,48 @@ export function todoTableView(options: TableViewOptions): TemplateResult {
     <button type="button" class="${retryClass}" onclick=${() => void controller.refresh()}>
       Retry
     </button>
-    ${body}
+    ${bulkToolbar(controller)} ${body} ${tablePagination(controller)}
   </div>`;
+}
+
+/** Options for {@link mountTodoTable}. */
+export interface MountTodoTableOptions {
+  /** Reactive table surface (grid, status, windowed rows). */
+  readonly controller: TodoTableController;
+  /** Items rendered beyond the visible range on each side. */
+  readonly overscan?: number;
+  /** Host edit callback; the action-menu item is hidden when absent. */
+  readonly onEdit?: (todo: Todo) => void;
+}
+
+/**
+ * Mounts the table into a real container and auto-wires the scroll
+ * viewport onto the rendered scroll element.
+ *
+ * Ordito templates expose no post-render element hook
+ * (walterra/ordito#98), so the scroll element is located in the DOM
+ * after mounting and wired there.
+ *
+ * @param el container element to mount into
+ * @param options controller and optional view options
+ * @return teardown disposing template, popovers and scroll wiring
+ */
+export function mountTodoTable(el: Element, options: MountTodoTableOptions): () => void {
+  const manager = createPopoverManager();
+  const scroll = createScrollViewport();
+  const result = todoTableView({
+    controller: options.controller,
+    viewport: scroll.viewport,
+    popoverManager: manager,
+    ...(options.overscan !== undefined ? { overscan: options.overscan } : {}),
+    ...(options.onEdit ? { onEdit: options.onEdit } : {}),
+  });
+  const disposeTemplate = mount(result, el);
+  const scrollEl = el.querySelector('.table-scroll');
+  const detach = scrollEl instanceof HTMLElement ? scroll.attach(scrollEl) : undefined;
+  return () => {
+    detach?.();
+    manager.dispose();
+    disposeTemplate();
+  };
 }

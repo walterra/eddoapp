@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Todo } from '@eddo/core-shared';
 
 import { createTodoTableController, type TodoTableController } from './table_grid';
-import { todoTableView } from './table_view';
+import { mountTodoTable, todoTableView } from './table_view';
 
 function makeTodo(id: string, title: string): Todo {
   return {
@@ -60,7 +60,7 @@ function makeViewport(): Viewport {
 
 function renderedTitles(container: Element): string[] {
   return [...container.querySelectorAll('.table-row')].map(
-    (row) => row.querySelector('.cell-title')?.textContent ?? '',
+    (row) => row.querySelector('.cell-title')?.textContent?.trim() ?? '',
   );
 }
 
@@ -161,5 +161,112 @@ describe('todoTableView', () => {
 
     expect(renderedTitles(container)).toEqual(['beta', 'alpha', 'gamma']);
     dispose();
+  });
+  it('renders context group headers with per-context durations', async () => {
+    const mixed = [
+      makeTodo('a', 'beta'),
+      {
+        ...makeTodo('b', 'alpha'),
+        context: 'home',
+        active: { '2026-12-27T10:00:00.000Z': '2026-12-27T10:01:30.000Z' },
+      },
+      { ...makeTodo('c', 'gamma'), context: 'home' },
+    ];
+    const { container, dispose } = await mountView(mixed);
+    await waitFor(() => container.querySelectorAll('.table-row').length === 3);
+
+    const headers = [...container.querySelectorAll('.table-group')].map((header) =>
+      header.getAttribute('data-context'),
+    );
+    expect(headers).toEqual(['home', 'work']);
+    const homeDuration = container.querySelector<HTMLElement>(
+      '.table-group[data-context="home"] .table-group-duration',
+    );
+    expect(homeDuration?.textContent).toBe('1m');
+    dispose();
+  });
+
+  it('shows a live formatted duration in the active column', async () => {
+    const tracking = [
+      { ...makeTodo('a', 'beta'), active: { '2026-12-28T10:00:00.000Z': null } },
+      makeTodo('b', 'alpha'),
+    ];
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => jsonResponse({ todos: tracking })),
+      );
+      controller = createTodoTableController('2026-12-21', '2026-12-28');
+      const { container, dispose } = render(() =>
+        todoTableView({ controller: controller!, viewport: makeViewport() }),
+      );
+      await waitFor(() => container.querySelectorAll('.table-row').length === 2);
+
+      const activeCells = [...container.querySelectorAll('.cell-active')].map((cell) =>
+        cell.textContent?.trim(),
+      );
+      expect(activeCells[1]).toBe('0m');
+      expect(activeCells[0]).toMatch(/\d+m/);
+
+      const shown = activeCells[0];
+      vi.advanceTimersByTime(61000);
+      await settle();
+      expect(container.querySelector('.cell-active')?.textContent?.trim()).not.toBe(shown);
+      dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('selects all rows through the header checkbox', async () => {
+    const { container, dispose } = await mountView(TODOS);
+    await waitFor(() => container.querySelectorAll('.table-row').length === 3);
+
+    await userEvent.click(container.querySelector<HTMLElement>('.table-select-all')!);
+    await settle();
+
+    expect(controller!.grid.peek().selected.peek().size).toBe(3);
+    expect(
+      container.querySelector<HTMLElement>('.table-select-all')?.getAttribute('aria-checked'),
+    ).toBe('true');
+    dispose();
+  });
+
+  it('toggles a row selection through the row checkbox', async () => {
+    const { container, dispose } = await mountView(TODOS);
+    await waitFor(() => container.querySelectorAll('.table-row').length === 3);
+
+    await userEvent.click(container.querySelector<HTMLElement>('.table-select')!);
+    await settle();
+
+    expect(controller!.grid.peek().selected.peek().size).toBe(1);
+    expect(container.querySelector('.table-toolbar')?.className).not.toContain(
+      'table-toolbar-hidden',
+    );
+    dispose();
+  });
+
+  it('mounts into a real container through mountTodoTable', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse({ todos: TODOS })),
+    );
+    controller = createTodoTableController('2026-12-21', '2026-12-28');
+    const el = document.createElement('div');
+    document.body.append(el);
+
+    const unmount = mountTodoTable(el, { controller });
+    await waitFor(() => el.querySelectorAll('.table-row').length === 3);
+
+    expect(el.querySelector('.table-scroll')).not.toBeNull();
+    expect(el.querySelectorAll('.table-row')).toHaveLength(3);
+
+    // mount() keeps DOM nodes; dispose stops the bindings and listeners.
+    unmount();
+    await userEvent.click(el.querySelector<HTMLElement>('.table-sort[data-column="title"]')!);
+    await settle();
+    expect(controller!.grid.peek().sortState.peek()).toBeNull();
+    el.remove();
   });
 });
