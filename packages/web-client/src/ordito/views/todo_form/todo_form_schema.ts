@@ -27,6 +27,8 @@ export type TodoFormValues = {
   context?: string;
   description?: string;
   due?: string;
+  link?: string;
+  parentId?: string;
   repeat?: string;
   tags?: string[];
   title?: string;
@@ -37,11 +39,29 @@ export type NormalizedTodoFormValues = {
   context: string;
   description: string;
   due: string;
+  link: string;
+  /** Parent todo id; empty string when unset. */
+  parentId: string;
   /** Repeat interval in days as a digit string; absent when unset. */
   repeat?: string;
   tags: string[];
   title: string;
 };
+
+/**
+ * The parent-todo facts the parse needs (mirrors the React form's
+ * `parentTodo` prop): its id seeds parentId, its context the default.
+ */
+export interface TodoParentRef {
+  _id: string;
+  context?: string;
+}
+
+/** Parse options: IANA timezone for defaults plus an optional fixed parent. */
+export interface TodoFormParseOptions {
+  timeZone?: string;
+  parentTodo?: TodoParentRef;
+}
 
 /**
  * Per-path parse result (local mirror: the core barrel does not export
@@ -91,6 +111,8 @@ export const todoFormSchema = object<TodoFormValues>({
   title: string().min(1),
   context: string().optional(),
   due: string().optional(),
+  link: string().optional(),
+  parentId: string().optional(),
   repeat: string().optional(),
   tags: optionalArraySchema(array(string().min(1))),
   description: string().optional(),
@@ -120,11 +142,6 @@ function parseTitle(raw: Record<string, unknown>, errors: Record<string, string>
   return title;
 }
 
-function parseContext(raw: Record<string, unknown>): string {
-  const context = typeof raw.context === 'string' ? raw.context.trim() : '';
-  return context === '' ? CONTEXT_DEFAULT : context;
-}
-
 function parseDue(
   raw: Record<string, unknown>,
   errors: Record<string, string>,
@@ -149,6 +166,11 @@ function parseRepeat(
   return repeat;
 }
 
+/** Trims a string field; absent or non-string values normalize to ''. */
+function parseTrimmed(raw: Record<string, unknown>, key: string): string {
+  return typeof raw[key] === 'string' ? (raw[key] as string).trim() : '';
+}
+
 /** Trims tags, drops empties (recording per-index errors) and deduplicates. */
 function parseTags(raw: Record<string, unknown>, errors: Record<string, string>): string[] {
   const tags: string[] = [];
@@ -165,17 +187,33 @@ function parseTags(raw: Record<string, unknown>, errors: Record<string, string>)
   return tags;
 }
 
+/** Falls back to the fixed parent's context, then CONTEXT_DEFAULT. */
+function parseContext(raw: Record<string, unknown>, parentTodo?: TodoParentRef): string {
+  const context = parseTrimmed(raw, 'context');
+  if (context !== '') return context;
+  return parentTodo?.context ?? CONTEXT_DEFAULT;
+}
+
+/** Fixed parent wins; otherwise the trimmed input, empty when unset. */
+function resolveParentId(raw: Record<string, unknown>, parentTodo?: TodoParentRef): string {
+  return parentTodo?._id ?? parseTrimmed(raw, 'parentId');
+}
+
 /**
  * Boundary parser: turns raw form values into a normalized todo body value.
  * Wires into `createForm`'s parse hook and runs inside the create mutation.
+ * A fixed parent (subtask creation) overrides the parentId input and seeds
+ * the context default from its own context.
  *
  * @param raw unknown payload (form values or external data)
+ * @param options timezone for date defaults and the fixed parent todo
  * @return normalized values, or per-path errors keyed by dotted path
  */
 export function parseTodoForm(
   raw: unknown,
-  timeZone: string = getSystemTimeZone(),
+  options: TodoFormParseOptions = {},
 ): TodoFormParseResult {
+  const timeZone = options.timeZone ?? getSystemTimeZone();
   const record = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
   const errors: Record<string, string> = {};
   const title = parseTitle(record, errors);
@@ -186,9 +224,11 @@ export function parseTodoForm(
   return {
     ok: true,
     value: {
-      context: parseContext(record),
+      context: parseContext(record, options.parentTodo),
       description: typeof record.description === 'string' ? record.description : '',
       due,
+      link: parseTrimmed(record, 'link'),
+      parentId: resolveParentId(record, options.parentTodo),
       repeat,
       tags,
       title,
@@ -206,8 +246,10 @@ export interface TodoCreateBody {
   context: string;
   description: string;
   due: string;
-  link: null;
-  parentId: null;
+  /** URL reference; null when the field was left empty. */
+  link: string | null;
+  /** Parent todo id; null when the field was left empty. */
+  parentId: string | null;
   repeat: number | null;
   scheduledTime: string | null;
   scheduledTimeZone: string | null;
@@ -235,8 +277,8 @@ export function createTodoBody(
     context: values.context,
     description: values.description,
     due: values.due,
-    link: null,
-    parentId: null,
+    link: values.link === '' ? null : values.link,
+    parentId: values.parentId === '' ? null : values.parentId,
     repeat: values.repeat === undefined ? null : parseInt(values.repeat, 10),
     scheduledTime,
     scheduledTimeZone: scheduledTime === null ? null : timeZone,

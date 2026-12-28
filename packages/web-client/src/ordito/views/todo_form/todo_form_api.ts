@@ -19,6 +19,7 @@ import {
   createTodoBody,
   parseTodoForm,
   type TodoCreateBody,
+  type TodoFormParseOptions,
   type TodoFormValues,
 } from './todo_form_schema';
 
@@ -115,18 +116,22 @@ async function postTodoBody(body: TodoCreateBody): Promise<Todo> {
 /**
  * Create-todo mutation: parses raw form values through the boundary parser
  * (client-side failures surface as per-field errors without a request) and
- * POSTs the normalized body.
+ * POSTs the normalized body. The parse options carry the user timezone and
+ * the fixed parent todo (subtask creation).
  *
+ * @param options timezone and fixed-parent parse options
  * @return mutation whose run(values) creates the todo
  */
-export function createTodoMutation(): Mutation<TodoFormValues, Todo> {
+export function createTodoMutation(
+  options: TodoFormParseOptions = {},
+): Mutation<TodoFormValues, Todo> {
   return mutation(
     async (values: TodoFormValues) => {
-      const parsed = parseTodoForm(values);
+      const parsed = parseTodoForm(values, options);
       if (!parsed.ok) {
         throw new TodoCreateError('Invalid form values', parsed.errors);
       }
-      return postTodoBody(createTodoBody(parsed.value));
+      return postTodoBody(createTodoBody(parsed.value, options.timeZone));
     },
     { key: 'todo:create' },
   );

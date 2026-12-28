@@ -162,4 +162,61 @@ describe('createTodoBody', () => {
     expect(body.scheduledTime).toBe('09:30');
     expect(body.scheduledTimeZone).toBe('Europe/Berlin');
   });
+
+  it('carries a trimmed link and parentId into the body', () => {
+    const result = parseTodoForm({
+      title: 'x',
+      link: ' https://ex.dev ',
+      parentId: ' p1 ',
+      tags: [],
+    });
+    if (!result.ok) throw new Error('expected ok');
+    const body = createTodoBody(result.value);
+    expect(body.link).toBe('https://ex.dev');
+    expect(body.parentId).toBe('p1');
+  });
+
+  it('nulls empty link and parentId', () => {
+    const result = parseTodoForm({ title: 'x', link: '  ', parentId: ' ', tags: [] });
+    if (!result.ok) throw new Error('expected ok');
+    const body = createTodoBody(result.value);
+    expect(body.link).toBeNull();
+    expect(body.parentId).toBeNull();
+  });
+});
+
+describe('parseTodoForm options', () => {
+  it('honors an explicit timezone for the due default', () => {
+    const result = parseTodoForm({ title: 'x', tags: [] }, { timeZone: 'Europe/Berlin' });
+    if (!result.ok) throw new Error('expected ok');
+    expect(result.value.due).toBe(formatDateInTimeZone(new Date(), 'Europe/Berlin'));
+  });
+
+  it('seeds the context default from a fixed parent', () => {
+    const result = parseTodoForm(
+      { title: 'x', tags: [] },
+      { parentTodo: { _id: 'p1', context: 'work' } },
+    );
+    if (!result.ok) throw new Error('expected ok');
+    expect(result.value.context).toBe('work');
+    expect(result.value.parentId).toBe('p1');
+  });
+
+  it('keeps an explicit context over the fixed parent context', () => {
+    const result = parseTodoForm(
+      { title: 'x', context: 'home', tags: [] },
+      { parentTodo: { _id: 'p1', context: 'work' } },
+    );
+    if (!result.ok) throw new Error('expected ok');
+    expect(result.value.context).toBe('home');
+  });
+
+  it('lets a fixed parent win over the parentId input', () => {
+    const result = parseTodoForm(
+      { title: 'x', parentId: 'other', tags: [] },
+      { parentTodo: { _id: 'p1' } },
+    );
+    if (!result.ok) throw new Error('expected ok');
+    expect(result.value.parentId).toBe('p1');
+  });
 });
