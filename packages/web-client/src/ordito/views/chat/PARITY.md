@@ -8,11 +8,16 @@ ordito port of eddo's React chat page (`src/components/chat/chat_page.tsx`,
 
 - **Sessions** — keyed resource `["chat","sessions"]` (`chatSessionsResource`),
   sorted newest first; sidebar view (`chat_sidebar_view.ts`) lists them with
-  select/delete actions and a new-session button.
+  select/delete actions and a new-session button. The sidebar self-loads
+  (initial `refresh()`), so hosts mount it without extra wiring.
 - **Threads** — keyed resource `["chat","thread",id]` (`chatThreadResource`)
   holds `{session, entries}`; the thread view renders them through the kit's
   `messageList` with markdown-rendered assistant messages
   (`markdownView` from `../markdown_view`).
+- **Message blocks** — thinking blocks render as collapsed `<details>` and
+  image blocks (persisted `source` shape or pi-coding-agent `data`/`mimeType`)
+  render as `<img>` next to the message text (`chat_api` extraction +
+  `chat_thread_view` rendering).
 - **Prompt streaming** — `createPromptSession` wraps core `stream()` around
   POST `/api/chat/sessions/:id/prompt`; an SSE transform extracts
   `text_delta` payloads from `message_update` events into the append-only
@@ -25,21 +30,23 @@ ordito port of eddo's React chat page (`src/components/chat/chat_page.tsx`,
 - **History pagination** — page resources under
   `["chat","thread",id,"page",n]` (newest page first), enumerable via
   `listResourceKeys`; `ChatThreadView.loadOlderPage()` loads the next page.
-- **Session lifecycle** — start/stop/delete/create mutations; a minimal
-  "session is <state> / Start session" panel replaces the full setup UI when
-  the container is not running.
+- **Session lifecycle + setup logs** — start/stop/delete/create mutations;
+  `session_status_view.ts` (shared with the assistant panel) mirrors
+  React's `SessionNotRunning`: state header ("Setup failed" on
+  setupError/`error` state), setup-log list (↻/✓/✕ glyphs) shown while
+  starting or on failure, standalone error panel, and Start/Retry that
+  disables with "Starting…" while the start mutation pends. The thread
+  refetches every 500ms while starting (React parity).
 - **Live updates** — chat keys live under the `["chat"]` prefix; callers of
   `startChangesBridge` can pass that prefix, and mutations revalidate
   explicitly.
 
 ## Gaps vs the React implementation
 
-- **Setup progress UI** — no setup-log panel, per-state icons, or the
-  500ms polling refetch while starting; the panel shows only the container
-  state and a start button.
-- **Tool call rendering** — assistant messages collapse to their text blocks;
-  tool calls, tool results, thinking blocks, and images are not rendered
-  (the React app has dedicated renderers plus assistant-ui).
+- **Tool call rendering** — assistant messages carry their text, thinking,
+  and images; tool calls, tool results, and bash executions are not rendered
+  in history (the assistant panel's `toolCard` path covers live turns;
+  React additionally has dedicated tool renderers via assistant-ui).
 - **Streaming renderer** — the assistant tail re-renders through the cached
   `markdown()` path per flushed delta batch instead of
   `createChatMarkdownRenderer`'s stable-prefix stream renderer; correctness
@@ -56,7 +63,8 @@ ordito port of eddo's React chat page (`src/components/chat/chat_page.tsx`,
 - **Multi-message turns** — the single stream buffer accumulates every
   assistant delta of one prompt turn into one growing message; the React app
   splits messages on `message_end`. Splitting requires per-message buffers,
-  which the append-only `stream()` primitive does not provide.
+  which the append-only `stream()` primitive does not provide
+  (walterra/ordito#97).
 - **`resourceKey` workaround** — keys are built with the local `orditoKey()`
   (walterra/ordito#66) instead of core's barrel export.
 - **SWR window** — chat resources use a 30s SWR window (`CHAT_SWR_MS`);

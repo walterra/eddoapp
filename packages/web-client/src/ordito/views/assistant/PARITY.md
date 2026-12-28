@@ -5,20 +5,38 @@ and `packages/web-client/src/components/chat/` runtime) to ordito primitives.
 
 ## What was ported
 
-| React source                                         | ordito replacement                                                                                                                         |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `use_chat_api.ts` `streamPrompt` (manual SSE reader) | `assistant_stream.ts`: core `stream()` + `createSSEParser` transform; text deltas accumulate into `stream.text()`                          |
-| `use_chat_api.ts` `useSendPrompt` state machine      | core `stream()` status channel (`idle → pending → streaming → done \| errored`)                                                            |
-| `chat_runtime_provider.tsx` event handling           | `assistant_panel_view.ts` `createPanelState`: `message_end` commits assistant/toolResult messages, `error` events raise the failure notice |
-| assistant-ui `Thread` + message rendering            | chat kit `messageList` with committed entries reconciled by id                                                                             |
-| assistant-ui composer                                | chat kit `composer` (Enter sends, pending disables)                                                                                        |
-| "running" spinner / stop button                      | chat kit `streamingIndicator` with Cancel (aborts locally + `POST .../abort`, mirroring `useSendPrompt.abort`)                             |
-| `tool_renderers.tsx` (assistant-ui tool UI)          | chat kit `toolCard` per `toolCall` content block, resolved by the matching `toolResult` message                                            |
-| streaming markdown                                   | `createChatMarkdownRenderer()` for the live tail; `markdownView()` for committed messages                                                  |
+| React source                                         | ordito replacement                                                                                                                                          |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `use_chat_api.ts` `streamPrompt` (manual SSE reader) | `assistant_stream.ts`: core `stream()` + `createSSEParser` transform; text deltas accumulate into `stream.text()`                                           |
+| `use_chat_api.ts` `useSendPrompt` state machine      | core `stream()` status channel (`idle → pending → streaming → done \| errored`)                                                                             |
+| `chat_runtime_provider.tsx` event handling           | `assistant_panel_state.ts`: `message_end` commits assistant/toolResult messages, `error` events raise the failure notice                                    |
+| assistant-ui `Thread` + message rendering            | chat kit `messageList` with committed entries reconciled by id (`assistant_panel_render.ts`)                                                                |
+| assistant-ui composer                                | chat kit `composer` (Enter sends, pending disables)                                                                                                         |
+| "running" spinner / stop button                      | chat kit `streamingIndicator` with Cancel (aborts locally + `POST .../abort`, mirroring `useSendPrompt.abort`)                                              |
+| `tool_renderers.tsx` (assistant-ui tool UI)          | chat kit `toolCard` per `toolCall` content block, resolved by the matching `toolResult` message                                                             |
+| streaming markdown                                   | `createChatMarkdownRenderer()` for the live tail; `markdownView()` for committed messages                                                                   |
+| `session_list.tsx` / `chat_sidebar.tsx` sessions     | `assistant_session_view.ts`: chat sidebar (`../chat/chat_sidebar_view`, keyed `["chat","sessions"]` list, new-session button) + the panel                   |
+| `useChatSession` history (`GET /sessions/:id`)       | history hydration: keyed thread resource (`../chat/chat_api` `chatThreadResource`), projected through the same message projection (`historyToPanelEntries`) |
+| `chat_thread.tsx` container states                   | shared `../chat/session_status_view`: state header, setup logs, error panel, Start/Retry with 500ms polling while starting                                  |
 
 Thread state follows core's conversation-state recipe (`@orditojs/core`
 `src/stream/stream.ts` module docs): optimistic user append, keyed commit
 writes into a thread signal, `stream()` growing the live reply.
+
+## Session management
+
+- **Session list + create + delete**: `createAssistantWorkspaceView` composes
+  the chat sidebar with the panel; selecting or creating a session drives
+  `panel.switchSession(id)`.
+- **Switching (re-keying)**: `AssistantPanelOptions.sessionId` accepts a
+  string, a `Signal<string>`, or a `Computed<string>`; `switchSession(id)`
+  also works imperatively. Switching aborts the in-flight prompt, clears
+  entries, re-keys `["chat","thread",id]`, and re-hydrates history once per
+  session (marker signal).
+- **History hydration**: persisted entries project through the same
+  `projectMessageEnd` as live events — user text/images, assistant
+  text/thinking/images, toolCall cards, and toolResult resolution included.
+  `hydrateHistory: false` disables it (status view still loads the session).
 
 ## Wire protocol (matched exactly)
 
@@ -34,22 +52,37 @@ writes into a thread signal, `stream()` growing the live reply.
 - `agent_end` → stream completion (no separate handling needed; the SSE body
   ends after it).
 
+## Integration contract (host requirements)
+
+The panel is mounted by the host (today: the React shell sidebar). The host
+must provide:
+
+1. **Session identity** — `sessionId` (string, `Signal<string>`, or
+   `Computed<string>`). Session selection/creation flows come from
+   `createAssistantWorkspaceView` (or the host may drive `switchSession`
+   itself and render its own session list off `["chat","sessions"]`).
+2. **Auth** — the JWT in `localStorage.authToken` (`{ token }`), read by
+   `api/http` for every request; no token plumbing per view.
+3. **Server routes** — `/api/chat/sessions` (list/create),
+   `/api/chat/sessions/:id` (thread), `/prompt` (SSE), `/abort`, `/start`.
+4. **Fetch seam (optional)** — `fetchImpl` overrides the transport's fetch
+   (tests, proxies); hydration and mutations always use the global fetch.
+5. **Cache prefix** — resources live under the `["chat"]` key prefix; hosts
+   running the changes bridge should pass that prefix so server invalidations
+   hit session/thread caches (30s SWR window applies).
+
 ## Gaps vs the React implementation
 
-- **Session management**: no session list/create/delete UI; the panel targets
-  one `sessionId`. React's `chat_sidebar`/`chat_page` own that flow via
-  react-query. ordito sessions would be a keyed `resource()` list per the
-  recipe — not built here.
-- **History hydration**: the panel starts empty. React loads persisted
-  entries via `GET /sessions/:id` (`useChatSession`). Porting it means a
-  keyed thread resource + pagination (`resourceKey('chat','thread',id,'page',n)`);
-  left out of scope.
 - **No SSE reconnect / Last-Event-ID**: the prompt feed is a single POST
   stream; a dropped connection ends the reply. React behaves the same.
-- **Container lifecycle**: start/stop/setup-logs headers from `chat_thread.tsx`
-  are not ported (the panel assumes a running session).
-- **Reasoning/thinking blocks, images, attachments**: rendered by React via
-  assistant-ui; the ordito panel renders text and tool cards only.
+- **Reasoning/thinking**: thinking blocks render as collapsed `<details>`
+  from `message_end` payloads (React gets live reasoning from
+  assistant-ui + a preference toggle); no thinking-delta streaming, no
+  reasoning-preference toggle.
+- **Attachments**: images carried as content blocks render (both the
+  persisted `source` shape and pi-coding-agent's `data`/`mimeType` shape);
+  the separate `UserMessage.attachments` field (file attachments with
+  extracted text) is not ported.
 - **`message_start` user echo**: skipped deliberately — the user message is
   appended optimistically at send time (recipe step 3), so the echo would
   duplicate it.
@@ -59,9 +92,13 @@ writes into a thread signal, `stream()` growing the live reply.
   standalone tool events.
 - **Copy buttons / markdown raw toggle**: absent (React gets these from
   assistant-ui defaults).
-- **Multi-prompt offset**: `stream()` is append-only, so the panel tracks a
-  committed-offset to slice the live tail; aborted partial text is hidden
-  (matching React's `handleCancel`) but remains in the buffer.
+- **Multi-prompt offset**: `stream()` is append-only (walterra/ordito#97), so
+  the panel tracks a committed-offset to slice the live tail; aborted
+  partial text is hidden (matching React's `handleCancel`) but remains in
+  the buffer.
+- **New-session dialog options**: repository/parent-session fields from
+  `NewSessionDialog` are not ported; the sidebar creates bare sessions
+  (`createSessionMutation` accepts the full `CreateChatSessionRequest`).
 - **The `/api/assistant` sidebar** (durable projection assistant with
   `assistant_state.ts`/`assistant_sse.ts`) is a different surface — history
   invalidations, not token streaming — and is not ported here.
@@ -69,8 +106,10 @@ writes into a thread signal, `stream()` growing the live reply.
 ## Known ordito friction
 
 - `ChatKitHandle` and `ToolStatus` are not exported from
-  `@orditojs/ui-components`' barrel; the view mirrors both types locally.
+  `@orditojs/ui-components`' barrel; the views mirror both types locally
+  (walterra/ordito#96).
 - `messageList.render` returning a TemplateResult inserts its bare children
-  (no role wrapper), so assistant renders are wrapped in the
-  `oc-chat__msg--assistant` div the kit would produce.
-- No upstream issue filed: all friction points behaved as documented.
+  (no role wrapper), so renders are wrapped in the `oc-chat__msg--{role}`
+  div the kit would produce.
+- `html` templates reject partial attribute interpolation (only whole-attribute
+  or whole-text interpolation); class building goes through `cx()`.
