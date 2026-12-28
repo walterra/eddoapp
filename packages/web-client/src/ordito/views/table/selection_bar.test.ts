@@ -179,4 +179,64 @@ describe('bulkToolbar', () => {
 
     expect(grid.selected.peek().size).toBe(0);
   });
+
+  it('sets the bulk due date on incomplete selected todos', async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body)));
+        return jsonResponse(TODOS[0]);
+      }),
+    );
+    const { controller, grid } = fakeController();
+    grid.toggleRow(0);
+    grid.toggleRow(1);
+    result = render(() => html`${bulkToolbar(controller)}`);
+    await settle();
+
+    const input = result.container.querySelector<HTMLInputElement>('.table-toolbar-due')!;
+    input.value = '2027-01-15';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await userEvent.click(
+      result.container.querySelector<HTMLElement>('.table-toolbar-due-apply')!,
+    );
+    await settle();
+
+    expect(bodies).toHaveLength(2);
+    expect(bodies.every((body) => body.due === '2027-01-15')).toBe(true);
+    expect(bodies.map((body) => body._id)).toEqual(['a', 'b']);
+  });
+
+  it('skips todos that already carry the bulk due date', async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body)));
+        return jsonResponse(TODOS[0]);
+      }),
+    );
+    const sameDue = [makeTodo('a', 'alpha', { due: '2027-01-15' }), makeTodo('b', 'beta')];
+    const grid = createTodoGrid(sameDue);
+    const controller = {
+      grid: () => grid,
+      todoAt: (rowId: number) => sameDue[rowId],
+    } as unknown as TodoTableController;
+    grid.toggleRow(0);
+    grid.toggleRow(1);
+    result = render(() => html`${bulkToolbar(controller)}`);
+    await settle();
+
+    const input = result.container.querySelector<HTMLInputElement>('.table-toolbar-due')!;
+    input.value = '2027-01-15';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await userEvent.click(
+      result.container.querySelector<HTMLElement>('.table-toolbar-due-apply')!,
+    );
+    await settle();
+
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]?._id).toBe('b');
+  });
 });

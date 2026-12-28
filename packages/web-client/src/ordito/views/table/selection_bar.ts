@@ -11,7 +11,11 @@ import { ROW_ID_COLUMN } from './table_columns';
 
 import type { Todo } from '@eddo/core-shared';
 
-import { deleteTodoMutation, toggleCompletedMutation } from '../../todo_resources';
+import {
+  deleteTodoMutation,
+  toggleCompletedMutation,
+  updateTodoMutation,
+} from '../../todo_resources';
 import { deleteConfirmation } from './row_actions';
 import type { GridRow } from './table_columns';
 import type { TodoTableController } from './table_grid';
@@ -55,9 +59,45 @@ export function selectionCell(controller: TodoTableController, row: GridRow): Te
   </button>`;
 }
 
+/** Applies a bulk due date to the incomplete selected todos.
+ *
+ * Mirrors components/bulk_due_date_popover.tsx: only incomplete todos
+ * are updated and todos already carrying the date are skipped; writes go
+ * through the shared optimistic updateTodoMutation.
+ *
+ * @param controller the table controller
+ * @param due the new due date (yyyy-MM-dd)
+ */
+export function applyBulkDueDate(controller: TodoTableController, due: string): void {
+  if (due === '') return;
+  const mutation = updateTodoMutation();
+  for (const todo of selectedTodos(controller)) {
+    if (todo.completed === null && todo.due !== due) {
+      void mutation.run({ ...todo, due });
+    }
+  }
+}
+
+/** Builds the bulk due-date control (date input + apply button). */
+function bulkDueDateControl(controller: TodoTableController): TemplateResult {
+  const draft = signal('');
+  return html`<label class="table-toolbar-due-label">
+      Due
+      <input type="date" class="table-toolbar-due" value=${draft} />
+    </label>
+    <button
+      type="button"
+      class="table-toolbar-due-apply"
+      title="Change due date for the selected todos"
+      onclick=${(): void => applyBulkDueDate(controller, draft())}
+    >
+      Set due
+    </button>`;
+}
+
 /**
- * Bulk toolbar shown while the selection is non-empty: bulk complete,
- * bulk delete (with confirmation), and clear selection.
+ * Bulk toolbar shown while the selection is non-empty: bulk due date,
+ * bulk complete, bulk delete (with confirmation), and clear selection.
  *
  * @param controller the table controller
  * @return a toolbar template, hidden while nothing is selected
@@ -88,6 +128,7 @@ export function bulkToolbar(controller: TodoTableController): TemplateResult {
 
   return html`<div class=${barClass} role="toolbar">
     <span class="table-toolbar-count">${label}</span>
+    ${bulkDueDateControl(controller)}
     <button type="button" class="table-toolbar-complete" onclick=${completeAll}>Complete</button>
     <button type="button" class="table-toolbar-delete" onclick=${() => deleteOpen.set(true)}>
       Delete
