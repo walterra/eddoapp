@@ -10,7 +10,14 @@
  * the whole ["todos"] prefix on every server change event.
  */
 
-import { listResourceKeys, mutation, resource, type Mutation, type Resource } from '@orditojs/core';
+import {
+  listResourceKeys,
+  mutation,
+  resource,
+  resourceKey,
+  type Mutation,
+  type Resource,
+} from '@orditojs/core';
 
 import type { Todo } from '@eddo/core-shared';
 
@@ -24,35 +31,28 @@ import {
 
 const RANGE_SEGMENT = 'byDueDate';
 
-/**
- * Canonical ordito resource key: segments stringified and joined by U+001F.
- *
- * Local mirror of ordito's `resourceKey` until the missing barrel export is
- * fixed upstream (walterra/ordito#66); matches the canonical form so the
- * prefix APIs (listResourceKeys/peekResource/invalidateResources) match.
- */
-export function orditoKey(...segments: ReadonlyArray<string | number>): string {
-  return segments.map((segment) => String(segment)).join('\u001F');
-}
+// Canonical resource keys via ordito's resourceKey (fixed upstream in
+// @orditojs/core 0.8.1, walterra/ordito#66).
+export { resourceKey as orditoKey } from '@orditojs/core';
 
 /** Serialized resource key for a date-range todo resource. */
 export function todosRangeKey(start: string, end: string): string {
-  return orditoKey('todos', RANGE_SEGMENT, start, end);
+  return resourceKey('todos', RANGE_SEGMENT, start, end);
 }
 
 /** Serialized resource key for the contexts aggregation. */
 export function contextsKey(): string {
-  return orditoKey('todos', 'contexts');
+  return resourceKey('todos', 'contexts');
 }
 
 /** Serialized resource key for the tags aggregation. */
 export function tagsKey(): string {
-  return orditoKey('todos', 'tags');
+  return resourceKey('todos', 'tags');
 }
 
 /** Serialized resource key for the active time-tracking ids. */
 export function activeIdsKey(): string {
-  return orditoKey('todos', 'active');
+  return resourceKey('todos', 'active');
 }
 
 /** Fetches todos due within a date range as a keyed resource. */
