@@ -32,6 +32,8 @@ export interface RowRenderingContext {
   readonly timeZone?: string;
   /** Host dependency-graph drilldown; the menu item is hidden when absent. */
   readonly onShowDependencies?: (todo: Todo) => void;
+  /** The todo behind the row; child rows carry it, top-level rows resolve it. */
+  readonly todo?: Todo;
 }
 
 /** A widget factory rendering one interactive column's cell. */
@@ -42,9 +44,13 @@ type WidgetFactory = (
   context: RowRenderingContext,
 ) => TemplateResult;
 
-/** Reads a row's todo through the controller. */
-function todoFor(controller: TodoTableController, row: GridRow): Todo | undefined {
-  return controller.todoAt(Number(row[ROW_ID_COLUMN]));
+/** Reads a row's todo: child rows carry it, top-level rows resolve it. */
+function todoFor(
+  controller: TodoTableController,
+  row: GridRow,
+  context: RowRenderingContext,
+): Todo | undefined {
+  return context.todo ?? controller.todoAt(Number(row[ROW_ID_COLUMN]));
 }
 
 /** Plain text cell for non-interactive columns (and stale widgets). */
@@ -53,8 +59,12 @@ function textCell(columnId: TableColumnId, row: GridRow): TemplateResult {
 }
 
 /** Status cell: completion toggle plus copy-ID button. */
-function statusCell(controller: TodoTableController, row: GridRow): TemplateResult {
-  const todo = todoFor(controller, row);
+function statusCell(
+  controller: TodoTableController,
+  row: GridRow,
+  context: RowRenderingContext,
+): TemplateResult {
+  const todo = todoFor(controller, row, context);
   if (todo === undefined) return html`<span class="cell-status table-cell"></span>`;
   return html`<span class="cell-status table-cell">
     ${completionToggleButton(todo)}${copyIdButton(todo._id)}
@@ -62,16 +72,20 @@ function statusCell(controller: TodoTableController, row: GridRow): TemplateResu
 }
 
 /** Live-ticking duration cell for a row's todo. */
-function activeDurationCell(controller: TodoTableController, row: GridRow): TemplateResult {
+function activeDurationCell(
+  controller: TodoTableController,
+  row: GridRow,
+  context: RowRenderingContext,
+): TemplateResult {
   const text = computed(() => {
     void controller.tick();
-    const todo = todoFor(controller, row);
+    const todo = todoFor(controller, row, context);
     const ms = todo !== undefined ? getActiveDuration(todo.active) : Number(row['active'] ?? 0);
     return ms > 0 ? formatDuration(ms) : '0m';
   });
   const runningClass = computed(() => {
     void controller.tick();
-    const todo = todoFor(controller, row);
+    const todo = todoFor(controller, row, context);
     const running =
       todo !== undefined && Object.values(todo.active).some((entry) => entry === null);
     return running ? 'table-cell cell-active table-active--running' : 'table-cell cell-active';
@@ -84,15 +98,58 @@ function withTodo(
   controller: TodoTableController,
   columnId: TableColumnId,
   row: GridRow,
+  context: RowRenderingContext,
   widget: (todo: Todo) => TemplateResult,
 ): TemplateResult {
-  const todo = todoFor(controller, row);
+  const todo = todoFor(controller, row, context);
   return todo === undefined ? textCell(columnId, row) : widget(todo);
 }
 
+/**
+ * Expand/collapse toggle for a row with subtasks (React ExpandToggle).
+ *
+ * Renders a hidden button plus a spacer while the row has no children,
+ * so titles stay aligned whether or not a row is expandable.
+ *
+ * @param controller the table controller
+ * @param todo the row's todo
+ * @return a template with the toggle button and its spacer
+ */
+function expandToggle(controller: TodoTableController, todo: Todo): TemplateResult {
+  const knownCount = computed(() => controller.subtaskCounts().get(todo._id)?.total ?? 0);
+  const loadedCount = computed(() => controller.expansion.childrenByParent().get(todo._id)?.length ?? 0);
+  const hasChildren = computed(() => knownCount() > 0 || loadedCount() > 0);
+  const expanded = computed(() => controller.expansion.expanded().has(todo._id));
+  const buttonClass = computed(() =>
+    hasChildren() ? 'table-expand' : 'table-expand table-cell-hidden',
+  );
+  const spacerClass = computed(() =>
+    hasChildren() ? 'table-expand-spacer table-cell-hidden' : 'table-expand-spacer',
+  );
+  const glyph = computed(() => (expanded() ? '\u25BE' : '\u25B8'));
+  const title = computed(() =>
+    expanded() ? 'Collapse subtasks' : 'Expand subtasks',
+  );
+  const ariaExpanded = computed(() => String(expanded()));
+  return html`<button
+      type="button"
+      class=${buttonClass}
+      title=${title}
+      aria-expanded=${ariaExpanded}
+      onclick=${() => controller.expansion.toggle(todo._id)}
+    >
+      ${glyph}
+    </button>
+    <span class=${spacerClass}></span>`;
+}
+
 /** Link cell: external anchor mirroring the React Link column. */
-function linkCell(controller: TodoTableController, row: GridRow): TemplateResult {
-  const todo = todoFor(controller, row);
+function linkCell(
+  controller: TodoTableController,
+  row: GridRow,
+  context: RowRenderingContext,
+): TemplateResult {
+  const todo = todoFor(controller, row, context);
   const link = todo?.link ?? (typeof row['link'] === 'string' ? row['link'] : null);
   if (link === null || link === undefined || link === '') {
     return html`<span class="table-cell cell-link">-</span>`;
@@ -104,21 +161,34 @@ function linkCell(controller: TodoTableController, row: GridRow): TemplateResult
 
 /** Widget lookup for the interactive columns. */
 const WIDGETS: Partial<Record<TableColumnId, WidgetFactory>> = {
-  status: (controller, _columnId, row) => statusCell(controller, row),
-  active: (controller, _columnId, row) => activeDurationCell(controller, row),
-  link: (controller, _columnId, row) => linkCell(controller, row),
+  status: (controller, _columnId, row, context) => statusCell(controller, row, context),
+  active: (controller, _columnId, row, context) => activeDurationCell(controller, row, context),
+  link: (controller, _columnId, row, context) => linkCell(controller, row, context),
   title: (controller, columnId, row, context) =>
-    withTodo(controller, columnId, row, (todo) =>
-      editableTitleCell(todo, context.timeZone !== undefined ? { timeZone: context.timeZone } : {}),
+    withTodo(controller, columnId, row, context, (todo) =>
+      html`<span class="cell-title-wrap">
+        ${expandToggle(controller, todo)}
+        ${editableTitleCell(
+          todo,
+          context.timeZone !== undefined ? { timeZone: context.timeZone } : {},
+        )}
+      </span>`,
     ),
   subtasks: (controller, columnId, row, context) =>
-    withTodo(controller, columnId, row, (todo) => subtasksCell(controller, todo, context.manager)),
+    withTodo(controller, columnId, row, context, (todo) => subtasksCell(controller, todo, context.manager)),
   tags: (controller, columnId, row, context) =>
-    withTodo(controller, columnId, row, (todo) => tagsCell(todo, context.manager)),
-  due: (controller, columnId, row) => withTodo(controller, columnId, row, editableDueCell),
+    withTodo(controller, columnId, row, context, (todo) => tagsCell(todo, context.manager)),
+  due: (controller, columnId, row, context) =>
+    withTodo(controller, columnId, row, context, editableDueCell),
   actions: (controller, columnId, row, context) =>
-    withTodo(controller, columnId, row, (todo) =>
-      rowActionsMenu({ todo, ...(context.onEdit ? { onEdit: context.onEdit } : {}) }),
+    withTodo(controller, columnId, row, context, (todo) =>
+      rowActionsMenu({
+        todo,
+        ...(context.onEdit ? { onEdit: context.onEdit } : {}),
+        ...(context.onShowDependencies
+          ? { onShowDependencies: context.onShowDependencies }
+          : {}),
+      }),
     ),
 };
 

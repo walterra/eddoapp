@@ -137,6 +137,49 @@ describe('todoTableView', () => {
     dispose();
   });
 
+  it('expands a row into its subtask rows and collapses again', async () => {
+    const parent = makeTodo('a', 'beta');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (String(url).includes('/api/todos/children')) {
+          return jsonResponse({
+            todos: [
+              { ...makeTodo('a1', 'child one'), parentId: 'a' },
+              { ...makeTodo('a2', 'child two'), parentId: 'a', completed: '2026-12-20' },
+            ],
+          });
+        }
+        return jsonResponse({ todos: [parent, makeTodo('b', 'alpha')] });
+      }),
+    );
+    controller = createTodoTableController('2026-12-21', '2026-12-28');
+    const { container, dispose } = render(() =>
+      todoTableView({ controller: controller!, viewport: makeViewport() }),
+    );
+    await waitFor(() => container.querySelectorAll('.table-row').length === 2);
+    await waitFor(() => container.querySelector('.table-expand') !== null);
+
+    const toggle = container.querySelector<HTMLElement>(
+      '.table-row[data-todo-id="a"] .table-expand',
+    )!;
+    await userEvent.click(toggle);
+    await waitFor(() => container.querySelector('.table-row--child[data-todo-id="a1"]') !== null);
+
+    const childRows = [...container.querySelectorAll('.table-row--child')];
+    expect(childRows.map((row) => row.getAttribute('data-depth'))).toEqual(['1', '1']);
+    expect(renderedTitles(container)).toContain('child one');
+    expect(
+      controller!.expansion.childrenByParent.peek().get('a')?.map((todo) => todo._id),
+    ).toEqual(['a1', 'a2']);
+
+    await userEvent.click(
+      container.querySelector<HTMLElement>('.table-row[data-todo-id="a"] .table-expand')!,
+    );
+    await waitFor(() => container.querySelector('.table-row--child') === null);
+    dispose();
+  });
+
   it('binds column widths onto the header and the row cells', async () => {
     const { container, dispose } = await mountView(TODOS);
     await waitFor(() => container.querySelectorAll('.table-row').length === 3);

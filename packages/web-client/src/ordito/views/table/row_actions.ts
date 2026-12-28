@@ -164,16 +164,18 @@ export interface RowActionsMenuOptions {
   readonly todo: Todo;
   /** Opens the host's edit view; the item is hidden when absent. */
   readonly onEdit?: (todo: Todo) => void;
+  /** Opens the host's dependency graph for the todo; hidden when absent. */
+  readonly onShowDependencies?: (todo: Todo) => void;
 }
 
 /**
- * Row actions menu: edit, copy ID, time tracking, delete (with confirm).
+ * Row actions menu: edit, copy ID, time tracking, dependencies, delete.
  *
- * @param options todo plus optional edit callback
+ * @param options todo plus optional edit and dependencies callbacks
  * @return a template with the trigger and its overlays
  */
 export function rowActionsMenu(options: RowActionsMenuOptions): TemplateResult {
-  const { todo, onEdit } = options;
+  const { todo, onEdit, onShowDependencies } = options;
   const open = signal(false);
   const deleteOpen = signal(false);
 
@@ -202,14 +204,23 @@ export function rowActionsMenu(options: RowActionsMenuOptions): TemplateResult {
         open.set(false);
       },
     },
-    {
-      label: 'Delete todo',
+  );
+  if (onShowDependencies) {
+    items.push({
+      label: 'Show dependencies',
       onselect: () => {
         open.set(false);
-        deleteOpen.set(true);
+        onShowDependencies(todo);
       },
+    });
+  }
+  items.push({
+    label: 'Delete todo',
+    onselect: () => {
+      open.set(false);
+      deleteOpen.set(true);
     },
-  );
+  });
 
   const menu = dropdown({
     open,

@@ -227,4 +227,51 @@ describe('rowActionsMenu', () => {
     );
     expect(editItem).toBeUndefined();
   });
+
+  it('shows the dependencies item only with an onShowDependencies callback', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse(makeTodo())),
+    );
+    const todo = makeTodo();
+    const shown: Todo[] = [];
+    result = render(() =>
+      html`${rowActionsMenu({
+        todo,
+        onShowDependencies: (selected: Todo) => shown.push(selected),
+      })}`,
+    );
+
+    await userEvent.click(
+      result.container.querySelector<HTMLElement>('.table-actions-cell button')!,
+    );
+    await settle();
+
+    const item = [...document.querySelectorAll('[role="menuitem"]')].find((entry) =>
+      entry.textContent?.includes('Show dependencies'),
+    );
+    expect(item).toBeDefined();
+    await userEvent.click(item!);
+    await settle();
+
+    expect(shown).toEqual([todo]);
+  });
+
+  it('omits the dependencies item without the callback', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse(makeTodo())),
+    );
+    result = render(() => html`${rowActionsMenu({ todo: makeTodo() })}`);
+
+    await userEvent.click(
+      result.container.querySelector<HTMLElement>('.table-actions-cell button')!,
+    );
+    await settle();
+
+    const item = [...document.querySelectorAll('[role="menuitem"]')].find((entry) =>
+      entry.textContent?.includes('Show dependencies'),
+    );
+    expect(item).toBeUndefined();
+  });
 });

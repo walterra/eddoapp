@@ -28,9 +28,9 @@ import { createPopoverManager, type PopoverManager } from './popovers';
 import { bulkToolbar, selectionCell } from './selection_bar';
 import { renderCell, type RowRenderingContext } from './table_cells';
 import type { GridRow } from './table_columns';
-import { TABLE_COLUMNS } from './table_columns';
+import { TABLE_COLUMNS, todoToRow } from './table_columns';
 import type { TodoTableController } from './table_grid';
-import type { GroupHeaderItem, RenderItem } from './table_grouping';
+import type { ChildRowItem, GroupHeaderItem, RenderItem } from './table_grouping';
 import { tablePagination } from './table_pagination';
 import { columnSettingsButton } from './table_settings';
 
@@ -164,18 +164,43 @@ function renderRow(
   </div>`;
 }
 
-/** Builds one grouped render item (group header or todo row). */
+/** Builds one expanded subtask row (no selection cell, mirroring React). */
+function renderChildRow(
+  controller: TodoTableController,
+  item: ChildRowItem,
+  context: RowRenderingContext,
+): TemplateResult {
+  const row = todoToRow(item.todo);
+  const cells = TABLE_COLUMNS.map((column) =>
+    renderCell(controller, column, row, { ...context, todo: item.todo }),
+  );
+  return html`<div
+    class="table-row table-row--child"
+    role="row"
+    data-todo-id="${item.todo._id}"
+    data-depth="${item.depth}"
+  >
+    ${cells}
+  </div>`;
+}
+
+/** Builds one grouped render item (group header, todo row, or child row). */
 function renderItem(
   controller: TodoTableController,
   item: RenderItem,
   context: RowRenderingContext,
 ): TemplateResult {
-  return item.kind === 'group' ? renderGroupHeader(item) : renderRow(controller, item.row, context);
+  if (item.kind === 'group') return renderGroupHeader(item);
+  return item.kind === 'row'
+    ? renderRow(controller, item.row, context)
+    : renderChildRow(controller, item, context);
 }
 
 /** Key of one grouped render item for virtualKeyed. */
 function itemKey(item: RenderItem): string {
-  return item.kind === 'group' ? `group:${item.context}` : String(item.row['id']);
+  if (item.kind === 'group') return `group:${item.context}`;
+  if (item.kind === 'child') return `child:${item.todo._id}`;
+  return String(item.row['id']);
 }
 
 /** Derives the status line text from resource status and row count. */

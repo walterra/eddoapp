@@ -33,6 +33,12 @@ import { childTodosResource, countSubtasks, type SubtaskCount } from './children
 // GridRow mirrors the unexported core type (walterra/ordito#71).
 import type { GridRow } from './table_columns';
 import {
+  createRowExpansion,
+  expandRenderItems,
+  groupChildrenById,
+  type RowExpansion,
+} from './table_expansion';
+import {
   TABLE_COLUMNS,
   TABLE_COLUMN_IDS,
   defaultColumnWidth,
@@ -157,6 +163,8 @@ export interface TodoTableController {
   readonly subtaskCounts: Signal<ReadonlyMap<string, SubtaskCount>>;
   /** Per-column width overrides (px); unset columns use their defaults. */
   readonly columnWidths: Signal<ReadonlyMap<string, number>>;
+  /** Subtask-row expansion state and the expanded parents' children. */
+  readonly expansion: RowExpansion;
   /** The todo behind a grid row, or undefined while data is stale. */
   todoAt(rowId: number): Todo | undefined;
   /** Toggles one column's visibility and persists the configuration. */
@@ -188,13 +196,38 @@ function createWindowedSource(grid: Signal<Grid>): WindowedSource<GridRow> {
 }
 
 /** Builds the context-grouped render source over the paginated window. */
-function createGroupedSource(windowed: WindowedSource<GridRow>): WindowedSource<RenderItem> {
-  const items = (): readonly RenderItem[] => groupRows(windowed.slice(0, windowed.count()));
+function createGroupedSource(
+  windowed: WindowedSource<GridRow>,
+  expansion: RowExpansion,
+): WindowedSource<RenderItem> {
+  const items = (): readonly RenderItem[] =>
+    expandRenderItems(
+      groupRows(windowed.slice(0, windowed.count())),
+      expansion.childrenByParent(),
+      expansion.expanded(),
+    );
   return {
     count: (): number => items().length,
     slice: (sliceStart: number, sliceEnd: number): readonly RenderItem[] =>
       items().slice(sliceStart, sliceEnd),
   };
+}
+
+/** Refreshes the children batches of the expanded parents. */
+function createChildrenSync(expansion: RowExpansion): Effect {
+  return effect(() => {
+    const ids = [...expansion.expanded()];
+    if (ids.length === 0) {
+      expansion.setChildren(new Map());
+      return;
+    }
+    void childTodosResource(ids)
+      .refresh()
+      .then((settled) => {
+        if (settled.data !== undefined) expansion.setChildren(groupChildrenById(settled.data));
+      })
+      .catch(() => undefined);
+  });
 }
 
 /** Shared controller state carried across the controller's effects. */
@@ -204,6 +237,7 @@ interface ControllerState {
   readonly tick: Signal<number>;
   readonly subtaskCounts: Signal<ReadonlyMap<string, SubtaskCount>>;
   readonly columnWidths: Signal<ReadonlyMap<string, number>>;
+  readonly expansion: RowExpansion;
   rememberedSelection: Set<string>;
 }
 
@@ -284,6 +318,7 @@ export function createTodoTableController(start: string, end: string): TodoTable
     tick: signal<number>(Date.now()),
     subtaskCounts: signal<ReadonlyMap<string, SubtaskCount>>(new Map()),
     columnWidths: signal<ReadonlyMap<string, number>>(new Map()),
+    expansion: createRowExpansion(),
     rememberedSelection: new Set<string>(),
   };
   const { grid, todos, tick, subtaskCounts, columnWidths } = state;
@@ -300,12 +335,13 @@ export function createTodoTableController(start: string, end: string): TodoTable
 
   const rememberSelection = createSelectionRememberer(state);
   const ticker = createTicker(state);
+  const childrenSync = createChildrenSync(state.expansion);
   applyPersistedColumns(state);
 
   const status = createStatus(todosResource);
 
   const windowed = createWindowedSource(grid);
-  const grouped = createGroupedSource(windowed);
+  const grouped = createGroupedSource(windowed, state.expansion);
 
   return {
     grid,
@@ -316,6 +352,7 @@ export function createTodoTableController(start: string, end: string): TodoTable
     tick,
     subtaskCounts,
     columnWidths,
+    expansion: state.expansion,
     todoAt: (rowId: number): Todo | undefined => todos.peek()[rowId],
     setColumnVisible: (columnId: string, visible: boolean): void => {
       const current = grid();
@@ -339,6 +376,7 @@ export function createTodoTableController(start: string, end: string): TodoTable
       sync.dispose();
       rememberSelection.dispose();
       ticker.dispose();
+      childrenSync.dispose();
     },
   };
 }

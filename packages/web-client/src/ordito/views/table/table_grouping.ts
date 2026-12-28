@@ -14,13 +14,15 @@
 
 import { getFormattedDuration } from '@eddo/core-shared';
 
+import type { Todo } from '@eddo/core-shared';
+
 import type { GridRow } from './table_columns';
 
 /** The default context label, mirroring the React table. */
 export const CONTEXT_DEFAULT = 'private';
 
 /** A renderable table item: one todo row or one group header. */
-export type RenderItem = TableRowItem | GroupHeaderItem;
+export type RenderItem = TableRowItem | GroupHeaderItem | ChildRowItem;
 
 /** A single todo row item. */
 export interface TableRowItem {
@@ -34,6 +36,14 @@ export interface GroupHeaderItem {
   readonly context: string;
   readonly duration: string;
   readonly rowCount: number;
+}
+
+/** An expanded subtask row item (see table_expansion.ts). */
+export interface ChildRowItem {
+  readonly kind: 'child';
+  readonly todo: Todo;
+  /** Nesting depth below its parent row; 1 for direct children. */
+  readonly depth: number;
 }
 
 /** Reads the group key of a row. */
