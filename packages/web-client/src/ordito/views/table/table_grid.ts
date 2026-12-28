@@ -4,7 +4,10 @@
  * createGrid (sort, filters, selection, pagination, visibility) over a
  * columnar table built from todosInRange() rows. The controller owns the
  * resource and rebuilds the grid when data arrives, carrying view state
- * (sort, page, filters, visibility) across the rebuild.
+ * (sort, page, filters, visibility) and the selection (keyed by todo id)
+ * across the rebuild. It also owns the live-duration tick, the paginated
+ * window, the grouped render source, subtask counts and column-config
+ * persistence.
  */
 
 import {
@@ -16,6 +19,7 @@ import {
   type Computed,
   type Effect,
   type Grid,
+  type Resource,
   type ResourceState,
   type Signal,
   type Table,
@@ -25,9 +29,28 @@ import {
 import type { Todo } from '@eddo/core-shared';
 
 import { todosInRange } from '../../todo_resources';
+import { childTodosResource, countSubtasks, type SubtaskCount } from './children';
 // GridRow mirrors the unexported core type (walterra/ordito#71).
 import type { GridRow } from './table_columns';
-import { TABLE_COLUMN_IDS, gridColumnDefs, todoToRow } from './table_columns';
+import {
+  TABLE_COLUMNS,
+  TABLE_COLUMN_IDS,
+  gridColumnDefs,
+  hasRunningTracker,
+  isTableColumnId,
+  todoToRow,
+} from './table_columns';
+import { groupRows, type RenderItem } from './table_grouping';
+import { fetchTableColumnIds, saveTableColumnIds } from './table_preferences';
+
+/** Applies a persisted column configuration to a grid's visibility signals. */
+export function applyColumnConfig(grid: Grid, stored: readonly string[]): void {
+  const known = stored.filter(isTableColumnId);
+  if (known.length === 0) return;
+  for (const column of TABLE_COLUMNS) {
+    grid.columnVisibility[column.id]?.set(known.includes(column.id));
+  }
+}
 
 /** Lifecycle status of the table's todo resource, from the view's angle. */
 export type TodoTableStatus = 'loading' | 'ready' | 'error';
@@ -49,8 +72,8 @@ export function createTodoGrid(todos: readonly Todo[]): Grid {
 
 /**
  * Carries sort, pagination, filter and visibility state onto a rebuilt grid.
- * Selection is dropped: grid row ids are source row indices, which the
- * rebuild invalidates.
+ * Selection is carried separately by todo id (the row ids are source row
+ * indices, which the rebuild invalidates).
  */
 export function transferViewState(previous: Grid, next: Grid): Grid {
   next.sortState.set(previous.sortState.peek());
@@ -65,7 +88,48 @@ export function transferViewState(previous: Grid, next: Grid): Grid {
   return next;
 }
 
-/** Reactive surface of the table view over one date range. */
+/** Maps grid row ids onto their todo ids in one todos list. */
+export function selectedTodoIds(grid: Grid, todos: readonly Todo[]): Set<string> {
+  const ids = new Set<string>();
+  for (const rowId of grid.selected.peek()) {
+    const todo = todos[rowId];
+    if (todo !== undefined) ids.add(todo._id);
+  }
+  return ids;
+}
+
+/** Maps a set of todo ids onto the grid row ids of the given todos. */
+export function rowIdsForTodoIds(
+  todoIds: ReadonlySet<string>,
+  todos: readonly Todo[],
+): Set<number> {
+  const rowIds = new Set<number>();
+  todos.forEach((todo, index) => {
+    if (todoIds.has(todo._id)) rowIds.add(index);
+  });
+  return rowIds;
+}
+
+/** The clamped page window (start/end row indices) of a grid's filtered set. */
+export function pageBounds(grid: Grid): { readonly start: number; readonly end: number } {
+  const count = grid.filteredCount();
+  const size = Math.max(1, Math.floor(grid.pageSize()));
+  const pages = Math.max(1, Math.ceil(count / size));
+  const page = Math.min(Math.max(0, Math.floor(grid.page())), pages - 1);
+  const start = page * size;
+  return { start, end: Math.min(start + size, count) };
+}
+
+/** Visible column ids of a grid, in display order. */
+export function visibleColumnIds(grid: Grid): string[] {
+  return TABLE_COLUMNS.filter((column) => grid.columnVisibility[column.id]?.peek() ?? true).map(
+    (column) => column.id,
+  );
+}
+
+/**
+ * Reactive surface of the table view over one date range.
+ */
 export interface TodoTableController {
   /** The current grid; a new instance whenever the source data rebuilds. */
   readonly grid: Signal<Grid>;
@@ -73,17 +137,116 @@ export interface TodoTableController {
   readonly status: Computed<TodoTableStatus>;
   /** Row count of the filtered set, tracked across grid rebuilds. */
   readonly filteredCount: Computed<number>;
-  /** Windowed row source for virtualKeyed, tracked across rebuilds. */
+  /** Paginated windowed row source for virtualKeyed. */
   readonly windowed: WindowedSource<GridRow>;
+  /** Context-grouped render items over the current page window. */
+  readonly grouped: WindowedSource<RenderItem>;
+  /** Ticks every second while any todo tracks time; drives live durations. */
+  readonly tick: Signal<number>;
+  /** Completed/total subtask counts per parent todo id. */
+  readonly subtaskCounts: Signal<ReadonlyMap<string, SubtaskCount>>;
+  /** The todo behind a grid row, or undefined while data is stale. */
+  todoAt(rowId: number): Todo | undefined;
+  /** Toggles one column's visibility and persists the configuration. */
+  setColumnVisible(columnId: string, visible: boolean): void;
   /** Forces resource revalidation. Resolves with the settled state. */
   refresh(): Promise<ResourceState<Todo[]>>;
-  /** Stops the sync effect. Idempotent. */
+  /** Stops the sync effects. Idempotent. */
   dispose(): void;
+}
+
+/** Builds the paginated window over a grid's filtered set. */
+function createWindowedSource(grid: Signal<Grid>): WindowedSource<GridRow> {
+  return {
+    count: (): number => {
+      const { start, end } = pageBounds(grid());
+      return end - start;
+    },
+    slice: (sliceStart: number, sliceEnd: number): readonly GridRow[] => {
+      const current = grid();
+      const { start } = pageBounds(current);
+      if (sliceEnd <= sliceStart) return [];
+      return current.windowed.slice(start + sliceStart, start + sliceEnd);
+    },
+  };
+}
+
+/** Builds the context-grouped render source over the paginated window. */
+function createGroupedSource(windowed: WindowedSource<GridRow>): WindowedSource<RenderItem> {
+  const items = (): readonly RenderItem[] => groupRows(windowed.slice(0, windowed.count()));
+  return {
+    count: (): number => items().length,
+    slice: (sliceStart: number, sliceEnd: number): readonly RenderItem[] =>
+      items().slice(sliceStart, sliceEnd),
+  };
+}
+
+/** Shared controller state carried across the controller's effects. */
+interface ControllerState {
+  readonly grid: Signal<Grid>;
+  readonly todos: Signal<readonly Todo[]>;
+  readonly tick: Signal<number>;
+  readonly subtaskCounts: Signal<ReadonlyMap<string, SubtaskCount>>;
+  rememberedSelection: Set<string>;
+}
+
+/** Refreshes subtask counts through the keyed children resource. */
+function refreshSubtaskCounts(state: ControllerState): void {
+  const ids = state.todos.peek().map((todo) => todo._id);
+  if (ids.length === 0) return;
+  void childTodosResource(ids)
+    .refresh()
+    .then((settled) => {
+      if (settled.data !== undefined) state.subtaskCounts.set(countSubtasks(settled.data));
+    })
+    .catch(() => undefined);
+}
+
+/** Records the current selection keyed by todo id for rebuild carry-over. */
+function createSelectionRememberer(state: ControllerState): Effect {
+  return effect(() => {
+    // Tracked read: re-records whenever the selection signal changes.
+    const selected = state.grid().selected();
+    const ids = new Set<string>();
+    for (const rowId of selected) {
+      const todo = state.todos.peek()[rowId];
+      if (todo !== undefined) ids.add(todo._id);
+    }
+    state.rememberedSelection = ids;
+  });
+}
+
+/** Ticks once per second while any todo tracks time. */
+function createTicker(state: ControllerState): Effect {
+  return effect((onCleanup) => {
+    if (!state.todos().some(hasRunningTracker)) return;
+    const timer = setInterval(() => state.tick.set(Date.now()), 1000);
+    onCleanup(() => clearInterval(timer));
+  });
+}
+
+/** Applies the persisted column configuration once loaded. */
+function applyPersistedColumns(grid: Signal<Grid>): void {
+  void fetchTableColumnIds()
+    .then((stored) => {
+      if (stored !== null) applyColumnConfig(grid.peek(), stored);
+    })
+    .catch(() => undefined);
+}
+
+/** Derives the view-facing status from the range resource state. */
+function createStatus(todosResource: Resource<Todo[]>): Computed<TodoTableStatus> {
+  return computed<TodoTableStatus>(() => {
+    const settled = todosResource();
+    if (settled.data !== undefined) return 'ready';
+    return settled.error !== undefined ? 'error' : 'loading';
+  });
 }
 
 /**
  * Creates the table controller: owns the todosInRange resource and keeps
- * the grid rebuilt (and view state carried over) as data settles.
+ * the grid rebuilt (view state and selection carried over) as data
+ * settles, refreshes subtask counts, and ticks live durations.
  *
  * @param start range start date (ISO)
  * @param end range end date (ISO)
@@ -91,34 +254,53 @@ export interface TodoTableController {
  */
 export function createTodoTableController(start: string, end: string): TodoTableController {
   const todosResource = todosInRange(start, end);
-  const grid = signal<Grid>(createTodoGrid([]));
+  const state: ControllerState = {
+    grid: signal<Grid>(createTodoGrid([])),
+    todos: signal<readonly Todo[]>([]),
+    tick: signal<number>(Date.now()),
+    subtaskCounts: signal<ReadonlyMap<string, SubtaskCount>>(new Map()),
+    rememberedSelection: new Set<string>(),
+  };
+  const { grid, todos, tick, subtaskCounts } = state;
 
   const sync: Effect = effect(() => {
-    const state = todosResource();
-    if (state.data === undefined) return;
-    grid.set(transferViewState(grid.peek(), createTodoGrid(state.data)));
+    const resourceState = todosResource();
+    if (resourceState.data === undefined) return;
+    const next = transferViewState(grid.peek(), createTodoGrid(resourceState.data));
+    next.selected.set(rowIdsForTodoIds(state.rememberedSelection, resourceState.data));
+    grid.set(next);
+    todos.set(resourceState.data);
+    refreshSubtaskCounts(state);
   });
 
-  const status = computed<TodoTableStatus>(() => {
-    const state = todosResource();
-    if (state.data !== undefined) return 'ready';
-    return state.error !== undefined ? 'error' : 'loading';
-  });
+  const rememberSelection = createSelectionRememberer(state);
+  const ticker = createTicker(state);
+  applyPersistedColumns(grid);
 
-  const filteredCount = computed<number>(() => grid().filteredCount());
+  const status = createStatus(todosResource);
 
-  const windowed: WindowedSource<GridRow> = {
-    count: () => grid().windowed.count(),
-    slice: (sliceStart: number, sliceEnd: number): readonly GridRow[] =>
-      grid().windowed.slice(sliceStart, sliceEnd),
-  };
+  const windowed = createWindowedSource(grid);
+  const grouped = createGroupedSource(windowed);
 
   return {
     grid,
     status,
-    filteredCount,
+    filteredCount: computed<number>(() => grid().filteredCount()),
     windowed,
+    grouped,
+    tick,
+    subtaskCounts,
+    todoAt: (rowId: number): Todo | undefined => todos.peek()[rowId],
+    setColumnVisible: (columnId: string, visible: boolean): void => {
+      const current = grid();
+      current.columnVisibility[columnId]?.set(visible);
+      void saveTableColumnIds(visibleColumnIds(current)).catch(() => undefined);
+    },
     refresh: () => todosResource.refresh(),
-    dispose: () => sync.dispose(),
+    dispose: () => {
+      sync.dispose();
+      rememberSelection.dispose();
+      ticker.dispose();
+    },
   };
 }

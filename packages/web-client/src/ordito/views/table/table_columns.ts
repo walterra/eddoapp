@@ -8,6 +8,8 @@
 
 import type { GridColumnDef } from '@orditojs/core';
 
+import { getActiveDuration } from '@eddo/core-shared';
+
 import type { Todo } from '@eddo/core-shared';
 
 /**
@@ -18,14 +20,24 @@ export type GridRow = Record<string, unknown>;
 
 /** Column ids of the todo grid, in display order. */
 export const TABLE_COLUMN_IDS = [
+  'status',
   'id',
   'title',
   'context',
+  'subtasks',
   'tags',
   'due',
   'completed',
   'active',
+  'actions',
 ] as const;
+
+/**
+ * The grid's hidden row-id column (createGrid default).
+ * Local constant: ordito declares DEFAULT_ROW_ID_COLUMN but the barrel
+ * does not export it (walterra/ordito#101).
+ */
+export const ROW_ID_COLUMN = '$rowId';
 
 /** A column id of the todo grid. */
 export type TableColumnId = (typeof TABLE_COLUMN_IDS)[number];
@@ -38,13 +50,16 @@ export interface TableColumnSpec {
 
 /** Column specs in display order. */
 export const TABLE_COLUMNS: readonly TableColumnSpec[] = [
+  { id: 'status', label: '' },
   { id: 'id', label: 'ID' },
   { id: 'title', label: 'Title' },
   { id: 'context', label: 'Context' },
+  { id: 'subtasks', label: 'Subtasks' },
   { id: 'tags', label: 'Tags' },
   { id: 'due', label: 'Due' },
   { id: 'completed', label: 'Completed' },
-  { id: 'active', label: 'Active' },
+  { id: 'active', label: 'Time' },
+  { id: 'actions', label: 'Actions' },
 ];
 
 /** Narrows a string to a table column id. */
@@ -60,13 +75,16 @@ export function hasRunningTracker(todo: Todo): boolean {
 /** Maps a todo onto its raw grid row (column id -> raw cell value). */
 export function todoToRow(todo: Todo): GridRow {
   return {
+    status: todo.completed !== null,
     id: todo._id,
     title: todo.title,
     context: todo.context,
+    subtasks: '',
     tags: todo.tags,
     due: todo.due,
     completed: todo.completed,
-    active: hasRunningTracker(todo),
+    active: getActiveDuration(todo.active),
+    actions: '',
   };
 }
 
@@ -85,17 +103,18 @@ export function formatCompleted(completed: string | null): string {
   return completed === null ? '' : completed.replace('T', ' ').slice(0, 16);
 }
 
+/** Columns whose cells render dedicated widgets, not text. */
+const WIDGET_COLUMNS: ReadonlySet<string> = new Set(['status', 'subtasks', 'active', 'actions']);
+
 /** Renders the display text of one cell. */
 export function cellText(columnId: TableColumnId, row: GridRow): string {
+  if (WIDGET_COLUMNS.has(columnId)) return '';
   const value = row[columnId];
-  switch (columnId) {
-    case 'tags':
-      return Array.isArray(value) ? formatTags(value as readonly string[]) : '';
-    case 'completed':
-      return formatCompleted(typeof value === 'string' ? value : null);
-    case 'active':
-      return value === true ? '\u25CF' : '';
-    default:
-      return value === null || value === undefined ? '' : String(value);
+  if (columnId === 'tags') {
+    return Array.isArray(value) ? formatTags(value as readonly string[]) : '';
   }
+  if (columnId === 'completed') {
+    return formatCompleted(typeof value === 'string' ? value : null);
+  }
+  return value === null || value === undefined ? '' : String(value);
 }

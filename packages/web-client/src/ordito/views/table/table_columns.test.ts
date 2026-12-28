@@ -41,14 +41,29 @@ describe('todoToRow', () => {
     );
 
     expect(row).toEqual({
+      status: true,
       id: 'a',
       title: 'todo a',
       context: 'work',
+      subtasks: '',
       tags: ['urgent', 'gtd:next'],
       due: '2026-12-28',
       completed: '2026-12-01T09:30:00.000Z',
-      active: false,
+      active: 0,
+      actions: '',
     });
+  });
+
+  it('stores the tracked duration in milliseconds on the active column', () => {
+    const row = todoToRow(
+      makeTodo({ active: { '2026-12-28T10:00:00.000Z': '2026-12-28T10:02:00.000Z' } }),
+    );
+    expect(row.active).toBe(120000);
+  });
+
+  it('derives the status flag from completion', () => {
+    expect(todoToRow(makeTodo()).status).toBe(false);
+    expect(todoToRow(makeTodo({ completed: '2026-12-01' })).status).toBe(true);
   });
 
   it('derives the active flag from a running tracker entry', () => {
@@ -85,7 +100,14 @@ describe('cellText', () => {
     expect(cellText('due', row)).toBe('2026-12-28');
     expect(cellText('completed', row)).toBe('');
     expect(cellText('active', row)).toBe('');
-    expect(cellText('active', { ...row, active: true })).toBe('\u25CF');
+  });
+
+  it('renders widget columns as empty text', () => {
+    const row = todoToRow(makeTodo({ tags: ['x', 'y'] }));
+
+    expect(cellText('status', row)).toBe('');
+    expect(cellText('subtasks', row)).toBe('');
+    expect(cellText('actions', row)).toBe('');
   });
 
   it('renders null-ish scalar cells as empty strings', () => {
