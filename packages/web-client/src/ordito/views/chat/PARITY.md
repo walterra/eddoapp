@@ -4,6 +4,57 @@ ordito port of eddo's React chat page (`src/components/chat/chat_page.tsx`,
 `chat_thread.tsx`, `chat_sidebar.tsx`, `session_list.tsx`, backed by
 `src/hooks/use_chat_api.ts`).
 
+## Mounts (live)
+
+The React chat cluster is deleted; both chat surfaces mount the ordito views
+through thin bridges in this directory:
+
+- **Fullscreen** — `mount_chat_page.ts` `mountChatPage(slot, options)` renders
+  the navigation header (back / dock / profile / logout), the session
+  sidebar (`createChatSidebarView`), and the session area
+  (`chat_session_area.ts`, one `createChatThreadView` per selection). The
+  React host `components/page_wrapper.tsx` mounts it into a slot element when
+  the `chat` view is active. The selection persists across page opens via
+  `localStorage` `eddo.chat.lastSessionId` (React `ChatPage` parity).
+- **Docked sidebar** — `mount_chat_sidebar.ts` `mountChatSidebar(slot,
+options)` renders the 480px dock: header (session-list toggle, selected
+  session title, expand, close), the collapsible session sidebar, and the
+  session area. The React host `components/todos_view.tsx` mounts it while
+  the dock is open; selection notifies the host, which persists
+  `chatSidebarSessionId` in user preferences.
+- `chat_mount_styles.ts` injects the layout CSS for the mount chrome and the
+  `oc-chat-view`/`oc-chat-sidebar` classes (the kit stylesheet covers the
+  messageList/composer/indicator only).
+
+## Deleted React cluster
+
+Deleted with the swap (commit `refactor(web-client): delete React chat
+cluster replaced by ordito mounts`): `components/chat_view.tsx` and
+`components/chat/`'s `chat_page.tsx`, `chat_sidebar.tsx`, `chat_thread.tsx`,
+`session_list.tsx` (+test), `session_card.tsx`, `new_session_dialog.tsx`,
+`delete_session_dialog.tsx`, `chat_settings_popover.tsx`,
+`chat_reasoning_preference.ts`, `tool_renderers.tsx`, `index.ts`.
+
+Kept because `components/assistant/` (owned by the pi-durable sidebar port)
+still imports them: `components/chat/chat_runtime_provider.tsx`,
+`components/chat/pi-message-converter.ts`, `components/chat/assistant-ui/`
+(`Thread` + markdown), and `hooks/use_chat_api.ts` (the kept provider reads
+its `RpcEvent` type). Delete all four once the durable sidebar swap lands;
+the `@assistant-ui` dependencies go with them.
+
+## Behavior deltas vs the deleted React cluster
+
+- **No reasoning-preference toggle** and **no API-key warning banner**
+  (the React settings popover and profile navigation banner were not ported).
+- **No delete confirmation**: sidebar delete runs optimistically without a
+  dialog; deleting the selected session clears the selection (the session
+  area watches the sessions list).
+- **No new-session dialog options**: the sidebar's new-session button creates
+  a bare session (repository/parent fields were never ported).
+- **No live tool progress** in history (see gaps below).
+- The dock keeps React's collapsible mini session list (default hidden) and
+  shows the selected session's name in the header.
+
 ## What is ported
 
 - **Sessions** — keyed resource `["chat","sessions"]` (`chatSessionsResource`),

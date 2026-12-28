@@ -54,8 +54,12 @@ writes into a thread signal, `stream()` growing the live reply.
 
 ## Integration contract (host requirements)
 
-The panel is mounted by the host (today: the React shell sidebar). The host
-must provide:
+The panel is mounted by the host. The container chat mounts (see
+`../chat/PARITY.md`, "Mounts") compose the chat sidebar with
+`createChatThreadView`, not this panel; `createAssistantWorkspaceView`
+(sidebar + panel) is not mounted anywhere yet. The React shell sidebar in
+`components/assistant/` is a different surface (`/api/assistant`) owned by
+the pi-durable port. Any host must provide:
 
 1. **Session identity** — `sessionId` (string, `Signal<string>`, or
    `Computed<string>`). Session selection/creation flows come from
