@@ -92,10 +92,13 @@ must provide:
   standalone tool events.
 - **Copy buttons / markdown raw toggle**: absent (React gets these from
   assistant-ui defaults).
-- **Multi-prompt offset**: `stream()` is append-only (walterra/ordito#97), so
-  the panel tracks a committed-offset to slice the live tail; aborted
-  partial text is hidden (matching React's `handleCancel`) but remains in
-  the buffer.
+- **Multi-prompt messages**: live tail = core's `stream.tail()` (#97
+  segmentation). The panel `mark()`s on `message_end` (empty tails commit
+  nothing, so tool-call boundaries leave the tail untouched); the transport
+  `discard()`s on cancel and after history hydration, so aborted partial text
+  is hidden (matching React's `handleCancel`) but remains in `text`. The
+  transform dispatches events in a microtask after the chunk's text is
+  queued, so `mark()` never sees a half-flushed buffer.
 - **New-session dialog options**: repository/parent-session fields from
   `NewSessionDialog` are not ported; the sidebar creates bare sessions
   (`createSessionMutation` accepts the full `CreateChatSessionRequest`).
@@ -103,11 +106,24 @@ must provide:
   `assistant_state.ts`/`assistant_sse.ts`) is a different surface — history
   invalidations, not token streaming — and is not ported here.
 
+## Kit adoption notes
+
+- **Parts model (#115)**: committed entries project onto `ChatMessage.parts`
+  (`toChatMessage` in `assistant_panel_render.ts`): thinking, images,
+  assistant text, and tool parts (call + resolved result payload; status is
+  derived from the payload). The custom `render` hook survives the kit's
+  default parts renderer because that renderer inserts text parts as plain
+  text — assistant text needs markdown. `renderTool` is therefore unused
+  (only the default render consults it).
+- **Virtualization (#65)**: `AssistantPanelOptions.virtual` opts the
+  committed list into windowed rendering; omit `estimateSize` for the
+  default estimator (`../chat/message_estimate`). The live tail renders
+  outside the list, so windowing never touches it.
+- **Exported kit types**: `ChatKitHandle` and `ToolStatus` come from the
+  `@orditojs/ui-components` barrel; no local mirrors remain.
+
 ## Known ordito friction
 
-- `ChatKitHandle` and `ToolStatus` are not exported from
-  `@orditojs/ui-components`' barrel; the views mirror both types locally
-  (walterra/ordito#96).
 - `messageList.render` returning a TemplateResult inserts its bare children
   (no role wrapper), so renders are wrapped in the `oc-chat__msg--{role}`
   div the kit would produce.

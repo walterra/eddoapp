@@ -3,13 +3,15 @@
  *
  * Composes the prompt transport (assistant_stream.ts), the entry model and
  * projection (assistant_entries.ts), the thread state (assistant_panel_state
- * .ts), and the chat kit from @orditojs/ui-components: messageList for
- * committed messages, composer for input, streamingIndicator with cancel,
- * toolCard for tool calls, plus the shared session status panel
+ * .ts), and the chat kit from @orditojs/ui-components: messageList (kit
+ * parts model, ordito #115; windowed rendering opt-in via `virtual`, #65)
+ * for committed messages, composer for input, streamingIndicator with
+ * cancel, toolCard for tool calls, plus the shared session status panel
  * (../chat/session_status_view) for non-running containers. Thread state
  * follows core's conversation-state recipe: the user message appends
- * optimistically, the `stream()` buffer grows the live assistant reply, and
- * message_end commits into the thread signal.
+ * optimistically, `stream()` grows the live reply, and message_end commits
+ * into the thread signal while `stream.mark()` closes the live tail (core
+ * #97 per-message segmentation — no committed-offset bookkeeping).
  *
  * History hydration: the panel reads the session's persisted entries from
  * the keyed thread resource (["chat","thread",id]) and projects them
@@ -22,21 +24,27 @@
 import type { Computed, Signal, TemplateResult } from '@orditojs/core';
 import { computed, effect, effectScope, html, signal } from '@orditojs/core';
 import type { StreamRenderer } from '@orditojs/markdown';
+import type { ChatKitHandle, MessageListVirtualOptions } from '@orditojs/ui-components';
 import { composer, messageList, streamingIndicator } from '@orditojs/ui-components';
 
 import { createChatMarkdownRenderer } from '../../markdown_view';
 import { chatThreadResource, startSessionMutation } from '../chat/chat_api';
+import { virtualListOptions } from '../chat/message_estimate';
 import { createSessionStatusView } from '../chat/session_status_view';
 
 import { historyToPanelEntries } from './assistant_entries';
 import {
   createErrorSurface,
-  createRenderMessage,
   isStreaming,
+  renderMessage,
   toChatMessage,
 } from './assistant_panel_render';
 import { createPanelState, type PanelState } from './assistant_panel_state';
-import { createAssistantPrompt, type AssistantPrompt } from './assistant_stream';
+import {
+  createAssistantPrompt,
+  type AssistantPrompt,
+  type AssistantPromptEvent,
+} from './assistant_stream';
 
 /** Options for {@link createAssistantPanel}. */
 export interface AssistantPanelOptions {
@@ -49,6 +57,13 @@ export interface AssistantPanelOptions {
   readonly fetchImpl?: typeof fetch;
   /** Hydrate persisted history on mount and session switch; default true. */
   readonly hydrateHistory?: boolean;
+  /**
+   * Opt-in virtualized messageList (kit #65). Present: committed messages
+   * render windowed with variable-height measurement; omitted: the plain
+   * path renders every message. Omit `estimateSize` for the default
+   * estimator (chat/message_estimate).
+   */
+  readonly virtual?: Partial<MessageListVirtualOptions>;
 }
 
 /** The assistant panel handle: rendered tree plus imperative surface. */
@@ -67,13 +82,26 @@ export interface AssistantPanelView {
   dispose(): void;
 }
 
-/** A chat-kit component handle: rendered result plus teardown. */
-interface ChatKitHandle {
-  result: TemplateResult;
-  dispose(): void;
-}
-
 /* --- live reply ----------------------------------------------------------- */
+
+/**
+ * Builds the prompt-event handler: projects the entry, then closes the live
+ * tail at the message boundary (`mark()`; empty tails commit nothing —
+ * tool-call messages leave the tail untouched).
+ *
+ * @param state the panel state to project into
+ * @param mark the segmentation boundary of the prompt stream
+ * @return the SSE-event handler
+ */
+function createPromptHandler(
+  state: PanelState,
+  mark: () => void,
+): (event: AssistantPromptEvent) => void {
+  return (event) => {
+    state.handleEvent(event);
+    if (event.type === 'message_end') mark();
+  };
+}
 
 /** The live (not yet committed) assistant reply surface. */
 interface LiveReply {
@@ -82,32 +110,23 @@ interface LiveReply {
 }
 
 /**
- * Tracks the live tail of the stream: text beyond the committed offset,
- * rendered through the stream markdown renderer. The offset advance goes
- * through a tick effect so the kernel's batched chunk flush (queued before
- * this effect) has landed before the length is read — a direct read races
- * the flush by one microtask.
- *
- * Workaround for walterra/ordito#97: stream() is append-only, so committed
- * message_end events advance the offset instead of resetting a buffer.
+ * Tracks the live tail of the stream: the text since the last segmentation
+ * boundary, rendered through the stream markdown renderer. Core's #97
+ * `stream()` segmentation owns the boundary: the panel calls `mark()` on
+ * message_end and the transport `discard()`s on cancel, so `tail()` is the
+ * live message text — no committed-offset signal or tick effect needed.
  *
  * @param prompt the prompt transport whose stream feeds the reply
- * @param commitTick tick signal advanced on commit/cancel
  * @return the live reply surface
  */
-function createLiveReply(prompt: AssistantPrompt, commitTick: Signal<number>): LiveReply {
-  const offset = signal(0);
-  const text = computed(() => prompt.stream.text().slice(offset()));
+function createLiveReply(prompt: AssistantPrompt): LiveReply {
+  const text = computed(() => prompt.stream.tail());
   const hidden = computed(() => (text() === '' ? 'true' : undefined));
   const renderer = createChatMarkdownRenderer();
 
   effect(() => {
     const current = text();
     if (current !== '') renderer.update(current);
-  });
-  effect(() => {
-    commitTick();
-    offset.set(prompt.stream.text.peek().length);
   });
 
   return { hidden, renderer };
@@ -159,12 +178,15 @@ function createSendAction(
  * @param currentSessionId the reactive session id
  * @param state the panel state to hydrate
  * @param enabled false disables hydration (hydrateHistory option)
+ * @param discardTail hides any live tail so the hydrated history is the
+ *   single source (segmentation parity: hydration replaced the tail)
  * @return the hydration bookkeeping (per-session marker)
  */
 function createHistoryHydration(
   currentSessionId: Computed<string>,
   state: PanelState,
   enabled: boolean,
+  discardTail: () => void,
 ): { hydrated: Signal<string | null> } {
   const hydrated = signal<string | null>(null);
 
@@ -179,7 +201,7 @@ function createHistoryHydration(
     hydrated.set(id);
     state.entries.set(historyToPanelEntries(data.entries));
     state.failure.set(null);
-    state.commit();
+    discardTail();
   });
 
   return { hydrated };
@@ -222,19 +244,23 @@ interface PanelKits {
 function createKits(
   prompt: AssistantPrompt,
   state: PanelState,
-  send: (text: string) => Promise<void>,
-  cancel: () => Promise<void>,
+  actions: {
+    readonly send: (text: string) => Promise<void>;
+    readonly cancel: () => Promise<void>;
+  },
+  virtual?: Partial<MessageListVirtualOptions>,
 ): PanelKits {
   const list = messageList({
     messages: computed(() => state.entries().map(toChatMessage)),
-    render: createRenderMessage(state.entries),
+    render: renderMessage,
+    virtual: virtualListOptions(virtual),
   });
   const indicator = streamingIndicator({
     stream: prompt.stream,
-    onCancel: () => void cancel(),
+    onCancel: () => void actions.cancel(),
   });
   const box = composer({
-    onSend: (text) => send(text),
+    onSend: (text) => actions.send(text),
     pending: computed(() => isStreaming(prompt.stream.status())),
   });
   return {
@@ -268,7 +294,6 @@ function createSessionActions(
 ): { cancel(): Promise<void>; switchSession(sessionId: string): void } {
   return {
     cancel: async () => {
-      state.commit();
       await prompt.cancel(source.peek());
     },
     switchSession: (sessionId: string) => {
@@ -280,6 +305,26 @@ function createSessionActions(
       source.set(sessionId);
     },
   };
+}
+
+/**
+ * Renders the panel root: status panel, committed thread, live tail, error
+ * notice, streaming indicator, and composer.
+ */
+function renderPanelRoot(
+  status: { view: ReturnType<typeof createSessionStatusView> },
+  kits: PanelKits,
+  live: LiveReply,
+): TemplateResult {
+  return html`<aside class="oc-assistant" aria-label="Assistant">
+    ${status.view.result}
+    <div class="oc-assistant__messages">${kits.list.result}</div>
+    <div class="oc-assistant__live" hidden="${live.hidden}">${live.renderer.result}</div>
+    <p class="oc-assistant__error" role="alert" hidden="${kits.error.hidden}">
+      ${kits.error.label}
+    </p>
+    ${kits.indicator.result}${kits.box.result}
+  </aside>`;
 }
 
 /**
@@ -300,28 +345,21 @@ export function createAssistantPanel(options: AssistantPanelOptions): AssistantP
     const state = createPanelState(nextId);
     const prompt = createAssistantPrompt({
       fetchImpl: options.fetchImpl,
-      onEvent: state.handleEvent,
+      onEvent: createPromptHandler(state, () => prompt.stream.mark()),
     });
-    const live = createLiveReply(prompt, state.commitTick);
+    const live = createLiveReply(prompt);
     const history = createHistoryHydration(
       currentSessionId,
       state,
       options.hydrateHistory !== false,
+      () => prompt.stream.discard(),
     );
     const status = createStatusSurface(currentSessionId);
     const send = createSendAction(prompt, state, source.peek, nextId);
     const actions = createSessionActions(prompt, state, history.hydrated, source);
-    const kits = createKits(prompt, state, send, actions.cancel);
+    const kits = createKits(prompt, state, { send, cancel: actions.cancel }, options.virtual);
 
-    const root = html`<aside class="oc-assistant" aria-label="Assistant">
-      ${status.view.result}
-      <div class="oc-assistant__messages">${kits.list.result}</div>
-      <div class="oc-assistant__live" hidden="${live.hidden}">${live.renderer.result}</div>
-      <p class="oc-assistant__error" role="alert" hidden="${kits.error.hidden}">
-        ${kits.error.label}
-      </p>
-      ${kits.indicator.result}${kits.box.result}
-    </aside>`;
+    const root = renderPanelRoot(status, kits, live);
 
     function dispose(): void {
       status.view.dispose();

@@ -1,10 +1,11 @@
 /**
  * Assistant panel thread state.
  *
- * Holds the committed entries, the failure notice, and the committed-offset
- * tick; projects prompt SSE events into entries (message_end commits,
- * error raises the notice). Commits advance the tick so the live-tail
- * offset follows along (conversation-state recipe in core's stream docs).
+ * Holds the committed entries and the failure notice, and projects prompt
+ * SSE events into entries (message_end commits, error raises the notice).
+ * The live-tail boundary lives in the stream itself (core #97 segmentation):
+ * the panel calls `stream.mark()` on message_end and `stream.discard()` on
+ * cancel — no committed-offset bookkeeping here.
  */
 
 import type { Signal } from '@orditojs/core';
@@ -17,9 +18,6 @@ import type { AssistantPromptEvent } from './assistant_stream';
 export interface PanelState {
   entries: Signal<readonly PanelEntry[]>;
   failure: Signal<string | null>;
-  commitTick: Signal<number>;
-  /** Advances the committed offset after a commit or cancel. */
-  commit: () => void;
   /** Clears entries and failure (session switch). */
   reset: () => void;
   handleEvent: (event: AssistantPromptEvent) => void;
@@ -35,13 +33,11 @@ export interface PanelState {
 export function createPanelState(nextId: () => string): PanelState {
   const entries = signal<readonly PanelEntry[]>([]);
   const failure = signal<string | null>(null);
-  const commitTick = signal(0);
 
   function handleEvent(event: AssistantPromptEvent): void {
     switch (event.type) {
       case 'message_end':
         entries.update((previous) => projectMessageEnd(previous, event.message, nextId));
-        commitTick.update((tick) => tick + 1);
         return;
       case 'error':
         failure.set(typeof event.error === 'string' ? event.error : 'assistant error');
@@ -56,14 +52,9 @@ export function createPanelState(nextId: () => string): PanelState {
   return {
     entries,
     failure,
-    commitTick,
-    commit: () => {
-      commitTick.update((tick) => tick + 1);
-    },
     reset: () => {
       entries.set([]);
       failure.set(null);
-      commitTick.update((tick) => tick + 1);
     },
     handleEvent,
   };

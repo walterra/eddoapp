@@ -197,4 +197,72 @@ describe('createAssistantPrompt', () => {
     expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer jwt-1');
     expect(new Headers(init?.headers).get('Content-Type')).toBe('application/json');
   });
+
+  it('cancel discards the live tail while text keeps the partial', async () => {
+    const { body, queue } = controllableBody();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/abort'))
+        return new Response('{}', { headers: { 'Content-Type': 'application/json' } });
+      init?.signal?.addEventListener('abort', () => queue.close());
+      return new Response(body, { headers: { 'Content-Type': 'text/event-stream' } });
+    });
+    const prompt = createAssistantPrompt({ fetchImpl: fetchMock });
+    const sending = prompt.send('s1', 'hi');
+    queue.enqueue(sseFrame('message_update', textDelta('Partial answer')));
+    await waitFor(() => prompt.stream.tail() === 'Partial answer');
+
+    await prompt.cancel('s1');
+    await sending;
+    await settle();
+
+    expect(prompt.stream.tail()).toBe('');
+    expect(prompt.stream.text()).toBe('Partial answer');
+    expect(prompt.stream.status()).toBe('done');
+  });
+
+  it('marks message boundaries into segments', async () => {
+    const { body, queue } = controllableBody();
+    const prompt = createAssistantPrompt({ fetchImpl: sseFetch(body) });
+    const sending = prompt.send('s1', 'hi');
+    queue.enqueue(sseFrame('message_update', textDelta('Hello ')));
+    await waitFor(() => prompt.stream.tail() === 'Hello ');
+    prompt.stream.mark();
+    queue.enqueue(sseFrame('message_update', textDelta('World')));
+    await waitFor(() => prompt.stream.tail() === 'World');
+    prompt.stream.mark();
+    queue.close();
+    await sending;
+    await settle();
+
+    expect(prompt.stream.segments()).toEqual(['Hello ', 'World']);
+    expect(prompt.stream.tail()).toBe('');
+    expect(prompt.stream.text()).toBe('Hello World');
+  });
+
+  it('dispatches events after the chunk text lands, so mark() sees full text', async () => {
+    const { body, queue } = controllableBody();
+    const prompt = createAssistantPrompt({
+      fetchImpl: sseFetch(body),
+      onEvent: (event) => {
+        // A message_end consumer marks the boundary; the chunk carrying the
+        // delta AND the end frame must already be past the boundary.
+        if (event.type === 'message_end') prompt.stream.mark();
+      },
+    });
+    const sending = prompt.send('s1', 'hi');
+    queue.enqueue(
+      sseFrame('message_update', textDelta('Hello')) +
+        sseFrame('message_end', {
+          type: 'message_end',
+          message: { role: 'assistant', content: [{ type: 'text', text: 'Hello' }] },
+        }),
+    );
+    queue.close();
+    await sending;
+    await settle();
+
+    expect(prompt.stream.segments()).toEqual(['Hello']);
+    expect(prompt.stream.tail()).toBe('');
+  });
 });

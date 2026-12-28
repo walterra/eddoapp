@@ -1,12 +1,14 @@
 /**
  * ordito thread view for one chat session.
  *
- * Composes the kit's messageList (markdown-rendered assistant messages),
- * the streaming tail fed by the thread's prompt stream buffer, the composer
- * (optimistic send with rollback), and the streamingIndicator. Loading,
- * error, and session-not-running states render as bound sections of one
- * template. Older history pages load under ["chat","thread",id,"page",n]
- * keys via listResourceKeys prefix enumeration.
+ * Composes the kit's messageList (markdown-rendered assistant messages,
+ * kit parts model for thinking/images), the streaming tail fed by the
+ * thread's prompt stream buffer, the composer (optimistic send with
+ * rollback), and the streamingIndicator. Windowed rendering is opt-in via
+ * the `virtual` option (kit #65). Loading, error, and session-not-running
+ * states render as bound sections of one template. Older history pages load
+ * under ["chat","thread",id,"page",n] keys via listResourceKeys prefix
+ * enumeration.
  */
 
 import {
@@ -20,31 +22,26 @@ import {
 } from '@orditojs/core';
 import {
   composer,
+  cx,
   messageList,
   streamingIndicator,
+  type ChatKitHandle,
   type ChatMessage,
+  type ChatMessagePart,
+  type MessageListVirtualOptions,
 } from '@orditojs/ui-components';
 import { markdownView } from '../../markdown_view';
 
 import {
   chatThreadPageResource,
   chatThreadResource,
-  entriesToThreadMessages,
+  entriesToChatMessages,
   startSessionMutation,
   type ChatThread,
-  type ThreadMessage,
 } from './chat_api';
 import { createPromptSession, sendPromptMutation, type PromptSession } from './chat_prompt_stream';
+import { virtualListOptions } from './message_estimate';
 import { createSessionStatusView } from './session_status_view';
-
-/**
- * Structural stand-in for the kit's unexported handle type
- * ({@link ChatKitHandle} upstream); every kit component satisfies it.
- */
-interface KitHandle {
-  readonly result: TemplateResult;
-  dispose(): void;
-}
 
 /** Handle for a mounted chat thread view. */
 export interface ChatThreadView {
@@ -64,6 +61,12 @@ export interface ChatThreadView {
 export interface ChatThreadViewOptions {
   /** Placeholder shown in the composer textarea. */
   readonly placeholder?: string;
+  /**
+   * Opt-in virtualized messageList (kit #65). Present: the thread renders
+   * windowed with variable-height measurement; omitted: the plain path
+   * renders every message. Omit `estimateSize` for the default estimator.
+   */
+  readonly virtual?: Partial<MessageListVirtualOptions>;
 }
 
 /** Merges template parts into one disposable template. */
@@ -75,78 +78,88 @@ function composeTemplates(parts: readonly TemplateResult[]): TemplateResult {
   return { fragment, dispose: () => parts.forEach((part) => part.dispose()) };
 }
 
-/** Builds the rich assistant render: thinking, images, then markdown text. */
-function assistantBody(rich: ThreadMessage | undefined, msg: ChatMessage): TemplateResult {
-  const parts: TemplateResult[] = [];
-  if (rich?.thinking !== undefined && rich.thinking !== '') {
-    parts.push(html`
-      <details class="oc-chat-view__thinking">
-        <summary>Thinking</summary>
-        <p>${rich.thinking}</p>
-      </details>
-    `);
+/** Renders one rich part: thinking details, an image, or markdown text. */
+function renderPart(part: ChatMessagePart): TemplateResult {
+  switch (part.kind) {
+    case 'text':
+      return markdownView(part.text);
+    case 'thinking':
+      return html`
+        <details class="oc-chat-view__thinking">
+          <summary>Thinking</summary>
+          <p>${part.text}</p>
+        </details>
+      `;
+    case 'image':
+      return html`<img class="oc-chat-view__image" alt="${part.alt}" src="${part.src}" />`;
+    case 'tool':
+      return html`
+        <details class="oc-chat-view__tool">
+          <summary>Tool</summary>
+          <pre>${JSON.stringify(part.call)}</pre>
+        </details>
+      `;
   }
-  for (const src of rich?.images ?? []) {
-    parts.push(html`<img class="oc-chat-view__image" alt="Attached image" src="${src}" />`);
-  }
-  parts.push(markdownView(msg.content));
-  const wrapper = html`
-    <div class="oc-chat-view__msg oc-chat-view__msg--assistant" data-message-id="${msg.id}">
-      ${composeTemplates(parts)}
+}
+
+/** Renders the parts of one message as a single template. */
+function renderParts(parts: readonly ChatMessagePart[]): TemplateResult {
+  const bodies = parts.map(renderPart);
+  return bodies.length === 1 ? bodies[0] : composeTemplates(bodies);
+}
+
+/** Wraps a message body in the kit's role wrapper (messageList parity). */
+function wrapThread(role: 'user' | 'assistant', id: string, body: TemplateResult): TemplateResult {
+  return html`
+    <div class="${cx('oc-chat-view__msg', `oc-chat-view__msg--${role}`)}" data-message-id="${id}">
+      ${body}
     </div>
   `;
-  return wrapper;
 }
 
 /**
- * Renders one kit message: assistant text as markdown (plus thinking and
- * images when the entry carries them), user text as text.
+ * Renders one kit message from its parts (#115 model): assistant text as
+ * markdown (plus thinking and images), user text as plain text. Custom
+ * render survives the kit's default parts renderer because it inserts text
+ * parts as plain text; committed assistant text needs markdown.
+ *
+ * @param msg the kit message to render
+ * @return the rendered template, or the plain content string for users
  */
-function createRenderMessage(
-  richMessages: Computed<readonly ThreadMessage[]>,
-): (msg: ChatMessage) => TemplateResult | string {
-  return (msg) => {
-    if (msg.role !== 'assistant') return msg.content;
-    const rich = richMessages().find((candidate) => candidate.id === msg.id);
-    return assistantBody(rich, msg);
-  };
+function renderThreadMessage(msg: ChatMessage): TemplateResult | string {
+  if (msg.role !== 'assistant') return msg.content;
+  if (msg.parts === undefined) return wrapThread('assistant', msg.id, markdownView(msg.content));
+  return wrapThread('assistant', msg.id, renderParts(msg.parts));
 }
 
-/** Combined messages source: rich entries (thinking/images) plus kit messages. */
-type MessagesSource = {
-  rich: Computed<readonly ThreadMessage[]>;
-  messages: Computed<readonly ChatMessage[]>;
-};
-
 /** Builds the messages source: loaded entries plus the streaming tail. */
-function createMessagesSource(thread: Resource<ChatThread>, prompt: PromptSession): MessagesSource {
-  const rich = computed(() => {
-    const state = thread();
-    return state.data === undefined ? [] : entriesToThreadMessages(state.data.entries);
-  });
+function createMessagesSource(
+  thread: Resource<ChatThread>,
+  prompt: PromptSession,
+): {
+  readonly messages: Computed<readonly ChatMessage[]>;
+} {
   const messages = computed(() => {
-    const base: readonly ChatMessage[] = rich().map((message) => ({
-      id: message.id,
-      role: message.role,
-      content: message.content,
-    }));
+    const state = thread();
+    const base: readonly ChatMessage[] =
+      state.data === undefined ? [] : entriesToChatMessages(state.data.entries);
     const status = prompt.stream.status();
     const streaming = status === 'pending' || status === 'streaming';
     const text = streaming ? prompt.stream.text() : '';
     if (text === '') return base;
     return [...base, { id: 'streaming-reply', role: 'assistant' as const, content: text }];
   });
-  return { rich, messages };
+  return { messages };
 }
 
 /** Builds the kit components (list, composer, indicator) for a view. */
 function createKits(
   sessionId: string,
-  messagesSource: MessagesSource,
+  messagesSource: { readonly messages: Computed<readonly ChatMessage[]> },
   prompt: PromptSession,
   options: ChatThreadViewOptions,
 ): {
-  kits: KitHandle[];
+  kits: ChatKitHandle[];
   resultNodes: TemplateResult[];
 } {
   const sendMutation = sendPromptMutation(prompt, sessionId);
@@ -156,7 +169,8 @@ function createKits(
   });
   const list = messageList({
     messages: messagesSource.messages,
-    render: createRenderMessage(messagesSource.rich),
+    render: renderThreadMessage,
+    virtual: virtualListOptions(options.virtual),
   });
   const box = composer({
     onSend: (text) => sendMutation.run({ text }).catch(() => undefined),
@@ -207,7 +221,7 @@ export function createChatThreadView(
   const scope = effectScope();
   let thread!: Resource<ChatThread>;
   let prompt!: PromptSession;
-  let kits: KitHandle[] = [];
+  let kits: ChatKitHandle[] = [];
   let result!: TemplateResult;
   let messages!: Computed<readonly ChatMessage[]>;
 

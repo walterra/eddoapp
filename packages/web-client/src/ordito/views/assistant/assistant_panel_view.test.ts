@@ -312,6 +312,47 @@ describe('assistant panel view', () => {
     const image = view.container.querySelector('.oc-assistant__image');
     expect(image?.getAttribute('src')).toBe('data:image/png;base64,QUJD');
   });
+
+  it('commits consecutive messages by marking segmentation boundaries', async () => {
+    const { body, queue } = controllableBody();
+    const panel = createAssistantPanel({ sessionId: 's1', fetchImpl: panelFetch(body, queue) });
+    panels.push(panel);
+    const view = render((): TemplateResult => panel.result);
+
+    sendFrom(view, 'two messages');
+    queue.enqueue(
+      sseFrame('message_update', textDelta('**first**')) +
+        sseFrame('message_end', {
+          type: 'message_end',
+          message: { role: 'assistant', content: [{ type: 'text', text: '**first**' }] },
+        }),
+    );
+    await waitFor(
+      () =>
+        view.container.querySelector('.oc-chat__msg--assistant strong')?.textContent === 'first',
+    );
+
+    queue.enqueue(
+      sseFrame('message_update', textDelta('second')) +
+        sseFrame('message_end', {
+          type: 'message_end',
+          message: { role: 'assistant', content: [{ type: 'text', text: 'second' }] },
+        }),
+    );
+    queue.enqueue(sseFrame('agent_end', { type: 'agent_end' }));
+    queue.close();
+    await settle();
+
+    const messages = view.container.querySelectorAll('.oc-chat__msg--assistant');
+    expect(messages).toHaveLength(2);
+    expect(messages[1]?.textContent).toContain('second');
+    // The live tail hid after the last boundary mark.
+    await waitFor(() =>
+      expect(view.container.querySelector('.oc-assistant__live')?.hasAttribute('hidden')).toBe(
+        true,
+      ),
+    );
+  });
 });
 
 describe('assistant panel history hydration', () => {
@@ -357,6 +398,38 @@ describe('assistant panel history hydration', () => {
     // The session is running: the status panel stays hidden.
     const status = view.container.querySelector('.oc-session-status');
     expect(status?.hasAttribute('hidden')).toBe(true);
+  });
+
+  it('hydrates persisted user images through the parts model', async () => {
+    const router = threadRouter({
+      s1: {
+        session: sessionStub('s1'),
+        entries: [
+          {
+            type: 'message',
+            id: 'e1',
+            parentId: null,
+            timestamp: '2026-01-01T00:00:00.000Z',
+            message: {
+              role: 'user',
+              content: [
+                { type: 'text', text: 'what is this?' },
+                { type: 'image', data: 'UU5H', mimeType: 'image/png' },
+              ],
+            },
+          },
+        ],
+      },
+    });
+    vi.stubGlobal('fetch', router.fetch);
+    const { body, queue } = controllableBody();
+    const panel = createAssistantPanel({ sessionId: 's1', fetchImpl: panelFetch(body, queue) });
+    panels.push(panel);
+    const view = render((): TemplateResult => panel.result);
+
+    await waitFor(() => view.container.textContent?.includes('what is this?') ?? false);
+    const image = view.container.querySelector('.oc-chat__msg--user .oc-assistant__image');
+    expect(image?.getAttribute('src')).toBe('data:image/png;base64,UU5H');
   });
 
   it('re-keys and re-hydrates on switchSession', async () => {

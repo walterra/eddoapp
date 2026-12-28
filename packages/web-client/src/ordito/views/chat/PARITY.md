@@ -13,11 +13,19 @@ ordito port of eddo's React chat page (`src/components/chat/chat_page.tsx`,
 - **Threads** — keyed resource `["chat","thread",id]` (`chatThreadResource`)
   holds `{session, entries}`; the thread view renders them through the kit's
   `messageList` with markdown-rendered assistant messages
-  (`markdownView` from `../markdown_view`).
-- **Message blocks** — thinking blocks render as collapsed `<details>` and
-  image blocks (persisted `source` shape or pi-coding-agent `data`/`mimeType`)
-  render as `<img>` next to the message text (`chat_api` extraction +
+  (`markdownView` from `../markdown_view`). Persisted entries project onto
+  the kit parts model (`entriesToChatMessages`, #115); the custom render
+  hook survives the default parts renderer because it inserts text parts as
+  plain text — assistant text needs markdown.
+- **Message blocks** — thinking blocks project as `thinking` parts and
+  render as collapsed `<details>`; image blocks (persisted `source` shape or
+  pi-coding-agent `data`/`mimeType`) project as `image` parts and render as
+  `<img>` next to the message text (`chat_api` extraction +
   `chat_thread_view` rendering).
+- **Virtualization (#65)** — `ChatThreadViewOptions.virtual` opts the thread
+  into windowed rendering (variable-height measurement, scroll anchoring,
+  in-window streaming tail); omit `estimateSize` for the default estimator
+  (`message_estimate.ts`). The plain path renders every message.
 - **Prompt streaming** — `createPromptSession` wraps core `stream()` around
   POST `/api/chat/sessions/:id/prompt`; an SSE transform extracts
   `text_delta` payloads from `message_update` events into the append-only
@@ -62,9 +70,10 @@ ordito port of eddo's React chat page (`src/components/chat/chat_page.tsx`,
   `CreateChatSessionRequest` when a dialog is added later.
 - **Multi-message turns** — the single stream buffer accumulates every
   assistant delta of one prompt turn into one growing message; the React app
-  splits messages on `message_end`. Splitting requires per-message buffers,
-  which the append-only `stream()` primitive does not provide
-  (walterra/ordito#97).
+  splits messages on `message_end`. Core #97 segmentation (`mark()`/`tail()`)
+  now exists, but the chat transform ignores `message_end` events, so the
+  thread keeps the whole-turn tail (the assistant panel adopts segmentation
+  and shows per-message tails).
 - **`resourceKey` workaround** — keys are built with the local `orditoKey()`
   (walterra/ordito#66) instead of core's barrel export.
 - **SWR window** — chat resources use a 30s SWR window (`CHAT_SWR_MS`);

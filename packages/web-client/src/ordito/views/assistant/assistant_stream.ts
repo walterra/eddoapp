@@ -10,8 +10,14 @@
  * append into `stream.text()`; every parsed event is dispatched to
  * `onEvent` so the panel can build messages and tool cards.
  *
- * Cancellation mirrors use_chat_api: abort the local request, then tell the
- * server to stop the session operation.
+ * Cancellation mirrors use_chat_api: discard the live tail (so the aborted
+ * partial disappears from per-message views), abort the local request, then
+ * tell the server to stop the session operation.
+ *
+ * Event dispatch timing: events are dispatched in a microtask AFTER the
+ * chunk's text deltas are queued into the stream buffer, so a `message_end`
+ * consumer can call `stream.mark()` and see the chunk's full text past the
+ * boundary (core's #97 per-message segmentation).
  */
 
 import { createSSEParser, stream, type SSEvent, type Stream } from '@orditojs/core';
@@ -72,8 +78,10 @@ function deltaOf(event: AssistantPromptEvent): string {
 
 /**
  * Builds the stream transform: parses SSE frames through ordito's parser
- * core, dispatches each event to onEvent, and returns the text deltas
- * collected so far for `stream()` to append.
+ * core, returns the text deltas collected so far for `stream()` to append,
+ * and dispatches each parsed event to onEvent in a microtask — after the
+ * chunk's text has been queued, so `stream.mark()` at a `message_end`
+ * boundary observes the complete buffer.
  *
  * @param onEvent event sink for every parsed RpcEvent
  * @return transform for `stream().send()` (one raw chunk in, text out)
@@ -82,18 +90,18 @@ function createTransform(
   onEvent: (event: AssistantPromptEvent) => void,
 ): (chunk: string) => string {
   const encoder = new TextEncoder();
-  let deltas = '';
+  let collected: AssistantPromptEvent[] = [];
   const parser = createSSEParser((sse) => {
     const event = toPromptEvent(sse);
-    if (event === null) return;
-    onEvent(event);
-    deltas += deltaOf(event);
+    if (event !== null) collected.push(event);
   });
   return (chunk) => {
     parser.feed(encoder.encode(chunk));
-    const collected = deltas;
-    deltas = '';
-    return collected;
+    const events = collected;
+    collected = [];
+    const text = events.map(deltaOf).join('');
+    queueMicrotask(() => events.forEach(onEvent));
+    return text;
   };
 }
 
@@ -130,6 +138,7 @@ export function createAssistantPrompt(options: AssistantPromptOptions = {}): Ass
   }
 
   async function cancel(sessionId: string): Promise<void> {
+    promptStream.discard();
     promptStream.abort();
     try {
       await fetchFn(promptUrl(sessionId, 'abort'), { method: 'POST', headers: authHeaders() });

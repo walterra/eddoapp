@@ -1,25 +1,28 @@
 /**
- * Assistant panel message rendering.
+ * Assistant panel message rendering (kit parts model, ordito #115).
  *
- * Maps committed panel entries onto chat-kit messages and their rendered
- * output: user text (plus attached images), assistant markdown with
- * thinking details and image blocks, and collapsible tool cards. Messages
- * wrap in the kit's `oc-chat__msg--{role}` wrapper because messageList
- * inserts custom renders without a role wrapper.
+ * Projects committed panel entries onto chat-kit messages carrying the
+ * kit's parts model: user text (plus image parts), assistant thinking /
+ * images / markdown text parts, and tool parts resolved by the matching
+ * toolResult. The render hook consumes the message's parts alone — no
+ * entry lookup — and wraps renders in the kit's `oc-chat__msg--{role}`
+ * wrapper because messageList inserts custom renders without a role wrapper.
+ * The custom render survives the kit's default parts renderer because it
+ * inserts text parts as plain text; assistant text needs markdown.
  */
 
 import type { Signal, TemplateResult } from '@orditojs/core';
 import { computed, html } from '@orditojs/core';
-import { toolCard, type ChatMessage } from '@orditojs/ui-components';
+import type {
+  ChatKitHandle,
+  ChatMessage,
+  ChatMessagePart,
+  ToolStatus,
+} from '@orditojs/ui-components';
+import { toolCard } from '@orditojs/ui-components';
 
 import { markdownView } from '../../markdown_view';
-import { type PanelEntry, type ToolStatus } from './assistant_entries';
-
-/** A chat-kit component handle: rendered result plus teardown. */
-interface ChatKitHandle {
-  result: TemplateResult;
-  dispose(): void;
-}
+import { type PanelEntry } from './assistant_entries';
 
 /** Merges template parts into one disposable template. */
 export function composeTemplates(parts: readonly TemplateResult[]): TemplateResult {
@@ -30,21 +33,57 @@ export function composeTemplates(parts: readonly TemplateResult[]): TemplateResu
   return { fragment, dispose: () => parts.forEach((part) => part.dispose()) };
 }
 
-/** Maps a committed entry to its chat-kit message. */
-export function toChatMessage(entry: PanelEntry): ChatMessage {
-  if (entry.kind === 'tool')
-    return { id: entry.id, role: 'assistant', content: JSON.stringify(entry) };
-  return { id: entry.id, role: entry.kind, content: entry.content };
+/** Builds the parts of one committed entry (thinking, images, text). */
+function partsOfEntry(entry: Extract<PanelEntry, { kind: 'assistant' }>): ChatMessagePart[] {
+  const parts: ChatMessagePart[] = [];
+  if (entry.thinking !== undefined && entry.thinking !== '') {
+    parts.push({ kind: 'thinking', text: entry.thinking });
+  }
+  for (const src of entry.images ?? []) parts.push({ kind: 'image', src, alt: 'Attached image' });
+  if (entry.content !== '') parts.push({ kind: 'text', text: entry.content });
+  return parts;
 }
 
-/** Renders a tool-call card from a tool entry. */
-function renderToolCard(entry: Extract<PanelEntry, { kind: 'tool' }>): ChatKitHandle {
-  return toolCard({
-    name: entry.name,
-    status: computed<ToolStatus>(() => entry.status),
-    args: entry.args,
-    result: entry.result,
-  });
+/** The tool-result payload carried on a tool part (undefined while running). */
+interface ToolResultPayload {
+  readonly text: unknown;
+  readonly isError: boolean;
+}
+
+/** Projects one committed entry onto its kit message. */
+export function toChatMessage(entry: PanelEntry): ChatMessage {
+  if (entry.kind === 'tool') {
+    const result: ToolResultPayload | undefined =
+      entry.status === 'running'
+        ? undefined
+        : { text: entry.result, isError: entry.status === 'errored' };
+    return {
+      id: entry.id,
+      role: 'assistant',
+      content: JSON.stringify(entry),
+      parts: [{ kind: 'tool', call: { name: entry.name, args: entry.args }, result }],
+    };
+  }
+  if (entry.kind === 'user') {
+    const images: ChatMessagePart[] = (entry.images ?? []).map((src) => ({
+      kind: 'image' as const,
+      src,
+      alt: 'Attached image',
+    }));
+    if (images.length === 0) {
+      return { id: entry.id, role: 'user', content: entry.content };
+    }
+    const rich =
+      entry.content === '' ? images : [...images, { kind: 'text' as const, text: entry.content }];
+    return { id: entry.id, role: 'user', content: entry.content, parts: rich };
+  }
+  const parts = partsOfEntry(entry);
+  return {
+    id: entry.id,
+    role: 'assistant',
+    content: entry.content,
+    ...(parts.length === 0 ? {} : { parts }),
+  };
 }
 
 /** Wraps an entry render in the chat-kit message wrapper (role alignment). */
@@ -67,56 +106,69 @@ function imageOf(src: string): TemplateResult {
   return html`<img class="oc-assistant__image" alt="Attached image" src="${src}" />`;
 }
 
-/** Builds the assistant body: thinking, images, then markdown text. */
-function renderAssistantBody(entry: Extract<PanelEntry, { kind: 'assistant' }>): TemplateResult {
-  const parts: TemplateResult[] = [];
-  if (entry.thinking !== undefined && entry.thinking !== '') {
-    parts.push(
-      html`<details class="oc-assistant__thinking">
+/** Derives the tool status from a tool part's result payload. */
+function toolStatusOf(part: ChatMessagePart): ToolStatus {
+  if (part.kind !== 'tool') return 'done';
+  const result = part.result as ToolResultPayload | undefined;
+  if (result === undefined) return 'running';
+  return result.isError ? 'errored' : 'done';
+}
+
+/** Renders a tool part as a collapsible tool card. */
+function renderToolCard(part: ChatMessagePart): ChatKitHandle {
+  const call = (part.kind === 'tool' ? part.call : undefined) as
+    { name?: unknown; args?: unknown } | undefined;
+  const result = (part.kind === 'tool' ? part.result : undefined) as ToolResultPayload | undefined;
+  return toolCard({
+    name: typeof call?.name === 'string' ? call.name : '',
+    status: computed<ToolStatus>(() => toolStatusOf(part)),
+    args: call?.args,
+    result: result?.text,
+  });
+}
+
+/** Renders one part: markdown text, thinking details, image, or tool card. */
+function renderPart(part: ChatMessagePart): TemplateResult {
+  switch (part.kind) {
+    case 'text':
+      return markdownView(part.text);
+    case 'thinking':
+      return html`<details class="oc-assistant__thinking">
         <summary>Thinking</summary>
-        <p>${entry.thinking}</p>
-      </details>`,
-    );
+        <p>${part.text}</p>
+      </details>`;
+    case 'image':
+      return imageOf(part.src);
+    case 'tool':
+      return renderToolCard(part).result;
   }
-  for (const src of entry.images ?? []) parts.push(imageOf(src));
-  parts.push(markdownView(entry.content));
-  return composeTemplates(parts);
 }
 
-/** Builds the user body: plain text plus any attached images. */
-function renderUserBody(entry: Extract<PanelEntry, { kind: 'user' }>): TemplateResult {
-  const parts: TemplateResult[] = [];
-  for (const src of entry.images ?? []) parts.push(imageOf(src));
-  parts.push(html`<span class="oc-assistant__user-text">${entry.content}</span>`);
-  return composeTemplates(parts);
-}
-
-/** Renders one committed entry, or plain markdown when unknown. */
-function renderEntry(entry: PanelEntry, id: string): TemplateResult | string {
-  if (entry.kind === 'tool') return wrapMessage(id, 'assistant', renderToolCard(entry).result);
-  if (entry.kind === 'user') {
-    return entry.images === undefined || entry.images.length === 0
-      ? entry.content
-      : wrapMessage(id, 'user', renderUserBody(entry));
+/** Renders one part with role awareness: user text stays plain text. */
+function renderPartOf(role: 'user' | 'assistant', part: ChatMessagePart): TemplateResult {
+  if (role === 'user' && part.kind === 'text') {
+    return html`<span class="oc-assistant__user-text">${part.text}</span>`;
   }
-  return wrapMessage(id, 'assistant', renderAssistantBody(entry));
+  return renderPart(part);
 }
 
 /**
- * Builds the messageList render hook over a thread entries source.
+ * Renders one kit message from its parts (#115 model): no lookup into the
+ * committed entries — the message carries everything. Plain messages keep
+ * the simple path (user text as text, assistant text as markdown).
  *
- * @param entries the committed entries signal
- * @return the render hook
+ * @param msg the kit message to render
+ * @return the rendered template, or the plain content string for users
  */
-export function createRenderMessage(
-  entries: Signal<readonly PanelEntry[]>,
-): (message: ChatMessage) => TemplateResult | string {
-  return (message) => {
-    const committed = entries().find((entry) => entry.id === message.id);
-    return committed === undefined
-      ? markdownView(message.content)
-      : renderEntry(committed, message.id);
-  };
+export function renderMessage(msg: ChatMessage): TemplateResult | string {
+  if (msg.parts === undefined) {
+    return msg.role === 'user'
+      ? msg.content
+      : wrapMessage(msg.id, 'assistant', markdownView(msg.content));
+  }
+  const bodies = msg.parts.map((part) => renderPartOf(msg.role, part));
+  const body = bodies.length === 1 ? bodies[0] : composeTemplates(bodies);
+  return wrapMessage(msg.id, msg.role, body);
 }
 
 /**

@@ -26,6 +26,8 @@ import type {
   SessionEntry,
 } from '@eddo/core-shared';
 
+import type { ChatMessage, ChatMessagePart } from '@orditojs/ui-components';
+
 import { apiRequest } from '../../../api/http';
 import { orditoKey } from '../../todo_resources';
 
@@ -57,17 +59,6 @@ export const CHAT_SWR_MS = 30_000;
 export interface ChatThread {
   session: ChatSession;
   entries: SessionEntry[];
-}
-
-/** One thread message shaped for the chat kit's messageList. */
-export interface ThreadMessage {
-  readonly id: string;
-  readonly role: 'user' | 'assistant';
-  readonly content: string;
-  /** Joined thinking blocks (assistant reasoning); omitted when empty. */
-  readonly thinking?: string;
-  /** Images carried by the message as data or remote URLs; omitted when empty. */
-  readonly images?: readonly string[];
 }
 
 /** Text, thinking, and image parts extracted from one message content. */
@@ -131,22 +122,54 @@ function splitContent(content: string | ContentBlock[]): ContentParts {
   return { text: texts.join('\n'), thinking: thoughts.join('\n'), images };
 }
 
-/** Converts persisted message entries into kit messages (user/assistant). */
-export function entriesToThreadMessages(entries: readonly SessionEntry[]): ThreadMessage[] {
-  const messages: ThreadMessage[] = [];
+/**
+ * Builds the rich parts of one message (thinking, images, text) in render
+ * order; assistant text becomes a text part (markdown-rendered by the view),
+ * user text stays the plain `content` fallback.
+ */
+function partsOfMessage(
+  role: 'user' | 'assistant',
+  parts: ContentParts,
+): ReadonlyArray<ChatMessagePart> {
+  const rich: ChatMessagePart[] = [];
+  if (parts.thinking !== '') rich.push({ kind: 'thinking', text: parts.thinking });
+  for (const src of parts.images) rich.push({ kind: 'image', src, alt: 'Attached image' });
+  if (role === 'assistant' && parts.text !== '') rich.push({ kind: 'text', text: parts.text });
+  return rich;
+}
+
+/** Projects one persisted message onto a kit message. */
+function messageOf(
+  message: { readonly role: 'user' | 'assistant'; readonly content: unknown },
+  id: string,
+): ChatMessage {
+  const parts = splitContent(message.content as string | ContentBlock[]);
+  const rich = partsOfMessage(message.role, parts);
+  return {
+    id,
+    role: message.role,
+    content: parts.text,
+    ...(rich.length === 0 ? {} : { parts: rich }),
+  };
+}
+
+/**
+ * Converts persisted message entries into kit messages (user/assistant).
+ *
+ * Rich content lands on the kit's parts model (ordito #115): thinking
+ * blocks, images, and assistant text become parts; plain messages carry
+ * their text as `content`.
+ *
+ * @param entries the persisted session entries
+ * @return the kit messages, oldest first
+ */
+export function entriesToChatMessages(entries: readonly SessionEntry[]): ChatMessage[] {
+  const messages: ChatMessage[] = [];
   entries.forEach((entry, index) => {
     if (entry.type !== 'message') return;
     const message = entry.message;
     if (message.role !== 'user' && message.role !== 'assistant') return;
-    const parts = splitContent(message.content);
-    const rich = {
-      id: `${entry.id}-${String(index)}`,
-      role: message.role,
-      content: parts.text,
-      thinking: parts.thinking === '' ? undefined : parts.thinking,
-      images: parts.images.length === 0 ? undefined : parts.images,
-    };
-    messages.push(rich);
+    messages.push(messageOf(message, `${entry.id}-${String(index)}`));
   });
   return messages;
 }

@@ -4,7 +4,7 @@
  * gated and its SSE body is stepped chunk by chunk so the transient states
  * (optimistic append, streaming tail) are deterministic.
  */
-import { clearResourceCache, peekResource } from '@orditojs/core';
+import { clearResourceCache, peekResource, signal } from '@orditojs/core';
 import { render, settle, userEvent, waitFor } from '@orditojs/core/testing';
 import { clearMarkdownCache } from '@orditojs/markdown';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -321,6 +321,27 @@ describe('chatThreadView', () => {
     await waitFor(() => container.textContent?.includes('Docker daemon unreachable') ?? false);
     const startButton = container.querySelector<HTMLButtonElement>('.oc-session-status__start')!;
     expect(startButton.textContent?.trim()).toBe('Retry');
+    result.view.dispose();
+  });
+
+  it('renders windowed when virtual options are set (smoke)', async () => {
+    persisted = Array.from({ length: 30 }, (_, index) =>
+      userEntry(`v${index}`, `entry ${String(index)}`),
+    );
+    const result = render<ThreadHandles>((handles) => {
+      const view = createChatThreadView(SESSION_ID, {
+        // Injected viewport: fixed 10k px window, no DOM scroll wiring.
+        virtual: { viewport: { scrollTop: signal(0), height: signal(10_000) } },
+      });
+      handles.collect('view', view);
+      return view.result;
+    });
+    await waitFor(() => result.container.textContent?.includes('entry 29') ?? false);
+
+    // The whole thread fits the injected window: every message rendered,
+    // between the height spacers the kit installs around the window.
+    expect(result.container.querySelectorAll('[data-message-id]')).toHaveLength(30);
+    expect(result.container.querySelector('textarea')).not.toBeNull();
     result.view.dispose();
   });
 });

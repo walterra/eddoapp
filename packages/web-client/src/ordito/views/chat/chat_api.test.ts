@@ -23,7 +23,7 @@ import {
   chatThreadResource,
   createSessionMutation,
   deleteSessionMutation,
-  entriesToThreadMessages,
+  entriesToChatMessages,
   loadedThreadPageCount,
   type ChatThread,
 } from './chat_api';
@@ -155,9 +155,14 @@ describe('chatThreadResource', () => {
 
     const thread = peekResource<ChatThread>(chatThreadKey('s1'));
     expect(thread?.session._id).toBe('s1');
-    expect(entriesToThreadMessages(thread?.entries ?? [])).toEqual([
+    expect(entriesToChatMessages(thread?.entries ?? [])).toEqual([
       { id: 'e1-0', role: 'user', content: 'hello' },
-      { id: 'e2-1', role: 'assistant', content: 'hi there' },
+      {
+        id: 'e2-1',
+        role: 'assistant',
+        content: 'hi there',
+        parts: [{ kind: 'text', text: 'hi there' }],
+      },
     ]);
   });
 
@@ -205,21 +210,24 @@ describe('chatThreadResource', () => {
     await chatThreadResource('s1').refresh();
     await waitFor(() => peekResource<ChatThread>(chatThreadKey('s1')) !== undefined);
 
-    const messages = entriesToThreadMessages(
+    const messages = entriesToChatMessages(
       peekResource<ChatThread>(chatThreadKey('s1'))?.entries ?? [],
     );
     expect(messages[0]).toEqual({
       id: 'e1-0',
       role: 'user',
       content: '',
-      images: ['data:image/jpeg;base64,BASE64DATA'],
+      parts: [{ kind: 'image', src: 'data:image/jpeg;base64,BASE64DATA', alt: 'Attached image' }],
     });
     expect(messages[1]).toEqual({
       id: 'e2-1',
       role: 'assistant',
       content: 'the answer',
-      thinking: 'let me consider',
-      images: ['data:image/png;base64,PNGDATA'],
+      parts: [
+        { kind: 'thinking', text: 'let me consider' },
+        { kind: 'image', src: 'data:image/png;base64,PNGDATA', alt: 'Attached image' },
+        { kind: 'text', text: 'the answer' },
+      ],
     });
   });
 });

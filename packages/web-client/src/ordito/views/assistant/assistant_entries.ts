@@ -10,9 +10,7 @@
  */
 
 import type { SessionEntry } from '@eddo/core-shared';
-
-/** Tool lifecycle states (mirrors the chat kit's ToolStatus). */
-export type ToolStatus = 'running' | 'done' | 'errored';
+import type { ToolStatus } from '@orditojs/ui-components';
 
 /** One committed panel entry: a chat message or a tool-call card. */
 export type PanelEntry =
