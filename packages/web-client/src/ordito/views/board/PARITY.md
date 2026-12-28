@@ -5,8 +5,9 @@ is a working port of the React week-view Kanban board
 (`src/components/todo_board.tsx` and its helpers). It covers the core loop —
 todos and activities grouped by GTD context into columns, cards with
 title/tags/timer/subtask state, optimistic completion and time-tracking
-toggles, drag-and-drop moves, period-based range querying, tag/context/status
-filters — but not every edge React feature.
+toggles, drag-and-drop moves with a keyboard fallback, period-based range
+querying, tag/context/status filters, a mutation error banner — but not every
+edge React feature.
 
 ## Implemented
 
@@ -18,14 +19,32 @@ filters — but not every edge React feature.
 - Optimistic completion toggle via `toggleCompletedMutation()` with cache
   rollback on failure; cards re-render because completion state participates
   in the keyed item identity.
-- **Drag-and-drop** between columns and dates (`board_dnd.ts`): cards are
-  `draggable`; a drop on a date group updates the due date (keeping any
-  time-of-day suffix) and the context when the target group lives in another
-  column; a drop on a column header updates only the context. Moves run
-  through `updateTodoMutation()` with optimistic cache writes and rollback;
-  no-op drops skip the server call. Drop highlighting uses the
-  `ob-board__drop-target` class. ordito ships no DnD primitive
-  (walterra/ordito#92), so the dragged-id store lives in `board_dnd.ts`.
+- **Drag-and-drop** between columns and dates, with a **keyboard fallback**
+  (`board_dnd.ts`): cards are drag sources and date groups / column headers
+  are drop zones, built on ordito's `draggable()`/`dropZone()` primitives
+  (@orditojs/core 0.10.0 shipped them; the old walterra/ordito#92 gap is
+  closed). Moves share one code path — a drop on a date group updates the due
+  date (keeping any time-of-day suffix) and the context when the target group
+  lives in another column; a drop on a column header updates only the context.
+  Moves run through `updateTodoMutation()` with optimistic cache writes and
+  rollback; no-op drops skip the server call.
+  - **Keyboard move mode** (from the primitives): every card is focusable
+    (`tabindex="0"`); Space (or Enter) grabs it (`ob-card--grabbed`,
+    `aria-grabbed="true"`), arrow keys walk the registered drop zones in
+    document order highlighting them with `ob-board__drop-target`, Enter
+    commits the same move a mouse drop performs, Escape (or Space again)
+    cancels. A guard in `board_card.ts` stops Enter/Space pressed on a card's
+    inner buttons from bubbling into the grab handler (ordito has no
+    post-render element hook to scope the primitive's keydown listener —
+    walterra/ordito#98 — so wiring is an imperative element→binding sync in
+    `wireBoardDnd`).
+- **Error banner** (`board_errors.ts` + `board_error_banner.ts`): the board
+  keeps one reactive error slot; completion toggle, time-tracking, and move
+  failures report into it (plus `console.error`) and render as a dismissible
+  `role="alert"` banner above the columns, mirroring the React board's
+  DatabaseErrorMessage / per-card ErrorDisplay. Fetch-level errors still fall
+  back to the empty state (the cache keeps last good data via ordito's SWR
+  semantics).
 - **Time tracking start/stop** on every card (`time_tracking.ts`): mirrors
   `useToggleTimeTrackingMutation` — start adds `{ ISO: null }` to the active
   map, stop stamps the running entry — built on `updateTodoMutation()` plus an
@@ -47,6 +66,15 @@ filters — but not every edge React feature.
   `useChildTodos`, sorted by title). Dismissal: outside click or Escape.
 - **Tag filter UI** in the header: chips fed by `tagsResource()`, multi-select,
   wired into `BoardFilter.tags`.
+- **Card affordances** (`board_card.ts`): the external-link button React's
+  `TodoListElement` shows on todos carrying a `link` (opens in a new tab,
+  `rel="noreferrer"`), and the board's `download json` link
+  (`generateTodosDownloadUrl` parity: a `data:text/json` URL of the range
+  todos, `download="todos.json"`).
+- **Read-only activity rows**: activity-only rows carry title + tracker icon
+  only — no completion checkbox, tracker button, subtask indicator, or drag
+  bindings — mirroring React's `activityOnly` branches in
+  `todo_list_element.tsx` (which render none of those controls either).
 - **Custom time ranges** (`time_range.ts`): day/week/month/year periods,
   all-time (2000-01-01 → 2099-12-31), and custom bounds with an Apply form —
   mirroring `calculateDateRange` in `todo_board_helpers.ts`. Prev/next shift
@@ -81,26 +109,35 @@ restore the selection externally should expose `state.selection` /
 
 ## Parity gaps
 
-- **No notes/attachments/metadata** affordances on cards, no context editing,
-  no `formatted_message` formatting of context names.
-- **No download-json link**, no outdated-todos warning, no database error
-  banner/loading spinner: on fetch error the board renders its empty state
-  (cache keeps last good data via ordito's SWR semantics).
+- **No notes/attachments/metadata affordances on cards** — React's board cards
+  don't expose them either: notes/attachments live in the `TodoFlyout` (opened
+  by the title click, not ported — it needs the React flyout context), and
+  attachments are served from `/api/attachments`, outside this view's
+  `/api/todos*` + `/api/activities` surface. Context editing is likewise flyout/
+  table-only in React. `FormattedMessage` is an identity component
+  (`SHUFFLE = false`), so there is no `formatted_message` behavior to port.
+- **No outdated-todos warning** — React's `useOutdatedTodos` only holds state
+  no surface renders; nothing to port.
+- **No full-page fetch error fallback / loading spinner**: on fetch error the
+  board renders its empty state (cache keeps last good data via ordito's SWR
+  semantics); mutation failures do surface in the error banner.
 - **Checkbox semantics**: the complete control is a `role="checkbox"` button
   with reactive `aria-checked` instead of a native `<input type="checkbox">`,
   because ordito's `html` bindings cannot set the `checked` property
   reactively.
 - **No empty-state copy variants** (filters vs. first todo) — a single static
   empty notice.
-- **Activity-only rows are read-only**: the React `TodoListElement` renders
-  full controls on them too; the ordito row shows title + tracker icon only.
 - **Subtask popover lists children without actions** (no completion toggle or
   flyout open); the React popover opens the todo flyout on child click.
-- **Dragging is pointer-only**: no keyboard-accessible move fallback.
+- **Keyboard move mode walks zones, not rows**: arrow keys step through
+  drop zones in document order (column header, then date groups) rather than
+  a column-aware grid; the primitive's scheme, not board code.
 
 ## Styling
 
 The view uses its own semantic `ob-*` classes (no Tailwind, no flowbite) plus
 `oc-*` classes from `@orditojs/ui-components` (button, badge, popover). No
 stylesheet ships with the module yet; `ob-*` rules still need a home in the
-app's CSS.
+app's CSS. Drag state classes follow the same scheme: `ob-card--grabbed`
+(keyboard grab) and `ob-board__drop-target` (drop-zone highlight, shared by
+pointer hover and keyboard target).

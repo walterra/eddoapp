@@ -2,8 +2,10 @@
  * Todo card template for the ordito board view.
  *
  * One card per todo: completion toggle, title, tag badges, a subtask count
- * indicator (popover trigger), a time-tracking start/stop button driven by the
- * board's active-ids computed, and HTML5 drag bindings for board moves.
+ * indicator (popover trigger), an external-link button (todos carrying a
+ * link), and a time-tracking start/stop button driven by the board's
+ * active-ids computed. Drag/keyboard moves are wired imperatively by
+ * `wireBoardDnd` (the card becomes draggable and focusable there).
  * keyed() keeps a card's template across data updates, so every value that
  * can change (timer state, subtask counts) renders through reactive bindings.
  */
@@ -28,10 +30,6 @@ export interface TodoCardDeps {
   readonly onToggleTracking: (todo: Todo) => void;
   /** Opens the subtasks popover anchored on the indicator button. */
   readonly onShowSubtasks: (todo: Todo, anchor: Element) => void;
-  /** Registers the card as the dragged item. */
-  readonly onDragStart: (todo: Todo) => void;
-  /** Clears the dragged item after drag end or drop. */
-  readonly onDragEnd: () => void;
 }
 
 /** Builds the subtask count indicator (hidden while the todo has no children). */
@@ -74,6 +72,36 @@ function timerButton(todo: Todo, deps: TodoCardDeps): TemplateResult {
   </button>`;
 }
 
+/** Builds the external-link button for todos carrying a link (React parity). */
+function linkButton(todo: Todo): TemplateResult {
+  return html`<a
+    class="ob-card__link"
+    href=${todo.link}
+    target="_blank"
+    rel="noreferrer"
+    aria-label=${`Open link for "${todo.title}"`}
+    title="Open link"
+    >↗</a
+  >`;
+}
+
+/**
+ * Keeps grab keys out of the card's inner controls.
+ *
+ * The draggable primitive's keyboard handler listens on the card itself, so
+ * Enter/Space pressed on an inner button would bubble up and start a keyboard
+ * grab after the button click. This guard (registered before the primitive's
+ * listener) stops those keys at the card for child-originated events only.
+ *
+ * @param event the keydown event
+ */
+function guardChildKeys(event: Event): void {
+  const key = (event as KeyboardEvent).key;
+  if (event.target !== event.currentTarget && (key === ' ' || key === 'Enter')) {
+    event.stopImmediatePropagation();
+  }
+}
+
 /**
  * Renders one todo card.
  *
@@ -89,9 +117,7 @@ export function todoCard(todo: Todo, deps: TodoCardDeps): TemplateResult {
     class=${`ob-card${completed ? ' ob-card--done' : ''}`}
     data-todo-id=${todo._id}
     data-completed=${String(completed)}
-    draggable="true"
-    ondragstart=${() => deps.onDragStart(todo)}
-    ondragend=${() => deps.onDragEnd()}
+    onkeydown=${guardChildKeys}
   >
     <button
       type="button"
@@ -105,7 +131,8 @@ export function todoCard(todo: Todo, deps: TodoCardDeps): TemplateResult {
     </button>
     <span class="ob-card__title">${todo.title}</span>
     ${subtaskIndicator(todo, deps)}
-    ${todo.tags.map((tag) => badge({ tone: 'neutral', children: tag }))} ${timerButton(todo, deps)}
+    ${todo.tags.map((tag) => badge({ tone: 'neutral', children: tag }))}
+    ${todo.link ? linkButton(todo) : ''} ${timerButton(todo, deps)}
     <span class="ob-card__timer" hidden=${timerHidden} aria-hidden="true"></span>
   </li>`;
 }

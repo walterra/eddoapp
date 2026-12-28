@@ -1,7 +1,9 @@
 /**
- * Tests for the ordito board view: rendering, filters, and the optimistic
- * completion toggle (apply and rollback). Modeled on todo_resources.test.ts:
- * mocked localStorage + global fetch, keyed cache assertions via peekResource.
+ * Tests for the ordito board view: rendering, filters, optimistic mutations
+ * with the error banner, pointer drag-and-drop, the keyboard move fallback,
+ * read-only activity rows, and the card download/link affordances.
+ * Modeled on todo_resources.test.ts: mocked localStorage + global fetch,
+ * keyed cache assertions via peekResource.
  */
 import { clearResourceCache, peekResource } from '@orditojs/core';
 import { settle, userEvent, waitFor } from '@orditojs/core/testing';
@@ -347,6 +349,230 @@ describe('drag and drop', () => {
     await settle();
 
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT')).toHaveLength(0);
+  });
+
+  it('reports move failures in the error banner', async () => {
+    mountBoard({
+      todos: [makeTodo('f1', { due: '2026-12-22' }), makeTodo('f2', { due: '2026-12-23' })],
+      put: () => jsonResponse({ error: 'conflict' }, 409),
+    });
+    await settle();
+    await waitFor(() => cardFor('f1') !== null);
+
+    fire(cardFor('f1')!, 'dragstart');
+    fire(groupFor('2026-12-23'), 'drop');
+    await waitFor(() => container.querySelector('.ob-board__error:not([hidden])') !== null);
+
+    const banner = container.querySelector('.ob-board__error')!;
+    expect(banner.getAttribute('role')).toBe('alert');
+    expect(banner.textContent).toContain('Could not move todo');
+    expect(banner.textContent).toContain('conflict');
+  });
+});
+
+describe('keyboard drag-and-drop fallback', () => {
+  const press = (element: Element, key: string): void => {
+    element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  };
+
+  it('grabs a card with Space and marks the grabbed state', async () => {
+    mountBoard({ todos: [makeTodo('k1', { context: 'work', due: '2026-12-22' })] });
+    await settle();
+    await waitFor(() => cardFor('k1') !== null);
+
+    const card = cardFor('k1')!;
+    expect(card.hasAttribute('tabindex')).toBe(true);
+    expect(card.getAttribute('draggable')).toBe('true');
+
+    press(card, ' ');
+    await settle();
+    expect(card.classList.contains('ob-card--grabbed')).toBe(true);
+    expect(card.getAttribute('aria-grabbed')).toBe('true');
+  });
+
+  it('walks drop zones with arrows and commits the move with Enter', async () => {
+    const fetchMock = mountBoard({
+      todos: [
+        makeTodo('k2', { context: 'work', due: '2026-12-22' }),
+        makeTodo('k3', { context: 'home', due: '2026-12-22' }),
+      ],
+    });
+    await settle();
+    await waitFor(() => cardFor('k2') !== null);
+
+    const card = cardFor('k2')!;
+    const homeHeader = container.querySelector('.ob-board__column[data-context="home"] header')!;
+    const homeGroup = container.querySelector(
+      '.ob-board__date-group[data-context="home"][data-date="2026-12-22"]',
+    )!;
+
+    press(card, ' ');
+    await settle();
+
+    // Zones walk in document order: home column comes first (context sort).
+    press(card, 'ArrowRight');
+    await settle();
+    expect(homeHeader.classList.contains('ob-board__drop-target')).toBe(true);
+
+    press(card, 'ArrowRight');
+    await settle();
+    expect(homeGroup.classList.contains('ob-board__drop-target')).toBe(true);
+    expect(homeHeader.classList.contains('ob-board__drop-target')).toBe(false);
+
+    press(card, 'Enter');
+    await settle();
+
+    expect(card.getAttribute('aria-grabbed')).toBeNull();
+    const putCall = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT');
+    expect(putCall).toBeDefined();
+    const body = JSON.parse(String(putCall![1]?.body)) as Todo;
+    expect(body.context).toBe('home');
+  });
+
+  it('cancels the grab with Escape without touching the server', async () => {
+    const fetchMock = mountBoard({ todos: [makeTodo('k4', { context: 'work' })] });
+    await settle();
+    await waitFor(() => cardFor('k4') !== null);
+
+    const card = cardFor('k4')!;
+    press(card, ' ');
+    press(card, 'ArrowRight');
+    press(card, 'Escape');
+    await settle();
+
+    expect(card.getAttribute('aria-grabbed')).toBeNull();
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT')).toHaveLength(0);
+  });
+
+  it('skips the server call when the commit lands on the source group', async () => {
+    const fetchMock = mountBoard({
+      todos: [makeTodo('k5', { context: 'work', due: '2026-12-22' })],
+    });
+    await settle();
+    await waitFor(() => cardFor('k5') !== null);
+
+    const card = cardFor('k5')!;
+    press(card, ' ');
+    press(card, 'ArrowRight'); // work header
+    press(card, 'ArrowRight'); // work 2026-12-22 group
+    press(card, 'Enter');
+    await settle();
+
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT')).toHaveLength(0);
+  });
+
+  it('does not grab the card when Enter is pressed on an inner button', async () => {
+    mountBoard({ todos: [makeTodo('k6')] });
+    await settle();
+    await waitFor(() => cardFor('k6') !== null);
+
+    const card = cardFor('k6')!;
+    press(card.querySelector('[role="checkbox"]')!, 'Enter');
+    await settle();
+
+    expect(card.getAttribute('aria-grabbed')).toBeNull();
+    expect(card.classList.contains('ob-card--grabbed')).toBe(false);
+  });
+});
+
+describe('error banner', () => {
+  const banner = (): HTMLElement | null => container.querySelector('.ob-board__error');
+
+  it('is hidden while no mutation has failed', async () => {
+    mountBoard({ todos: [makeTodo('a1')] });
+    await settle();
+    await waitFor(() => cardFor('a1') !== null);
+
+    expect(banner()?.hasAttribute('hidden')).toBe(true);
+    expect(banner()?.getAttribute('role')).toBe('alert');
+  });
+
+  it('surfaces completion toggle failures and dismisses', async () => {
+    mountBoard({
+      todos: [makeTodo('a2')],
+      put: () => jsonResponse({ error: 'conflict' }, 409),
+    });
+    await settle();
+    await waitFor(() => cardFor('a2') !== null);
+
+    userEvent.click(cardFor('a2')!.querySelector('[role="checkbox"]')!);
+    await waitFor(() => banner()?.hasAttribute('hidden') === false);
+
+    expect(banner()?.textContent).toContain('Could not update todo');
+    expect(banner()?.textContent).toContain('conflict');
+
+    userEvent.click(banner()!.querySelector('.ob-board__error-dismiss')!);
+    await settle();
+    expect(banner()?.hasAttribute('hidden')).toBe(true);
+  });
+
+  it('surfaces time tracking failures', async () => {
+    mountBoard({
+      todos: [makeTodo('a3')],
+      put: () => jsonResponse({ error: 'storage full' }, 507),
+    });
+    await settle();
+    await waitFor(() => cardFor('a3') !== null);
+
+    userEvent.click(cardFor('a3')!.querySelector('.ob-card__timer-button')!);
+    await waitFor(() => banner()?.hasAttribute('hidden') === false);
+
+    expect(banner()?.textContent).toContain('Could not update time tracking');
+    expect(banner()?.textContent).toContain('storage full');
+  });
+});
+
+describe('read-only activity rows', () => {
+  it('offers no todo-only interactions on activity-only rows', async () => {
+    mountBoard({
+      todos: [makeTodo('t1', { due: '2026-12-22' })],
+      activities: [
+        makeTodo('t9', {
+          due: '2026-12-30',
+          active: { '2026-12-21T09:00:00.000Z': '2026-12-21T10:00:00.000Z' },
+        }),
+      ],
+      timeZone: 'UTC',
+    });
+    await settle();
+    await waitFor(() => container.querySelector('.ob-card--activity') !== null);
+
+    const row = container.querySelector('.ob-card--activity')!;
+    expect(row.querySelector('[role="checkbox"]')).toBeNull();
+    expect(row.querySelector('.ob-card__timer-button')).toBeNull();
+    expect(row.querySelector('.ob-card__subtasks')).toBeNull();
+    expect(row.hasAttribute('draggable')).toBe(false);
+    expect(row.hasAttribute('tabindex')).toBe(false);
+    expect(row.hasAttribute('data-o-draggable')).toBe(false);
+  });
+});
+
+describe('card affordances', () => {
+  it('shows an external-link button only on todos carrying a link', async () => {
+    mountBoard({
+      todos: [makeTodo('l1', { link: 'https://example.com' }), makeTodo('l2')],
+    });
+    await settle();
+    await waitFor(() => cardFor('l1') !== null);
+
+    const link = cardFor('l1')!.querySelector('.ob-card__link') as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe('https://example.com');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noreferrer');
+    expect(cardFor('l2')!.querySelector('.ob-card__link')).toBeNull();
+  });
+
+  it('exposes a download-json link carrying the range todos', async () => {
+    mountBoard({ todos: [makeTodo('x1', { title: 'One todo' })] });
+    await settle();
+    await waitFor(() => cardFor('x1') !== null);
+
+    const anchor = container.querySelector('.ob-board__download') as HTMLAnchorElement;
+    expect(anchor.getAttribute('download')).toBe('todos.json');
+    const href = anchor.getAttribute('href') ?? '';
+    expect(href.startsWith('data:text/json;charset=utf-8,')).toBe(true);
+    const todos = JSON.parse(decodeURIComponent(href.replace('data:text/json;charset=utf-8,', '')));
+    expect(todos[0].title).toBe('One todo');
   });
 });
 

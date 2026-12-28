@@ -1,12 +1,12 @@
 /**
- * Tests for the drag-and-drop module: move computation for date/column drops
- * and the controller's dragged-id lifecycle.
+ * Tests for the drag-and-drop module: the pure move computation for
+ * date/column drops (the wiring itself is covered in board_view.test.ts).
  */
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { type Todo } from '@eddo/core-shared';
 
-import { applyDrop, createBoardDragController } from './board_dnd';
+import { applyDrop } from './board_dnd';
 
 function makeTodo(overrides: Partial<Todo> = {}): Todo {
   return {
@@ -60,53 +60,5 @@ describe('applyDrop', () => {
     const moved = applyDrop(makeTodo({ context: '' }), { kind: 'column', context: 'home' });
     expect(moved?.context).toBe('home');
     expect(applyDrop(makeTodo({ context: '' }), { kind: 'column', context: 'private' })).toBeNull();
-  });
-});
-
-describe('createBoardDragController', () => {
-  it('routes date drops with the dragged id and clears the drag', () => {
-    const onDropOnDate = vi.fn();
-    const controller = createBoardDragController({ onDropOnDate, onDropOnColumn: vi.fn() });
-
-    controller.beginDrag('t1');
-    expect(controller.getDraggedId()).toBe('t1');
-    controller.dropOnDate('work', '2026-12-25');
-
-    expect(onDropOnDate).toHaveBeenCalledWith('t1', 'work', '2026-12-25');
-    expect(controller.getDraggedId()).toBeNull();
-  });
-
-  it('routes column drops with the dragged id', () => {
-    const onDropOnColumn = vi.fn();
-    const controller = createBoardDragController({ onDropOnDate: vi.fn(), onDropOnColumn });
-
-    controller.beginDrag('t2');
-    controller.dropOnColumn('home');
-
-    expect(onDropOnColumn).toHaveBeenCalledWith('t2', 'home');
-    expect(controller.getDraggedId()).toBeNull();
-  });
-
-  it('ignores drops without a preceding drag', () => {
-    const onDropOnDate = vi.fn();
-    const onDropOnColumn = vi.fn();
-    const controller = createBoardDragController({ onDropOnDate, onDropOnColumn });
-
-    controller.dropOnDate('work', '2026-12-25');
-    controller.dropOnColumn('home');
-
-    expect(onDropOnDate).not.toHaveBeenCalled();
-    expect(onDropOnColumn).not.toHaveBeenCalled();
-  });
-
-  it('endDrag cancels the drag', () => {
-    const onDropOnColumn = vi.fn();
-    const controller = createBoardDragController({ onDropOnDate: vi.fn(), onDropOnColumn });
-
-    controller.beginDrag('t3');
-    controller.endDrag();
-    controller.dropOnColumn('home');
-
-    expect(onDropOnColumn).not.toHaveBeenCalled();
   });
 });

@@ -3,8 +3,9 @@
  *
  * Owns the range/selection signals, the keyed resources (range todos,
  * overlapping activities, subtask counts, contexts, tags, active ids), the
- * merged-columns computed, and every board action: range navigation, filters,
- * completion and time-tracking toggles, and drag-and-drop moves.
+ * merged-columns computed, the mutation error store, and every board action:
+ * range navigation, filters, completion and time-tracking toggles, and
+ * context/due-date moves (applied from drag and keyboard commits alike).
  */
 
 import {
@@ -30,7 +31,8 @@ import { activitiesResource } from './activities';
 import { buildMergedBoardColumns, type MergedColumn } from './board_activity_merge';
 import { subtaskCountsResource, type SubtaskCount } from './board_children';
 import { weekRange, type CompletionStatus, type DateRange } from './board_columns';
-import { applyDrop, createBoardDragController, type BoardDragController } from './board_dnd';
+import { applyDrop, type BoardDropTarget } from './board_dnd';
+import { createBoardErrorStore, type BoardErrorStore } from './board_errors';
 import { openSubtasksPopover } from './board_subtasks_popover';
 import {
   formatRangeLabel,
@@ -63,13 +65,13 @@ export interface BoardState {
   readonly contexts: Resource<string[]>;
   readonly tags: Resource<string[]>;
   readonly active: Resource<string[]>;
+  readonly errors: BoardErrorStore;
   readonly status: Signal<CompletionStatus>;
   readonly selectedContexts: Signal<string[]>;
   readonly selectedTags: Signal<string[]>;
   readonly columns: Computed<MergedColumn[]>;
   readonly activeIds: Computed<ReadonlySet<string>>;
   readonly countsById: Computed<Map<string, SubtaskCount>>;
-  readonly drag: BoardDragController;
   rangeLabel(): string;
   canShift(): boolean;
   setRange(next: DateRange): void;
@@ -82,21 +84,37 @@ export interface BoardState {
   toggleCompleted(todo: Todo): void;
   toggleTracking(todo: Todo): void;
   showSubtasks(todo: Todo, anchor: Element): void;
+  moveTodo(todoId: string, target: BoardDropTarget): void;
 }
 
-/** Applies a transform to a todo from the current range data via PUT. */
+/**
+ * Applies a drag or keyboard-commit drop as a todo move via PUT.
+ *
+ * Reads the todo from the current range data, runs the pure move computation,
+ * and skips the server call for no-ops. Failures roll back optimistically and
+ * report into the board's error store.
+ *
+ * @param todos the range todos resource signal
+ * @param errors the board's mutation error store
+ * @param todoId the moved todo's id
+ * @param target the drop target
+ */
 function applyTodoMove(
   todos: Signal<Resource<Todo[]>>,
+  errors: BoardErrorStore,
   todoId: string,
-  transform: (todo: Todo) => Todo | null,
+  target: BoardDropTarget,
 ): void {
   const todo = (todos()().data ?? []).find((entry) => entry._id === todoId);
   if (!todo) return;
-  const updated = transform(todo);
+  const updated = applyDrop(todo, target);
   if (!updated) return;
   void updateTodoMutation()
     .run(updated)
-    .catch((error: unknown) => console.error('board: move failed', error));
+    .catch((error: unknown) => {
+      console.error('board: move failed', error);
+      errors.report('Could not move todo', error);
+    });
 }
 
 /** Creates the board's range and resource signals. */
@@ -117,6 +135,7 @@ function createBoardSignals(options: BoardViewOptions) {
     contexts: contextsResource(),
     tags: tagsResource(),
     active: activeTodoIdsResource(),
+    errors: createBoardErrorStore(),
     status: signal<CompletionStatus>('all'),
     selectedContexts: signal<string[]>([]),
     selectedTags: signal<string[]>([]),
@@ -171,7 +190,7 @@ function createRangeActions(signals: ReturnType<typeof createBoardSignals>) {
   };
 }
 
-/** Creates the per-item actions (filters, toggles, popover, drag moves). */
+/** Creates the per-item actions (filters, toggles, popover, moves). */
 function createItemActions(signals: ReturnType<typeof createBoardSignals>) {
   const toggle = toggleCompletedMutation();
   const tracking = toggleTimeTrackingMutation();
@@ -183,28 +202,22 @@ function createItemActions(signals: ReturnType<typeof createBoardSignals>) {
     toggleContext: (context: string): void => toggleIn(signals.selectedContexts, context),
     toggleTag: (tag: string): void => toggleIn(signals.selectedTags, tag),
     toggleCompleted: (todo: Todo): void => {
-      void toggle
-        .run({ todo })
-        .catch((error: unknown) => console.error('board: completion toggle failed', error));
+      void toggle.run({ todo }).catch((error: unknown) => {
+        console.error('board: completion toggle failed', error);
+        signals.errors.report('Could not update todo', error);
+      });
     },
     toggleTracking: (todo: Todo): void => {
-      void tracking
-        .run({ todo })
-        .catch((error: unknown) => console.error('board: time tracking failed', error));
+      void tracking.run({ todo }).catch((error: unknown) => {
+        console.error('board: time tracking failed', error);
+        signals.errors.report('Could not update time tracking', error);
+      });
     },
     showSubtasks: (todo: Todo, anchor: Element): void => {
       openSubtasksPopover(todo._id, anchor);
     },
-    drag: createBoardDragController({
-      onDropOnDate: (todoId, context, date) =>
-        applyTodoMove(signals.todos, todoId, (todo) =>
-          applyDrop(todo, { kind: 'date', context, date }),
-        ),
-      onDropOnColumn: (todoId, context) =>
-        applyTodoMove(signals.todos, todoId, (todo) =>
-          applyDrop(todo, { kind: 'column', context }),
-        ),
-    }),
+    moveTodo: (todoId: string, target: BoardDropTarget): void =>
+      applyTodoMove(signals.todos, signals.errors, todoId, target),
   };
 }
 
@@ -228,13 +241,13 @@ export function createBoardState(options: BoardViewOptions): BoardState {
     contexts: signals.contexts,
     tags: signals.tags,
     active: signals.active,
+    errors: signals.errors,
     status: signals.status,
     selectedContexts: signals.selectedContexts,
     selectedTags: signals.selectedTags,
     columns: computeds.columns,
     activeIds: computeds.activeIds,
     countsById: computeds.countsById,
-    drag: itemActions.drag,
     rangeLabel: (): string => formatRangeLabel(signals.selection(), signals.range()),
     canShift: (): boolean => signals.selection().type !== 'all-time',
     setRange: rangeActions.setRange,
@@ -247,5 +260,6 @@ export function createBoardState(options: BoardViewOptions): BoardState {
     toggleCompleted: itemActions.toggleCompleted,
     toggleTracking: itemActions.toggleTracking,
     showSubtasks: itemActions.showSubtasks,
+    moveTodo: itemActions.moveTodo,
   };
 }

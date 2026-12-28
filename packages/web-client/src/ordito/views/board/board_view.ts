@@ -2,11 +2,13 @@
  * Ordito board view: a Kanban layout of todos grouped by GTD context.
  *
  * State lives in board_state.ts (keyed resources, merged columns, actions);
- * this module renders the template: header, columns, date groups, cards, and
- * the empty notice, with drag-and-drop wiring on the columns and groups.
- * Mutations: optimistic completion toggle, time-tracking start/stop, and
- * context/due-date moves (ordito has no DnD primitive — walterra/ordito#92).
- * The changes bridge revalidates every cached resource on server events.
+ * this module renders the template: header, columns, date groups, cards, the
+ * error banner, the empty notice, and the download-json link. Moves are wired
+ * through ordito's drag-and-drop primitives (board_dnd.ts) — pointer drag and
+ * the keyboard move mode share one code path. Mutations: optimistic
+ * completion toggle, time-tracking start/stop, and context/due-date moves;
+ * failures roll back and surface in the error banner. The changes bridge
+ * revalidates every cached resource on server events.
  */
 
 import {
@@ -28,6 +30,8 @@ import { type BoardEntry, type MergedColumn, type MergedDateGroup } from './boar
 import { todoCard } from './board_card';
 import { subtaskCountsResource, type SubtaskCount } from './board_children';
 import { type CompletionStatus } from './board_columns';
+import { wireBoardDnd } from './board_dnd';
+import { boardErrorBanner } from './board_error_banner';
 import { boardHeader, type BoardHeaderDeps } from './board_header';
 import { createBoardState, type BoardState, type BoardViewOptions } from './board_state';
 import { type TimeRangePeriod } from './time_range';
@@ -84,17 +88,22 @@ function cardRenderer(state: BoardState): (entry: BoardEntry) => TemplateResult 
       onToggle: state.toggleCompleted,
       onToggleTracking: state.toggleTracking,
       onShowSubtasks: state.showSubtasks,
-      onDragStart: (todo: Todo) => state.drag.beginDrag(todo._id),
-      onDragEnd: () => state.drag.endDrag(),
     });
 }
 
-/** Builds the activity-only row for a tracked todo absent from its group. */
+/**
+ * Builds the activity-only row for a tracked todo absent from its group.
+ *
+ * Read-only by design, mirroring React's TodoListElement: activity rows
+ * carry no completion toggle, tracker button, subtask indicator, or drag
+ * bindings — time was already logged against them.
+ */
 function activityRow(entry: BoardEntry): TemplateResult {
   return html`<li
     class="ob-card ob-card--activity"
     data-todo-id=${entry.todo._id}
     data-completed=${String(entry.todo.completed !== null)}
+    title="Tracked time (read-only)"
   >
     ${ClockIcon({ size: '1em', title: 'Tracked time' })}
     <span class="ob-card__title">${entry.todo.title}</span>
@@ -132,22 +141,7 @@ function dateGroupRenderer(
     const current = liveDateGroup(state, context, group);
     const entries = computed<BoardEntry[]>(() => current().entries);
     const duration = computed(() => current().duration);
-    return html`<div
-      class="ob-board__date-group"
-      data-date=${group.date}
-      data-context=${context}
-      ondragover=${(event: Event) => {
-        event.preventDefault();
-        (event.currentTarget as HTMLElement).classList.add('ob-board__drop-target');
-      }}
-      ondragleave=${(event: Event) =>
-        (event.currentTarget as HTMLElement).classList.remove('ob-board__drop-target')}
-      ondrop=${(event: Event) => {
-        event.preventDefault();
-        (event.currentTarget as HTMLElement).classList.remove('ob-board__drop-target');
-        state.drag.dropOnDate(context, group.date);
-      }}
-    >
+    return html`<div class="ob-board__date-group" data-date=${group.date} data-context=${context}>
       <h4 class="ob-board__date">
         ${group.date} <span class="ob-board__duration">${duration}</span>
       </h4>
@@ -168,14 +162,7 @@ function columnRenderer(state: BoardState): (column: MergedColumn) => TemplateRe
     const count = computed(() => columnCount(current()));
     const duration = computed(() => current().duration);
     return html` <section class="ob-board__column" data-context=${column.context}>
-      <header
-        class="ob-board__column-header"
-        ondragover=${(event: Event) => event.preventDefault()}
-        ondrop=${(event: Event) => {
-          event.preventDefault();
-          state.drag.dropOnColumn(column.context);
-        }}
-      >
+      <header class="ob-board__column-header">
         <h3 class="ob-board__context-name">${column.context}</h3>
         <span class="ob-board__column-count">${count}</span>
         <span class="ob-board__duration">${duration}</span>
@@ -185,15 +172,22 @@ function columnRenderer(state: BoardState): (column: MergedColumn) => TemplateRe
   };
 }
 
-/** Builds the full board template: header, columns, empty notice. */
+/** Builds the data URL behind the download-json link (React parity). */
+function downloadHref(todos: Todo[]): string {
+  return 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(todos, null, 2));
+}
+
+/** Builds the full board template: header, banner, columns, download link. */
 function boardView(state: BoardState): TemplateResult {
   const isEmpty = computed(() => state.columns().length === 0);
+  const href = computed(() => downloadHref(state.todos()().data ?? []));
   return html`<div class="ob-board">
-    ${boardHeader(headerDeps(state))}
+    ${boardHeader(headerDeps(state))} ${boardErrorBanner(state.errors.error, state.errors.dismiss)}
     <div class="ob-board__columns">
       ${keyed(state.columns, { key: (column) => column.context }, columnRenderer(state))}
       <p class="ob-board__empty" hidden=${computed(() => !isEmpty())}>No todos in this range.</p>
     </div>
+    <a class="ob-board__download" download="todos.json" href=${href}>download json</a>
   </div>`;
 }
 
@@ -211,21 +205,30 @@ function watchSubtaskCounts(state: BoardState): void {
  * Mounts the board view into a container.
  *
  * Wires the keyed resources (range todos, activities, subtask counts,
- * contexts, tags, active ids), starts the changes bridge for live
- * invalidation, and renders columns with keyed().
+ * contexts, tags, active ids), the drag-and-drop/keyboard bindings, starts
+ * the changes bridge for live invalidation, and renders columns with keyed().
  *
  * @param boardContainer the element the board renders into
  * @param options optional range, reference date, timezone, and live-feed switch
- * @return dispose function tearing down the template, scope, and bridge
+ * @return dispose function tearing down the template, bindings, scope, bridge
  */
 export function mount(boardContainer: HTMLElement, options: BoardViewOptions = {}): () => void {
   const scope = effectScope();
   let state: BoardState | undefined;
   let disposeTemplate: (() => void) | undefined;
+  let disposeDnd: (() => void) | undefined;
   scope.run(() => {
     state = createBoardState(options);
     watchSubtaskCounts(state);
     disposeTemplate = mountTemplate(boardView(state), boardContainer);
+    disposeDnd = wireBoardDnd(boardContainer, {
+      columns: state.columns,
+      callbacks: {
+        onDropOnDate: (todoId, context, date) =>
+          state?.moveTodo(todoId, { kind: 'date', context, date }),
+        onDropOnColumn: (todoId, context) => state?.moveTodo(todoId, { kind: 'column', context }),
+      },
+    });
   });
 
   void state?.todos.peek().refresh();
@@ -240,6 +243,7 @@ export function mount(boardContainer: HTMLElement, options: BoardViewOptions = {
   return () => {
     bridge?.close();
     disposeTemplate?.();
+    disposeDnd?.();
     scope.dispose();
     boardContainer.replaceChildren();
   };
