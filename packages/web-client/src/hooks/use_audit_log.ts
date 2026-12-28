@@ -6,7 +6,7 @@ import { useCallback } from 'react';
 
 import type { Todo } from '@eddo/core-shared';
 
-import { useAuth } from './use_auth';
+import { useAuthState } from '../ordito/views/auth/use_auth_state';
 
 /** Audit action types */
 export type AuditAction =
@@ -44,7 +44,7 @@ interface AuditLogResponse {
  * Returns a function to log audit entries to the server.
  */
 export function useAuditLog() {
-  const { authToken } = useAuth();
+  const { authToken } = useAuthState();
 
   const logAudit = useCallback(
     async (options: LogAuditOptions): Promise<void> => {

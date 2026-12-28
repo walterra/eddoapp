@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { HiOutlineX } from 'react-icons/hi';
-import { useAuth } from '../../hooks/use_auth';
+import { useAuthState } from '../../ordito/views/auth/use_auth_state';
 import { Thread } from '../chat/assistant-ui/thread';
 import { AssistantPanel } from './assistant_panel';
 import { AssistantThreadRuntime } from './assistant_runtime_provider';
@@ -104,7 +104,7 @@ function AuthenticatedSidebar({ username, token, onClose, onSignIn }: Authentica
 
 /** Renders the shared assistant independently of sandbox sessions and provider-key preferences. */
 export function AssistantSidebar({ onClose }: AssistantSidebarProps) {
-  const { authToken, logout } = useAuth();
+  const { authToken, logout } = useAuthState();
   if (!authToken) return null;
   return (
     <AuthenticatedSidebar

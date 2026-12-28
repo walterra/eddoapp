@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { useAuth } from './use_auth';
+import { useAuthState } from '../ordito/views/auth/use_auth_state';
 import {
   buildSSEUrl,
   handleConnectedEvent,
@@ -29,7 +29,7 @@ interface PreferencesStreamOptions {
  */
 export const usePreferencesStream = (options: PreferencesStreamOptions = {}) => {
   const { enabled = true, onUpdate } = options;
-  const { authToken, isAuthenticated } = useAuth();
+  const { authToken, isAuthenticated } = useAuthState();
 
   const [connectionState, setConnectionState] =
     useState<SSEConnectionState>(INITIAL_CONNECTION_STATE);

@@ -21,7 +21,7 @@ import {
 } from 'react';
 
 import { openChangesStream } from '../api/changes_stream';
-import { useAuth } from './use_auth';
+import { useAuthState } from '../ordito/views/auth/use_auth_state';
 import { recentMutations } from './use_recent_mutations';
 
 /** Debounce delay for resource invalidation (ms) */
@@ -132,7 +132,7 @@ function useChangesStream(config: ChangesStreamConfig): void {
 }
 
 export const DatabaseChangesProvider: FC<{ children: ReactNode }> = ({ children }) => {
-  const { isAuthenticated, logout } = useAuth();
+  const { isAuthenticated, logout } = useAuthState();
   const [changeCount, setChangeCount] = useState(0);
   const [isListening, setIsListening] = useState(false);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);

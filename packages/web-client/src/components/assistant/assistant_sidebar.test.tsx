@@ -17,8 +17,11 @@ const fixture = vi.hoisted(() => ({
   session: null as AssistantSession | null,
   logout: vi.fn(),
 }));
-vi.mock('../../hooks/use_auth', () => ({
-  useAuth: () => ({ authToken: { username: 'alice', token: 'jwt' }, logout: fixture.logout }),
+vi.mock('../../ordito/views/auth/use_auth_state', () => ({
+  useAuthState: () => ({
+    authToken: { username: 'alice', token: 'jwt' },
+    logout: fixture.logout,
+  }),
 }));
 vi.mock('./use_assistant_session', () => ({
   useAssistantSession: () => ({ state: fixture.state, session: fixture.session }),

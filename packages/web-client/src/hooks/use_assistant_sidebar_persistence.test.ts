@@ -8,7 +8,9 @@ const fixture = vi.hoisted(() => ({
   values: {} as Record<string, boolean | undefined>,
   update: vi.fn(),
 }));
-vi.mock('./use_auth', () => ({ useAuth: () => ({ username: fixture.username }) }));
+vi.mock('../ordito/views/auth/use_auth_state', () => ({
+  useAuthState: () => ({ username: fixture.username }),
+}));
 vi.mock('./use_profile', () => ({
   useProfile: () => ({
     profile: fixture.profileUsername

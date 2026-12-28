@@ -17,8 +17,8 @@ vi.mock('../api/changes_stream', () => ({
   openChangesStream: openChangesStreamMock,
 }));
 
-vi.mock('./use_auth', () => ({
-  useAuth: () => ({ isAuthenticated: isAuthenticatedMock.current, logout: logoutMock }),
+vi.mock('../ordito/views/auth/use_auth_state', () => ({
+  useAuthState: () => ({ isAuthenticated: isAuthenticatedMock.current, logout: logoutMock }),
 }));
 
 import { DatabaseChangesProvider, useDatabaseChanges } from './use_database_changes';

@@ -55,8 +55,8 @@ vi.mock('../hooks/use_audit_log_data', () => ({
   useAuditLog: vi.fn(() => createMockAuditLogReturn()),
 }));
 
-vi.mock('../hooks/use_auth', () => ({
-  useAuth: vi.fn(() => ({
+vi.mock('../ordito/views/auth/use_auth_state', () => ({
+  useAuthState: vi.fn(() => ({
     authToken: { token: 'test-token' },
     isAuthenticated: true,
   })),

@@ -15,9 +15,9 @@ import {
   mergeInitialAuditBuckets,
   type AuditEntriesBySource,
 } from '../ordito/audit_stream_store';
+import { useAuthState } from '../ordito/views/auth/use_auth_state';
 import { useOrditoSignal } from '../ordito_react';
 import { aggregateEntries, filterEntriesBySource, useAuditLogStream } from './use_audit_log_stream';
-import { useAuth } from './use_auth';
 import { useResourceResult } from './use_resource_result';
 
 interface UseAuditLogOptions {
@@ -43,7 +43,7 @@ function hasBucketsEntries(buckets: AuditEntriesBySource): boolean {
  */
 export function useAuditLog(options: UseAuditLogOptions = {}) {
   const { enabled = true, limitPerSource = 20 } = options;
-  const { authToken, isAuthenticated } = useAuth();
+  const { authToken, isAuthenticated } = useAuthState();
   const queryEnabled = enabled && isAuthenticated && !!authToken?.token;
 
   // Fetch initial data bucketed by source

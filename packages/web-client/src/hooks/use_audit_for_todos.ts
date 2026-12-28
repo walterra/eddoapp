@@ -14,8 +14,8 @@ import type { AuditLogAlpha1, Todo } from '@eddo/core-shared';
 
 import { auditByIdsResource } from '../ordito/audit_resources';
 import { peekAuditBuckets } from '../ordito/audit_stream_store';
+import { useAuthState } from '../ordito/views/auth/use_auth_state';
 import { aggregateEntries } from './use_audit_log_stream';
-import { useAuth } from './use_auth';
 import { useResourceResult } from './use_resource_result';
 
 /** Maximum by-id entries kept in the module cache (FIFO eviction). */
@@ -106,7 +106,7 @@ interface UseAuditForTodosOptions {
  */
 export function useAuditForTodos(options: UseAuditForTodosOptions) {
   const { todos, enabled = true } = options;
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated } = useAuthState();
 
   const auditIds = useMemo(() => extractAuditIds(todos), [todos]);
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useAuth } from './use_auth';
+import { useAuthState } from '../ordito/views/auth/use_auth_state';
 import { useProfile } from './use_profile';
 
 interface AssistantVisibility {
@@ -14,7 +14,7 @@ export interface AssistantSidebarState {
 
 /** Restores account-scoped assistant visibility with optimistic preference updates. */
 export function useAssistantSidebar(): AssistantSidebarState {
-  const { username } = useAuth();
+  const { username } = useAuthState();
   const { profile, updatePreferences } = useProfile();
   const savedOpen =
     profile?.username === username && Boolean(profile?.preferences.assistantSidebarOpen);

@@ -14,8 +14,8 @@ import {
   type AuditEntriesBySource,
   type AuditEntry,
 } from '../ordito/audit_stream_store';
+import { useAuthState } from '../ordito/views/auth/use_auth_state';
 import { useOrditoSignal } from '../ordito_react';
-import { useAuth } from './use_auth';
 
 /** SSE connection state */
 export interface AuditStreamState {
@@ -220,7 +220,7 @@ function createConnect(options: ConnectOptions): () => void {
  */
 export function useAuditLogStream(options: UseAuditLogStreamOptions = {}) {
   const { enabled = true, maxEntriesPerSource = DEFAULT_MAX_ENTRIES_PER_SOURCE, onEntry } = options;
-  const { authToken, isAuthenticated } = useAuth();
+  const { authToken, isAuthenticated } = useAuthState();
   const [state, setState] = useState<AuditStreamState>(INITIAL_STATE);
 
   const refs: StreamRefs = {

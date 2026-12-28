@@ -18,7 +18,7 @@ import {
   updatePreferencesMutation,
   updateProfileMutation,
 } from '../ordito/profile_resources';
-import { useAuth } from './use_auth';
+import { useAuthState } from '../ordito/views/auth/use_auth_state';
 import { type ReactMutationCompat, useReactMutation } from './use_mutation_compat';
 import { type EmailResyncResponse, type RssResyncResponse } from './use_profile_api';
 import type {
@@ -91,7 +91,7 @@ function useProfileMutations(): ProfileMutations {
 
 /** Hook for managing user profile data and mutations */
 export const useProfile = () => {
-  const { authToken } = useAuth();
+  const { authToken } = useAuthState();
   const token = authToken?.token;
 
   const profileSource = useMemo(() => profileResource(), []);
