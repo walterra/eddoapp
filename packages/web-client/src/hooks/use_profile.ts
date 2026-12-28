@@ -1,26 +1,36 @@
-import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+/**
+ * Hook for managing user profile data and mutations, backed by the ordito
+ * profileResource. Mutations invalidate the ["profile"] resource prefix on
+ * success; the preferences stream writes profile payloads into the same
+ * cache entry (see use_preferences_stream_helpers).
+ */
 
-import { useAuth } from './use_auth';
+import { useMemo } from 'react';
+
 import {
-  changePasswordApi,
-  createAuthHeaders,
-  emailResyncApi,
-  fetchProfileApi,
-  githubResyncApi,
-  linkTelegramApi,
-  rssResyncApi,
-  unlinkTelegramApi,
-  updatePreferencesApi,
-  updateProfileApi,
-} from './use_profile_api';
+  changePasswordMutation,
+  emailResyncMutation,
+  githubResyncMutation,
+  linkTelegramMutation,
+  profileResource,
+  rssResyncMutation,
+  unlinkTelegramMutation,
+  updatePreferencesMutation,
+  updateProfileMutation,
+} from '../ordito/profile_resources';
+import { useAuth } from './use_auth';
+import { type ReactMutationCompat, useReactMutation } from './use_mutation_compat';
+import { type EmailResyncResponse, type RssResyncResponse } from './use_profile_api';
 import type {
   ChangePasswordData,
   GithubResyncResponse,
   ProfileResult,
   UpdatePreferencesData,
+  UpdatePreferencesResponse,
   UpdateProfileData,
   UserProfile,
 } from './use_profile_types';
+import { useResourceResult } from './use_resource_result';
 
 export type {
   ProfileResult,
@@ -29,105 +39,74 @@ export type {
   UserProfile,
 } from './use_profile_types';
 
-/** Wrap async mutation with auth check and error handling */
-async function wrapMutation<T>(
+/** Raw profile mutation surface returned by useProfile(). */
+export interface ProfileMutations {
+  updateProfile: ReactMutationCompat<UpdateProfileData, UserProfile>;
+  changePassword: ReactMutationCompat<ChangePasswordData, void>;
+  linkTelegram: ReactMutationCompat<number, void>;
+  unlinkTelegram: ReactMutationCompat<void, void>;
+  preferences: ReactMutationCompat<UpdatePreferencesData, UpdatePreferencesResponse>;
+  githubResync: ReactMutationCompat<void, GithubResyncResponse>;
+  rssResync: ReactMutationCompat<void, RssResyncResponse>;
+  emailResync: ReactMutationCompat<void, EmailResyncResponse>;
+}
+
+/** Runs a profile mutation behind the auth check, mapping failures to ProfileResult. */
+async function runWithAuth(
   authToken: string | undefined,
-  mutation: { mutateAsync: (arg: T) => Promise<unknown> },
-  arg: T,
+  run: () => Promise<unknown>,
 ): Promise<ProfileResult> {
   if (!authToken) return { success: false, error: 'No authentication token' };
   try {
-    await mutation.mutateAsync(arg);
+    await run();
     return { success: true };
   } catch (err) {
     return { success: false, error: (err as Error).message };
   }
 }
 
-/** Wrap no-arg mutation with auth check and error handling */
-async function wrapMutationNoArg(
-  authToken: string | undefined,
-  mutation: { mutateAsync: () => Promise<unknown> },
-): Promise<ProfileResult> {
-  if (!authToken) return { success: false, error: 'No authentication token' };
-  try {
-    await mutation.mutateAsync();
-    return { success: true };
-  } catch (err) {
-    return { success: false, error: (err as Error).message };
-  }
-}
-
-/** Create profile mutations */
-function useProfileMutations(getAuthHeaders: () => HeadersInit, queryClient: QueryClient) {
-  const invalidateProfile = () => queryClient.invalidateQueries({ queryKey: ['profile'] });
+/** Creates the profile mutation set from the ordito profile mutations. */
+function useProfileMutations(): ProfileMutations {
   return {
-    updateProfile: useMutation({
-      mutationFn: (data: UpdateProfileData) => updateProfileApi(getAuthHeaders(), data),
-      onSuccess: invalidateProfile,
-    }),
-    changePassword: useMutation({
-      mutationFn: (data: ChangePasswordData) => changePasswordApi(getAuthHeaders(), data),
-    }),
-    linkTelegram: useMutation({
-      mutationFn: (telegramId: number) => linkTelegramApi(getAuthHeaders(), telegramId),
-      onSuccess: invalidateProfile,
-    }),
-    unlinkTelegram: useMutation({
-      mutationFn: () => unlinkTelegramApi(getAuthHeaders()),
-      onSuccess: invalidateProfile,
-    }),
-    preferences: useMutation({
-      mutationFn: (data: UpdatePreferencesData) => updatePreferencesApi(getAuthHeaders(), data),
-      onSuccess: (result) => {
-        queryClient.setQueryData<UserProfile | null>(['profile'], (prev) =>
-          prev ? { ...prev, preferences: result.preferences } : prev,
-        );
-        invalidateProfile();
-      },
-    }),
-    githubResync: useMutation<GithubResyncResponse, Error>({
-      mutationFn: () => githubResyncApi(getAuthHeaders()),
-      onSuccess: invalidateProfile,
-    }),
-    rssResync: useMutation({
-      mutationFn: () => rssResyncApi(getAuthHeaders()),
-      onSuccess: invalidateProfile,
-    }),
-    emailResync: useMutation({
-      mutationFn: () => emailResyncApi(getAuthHeaders()),
-      onSuccess: invalidateProfile,
-    }),
+    updateProfile: useReactMutation<UpdateProfileData, UserProfile>(
+      useMemo(() => updateProfileMutation(), []),
+    ),
+    changePassword: useReactMutation<ChangePasswordData, void>(
+      useMemo(() => changePasswordMutation(), []),
+    ),
+    linkTelegram: useReactMutation<number, void>(useMemo(() => linkTelegramMutation(), [])),
+    unlinkTelegram: useReactMutation<void, void>(useMemo(() => unlinkTelegramMutation(), [])),
+    preferences: useReactMutation<UpdatePreferencesData, UpdatePreferencesResponse>(
+      useMemo(() => updatePreferencesMutation(), []),
+    ),
+    githubResync: useReactMutation<void, GithubResyncResponse>(
+      useMemo(() => githubResyncMutation(), []),
+    ),
+    rssResync: useReactMutation<void, RssResyncResponse>(useMemo(() => rssResyncMutation(), [])),
+    emailResync: useReactMutation<void, EmailResyncResponse>(
+      useMemo(() => emailResyncMutation(), []),
+    ),
   };
 }
 
 /** Hook for managing user profile data and mutations */
 export const useProfile = () => {
   const { authToken } = useAuth();
-  const queryClient = useQueryClient();
   const token = authToken?.token;
 
-  const getAuthHeaders = (): HeadersInit => {
-    if (!token) throw new Error('No authentication token available');
-    return createAuthHeaders(token);
-  };
+  const profileSource = useMemo(() => profileResource(), []);
+  const profileQuery = useResourceResult<UserProfile>(profileSource, !!token);
 
-  const profileQuery = useQuery({
-    queryKey: ['profile'],
-    queryFn: () => fetchProfileApi(getAuthHeaders()),
-    enabled: !!token,
-    retry: 1,
-  });
+  const mutations = useProfileMutations();
 
-  const mutations = useProfileMutations(getAuthHeaders, queryClient);
-  const isLoading = profileQuery.isLoading || Object.values(mutations).some((m) => m.isPending);
+  const isLoading =
+    profileQuery.isLoading || Object.values(mutations).some((mutation) => mutation.isPending);
 
   const clearError = () => {
-    queryClient.resetQueries({ queryKey: ['profile'] });
-    Object.values(mutations).forEach((m) => m.reset());
+    Object.values(mutations).forEach((mutation) => mutation.reset());
   };
 
-  const fetchProfile = async () => {
+  const fetchProfile = async (): Promise<ProfileResult> => {
     try {
       await profileQuery.refetch();
       return { success: true };
@@ -137,18 +116,19 @@ export const useProfile = () => {
   };
 
   return {
-    profile: (profileQuery.data as UserProfile | null) ?? null,
+    profile: profileQuery.data ?? null,
     isLoading,
-    error: profileQuery.error ? (profileQuery.error as Error).message : null,
+    error: profileQuery.error instanceof Error ? profileQuery.error.message : null,
     authToken: token ?? null,
     fetchProfile,
-    updateProfile: (data: UpdateProfileData) => wrapMutation(token, mutations.updateProfile, data),
+    updateProfile: (data: UpdateProfileData) =>
+      runWithAuth(token, () => mutations.updateProfile.mutateAsync(data)),
     changePassword: (data: ChangePasswordData) =>
-      wrapMutation(token, mutations.changePassword, data),
-    linkTelegram: (id: number) => wrapMutation(token, mutations.linkTelegram, id),
-    unlinkTelegram: () => wrapMutationNoArg(token, mutations.unlinkTelegram),
+      runWithAuth(token, () => mutations.changePassword.mutateAsync(data)),
+    linkTelegram: (id: number) => runWithAuth(token, () => mutations.linkTelegram.mutateAsync(id)),
+    unlinkTelegram: () => runWithAuth(token, () => mutations.unlinkTelegram.mutateAsync()),
     updatePreferences: (data: UpdatePreferencesData) =>
-      wrapMutation(token, mutations.preferences, data),
+      runWithAuth(token, () => mutations.preferences.mutateAsync(data)),
     clearError,
     mutations,
   };

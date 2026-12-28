@@ -1,8 +1,10 @@
 /**
- * Hook for managing attachments stored in the server-side attachments database.
- * Attachment documents are independent of todo updates.
+ * Hook for managing attachments stored in the server-side attachments
+ * database. Attachment documents are independent of todo updates; upload
+ * and delete run through ordito mutations for pending/error tracking.
  */
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+
+import { mutation, type Mutation } from '@orditojs/core';
 import { useCallback, useMemo } from 'react';
 
 import {
@@ -22,6 +24,7 @@ import {
 } from '../api/attachments_api';
 import { generateHashedFilename } from '../utils/file_hash';
 import { compressImage } from '../utils/image_compression';
+import { useReactMutation } from './use_mutation_compat';
 
 /** Result of an attachment upload operation */
 export interface UploadAttachmentResult {
@@ -96,43 +99,52 @@ async function prepareFileForUpload(file: File, autoCompress: boolean): Promise<
   };
 }
 
-/** Creates upload mutation for attachments with auto-compression */
-function useUploadMutation(queryClient: ReturnType<typeof useQueryClient>) {
-  return useMutation<UploadAttachmentResult, Error, UploadAttachmentParams>({
-    mutationFn: async ({ todoId, file, type, noteId, autoCompress = true }) => {
-      const prepared = await prepareFileForUpload(file, autoCompress);
-      const validation = validateAttachment(prepared.file.size, prepared.file.type);
-      if (!validation.valid) throw new Error(validation.error);
+/** Uploads an attachment with auto-compression and hashed filename. */
+async function uploadAttachmentFileFn({
+  todoId,
+  file,
+  type,
+  noteId,
+  autoCompress = true,
+}: UploadAttachmentParams): Promise<UploadAttachmentResult> {
+  const prepared = await prepareFileForUpload(file, autoCompress);
+  const validation = validateAttachment(prepared.file.size, prepared.file.type);
+  if (!validation.valid) throw new Error(validation.error);
 
-      const docId = buildAttachmentDocId(todoId, type, prepared.file.name, noteId);
-      await uploadAttachmentFile({ docId, todoId, type, noteId, file: prepared.file });
+  const docId = buildAttachmentDocId(todoId, type, prepared.file.name, noteId);
+  await uploadAttachmentFile({ docId, todoId, type, noteId, file: prepared.file });
 
-      return {
-        docId,
-        filename: prepared.file.name,
-        originalFilename: prepared.originalName,
-        contentType: prepared.file.type,
-        size: prepared.file.size,
-        originalSize: prepared.originalSize,
-        wasCompressed: prepared.wasCompressed,
-      };
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['attachments'] }),
-  });
+  return {
+    docId,
+    filename: prepared.file.name,
+    originalFilename: prepared.originalName,
+    contentType: prepared.file.type,
+    size: prepared.file.size,
+    originalSize: prepared.originalSize,
+    wasCompressed: prepared.wasCompressed,
+  };
 }
 
-/** Creates delete mutation for attachments */
-function useDeleteMutation(queryClient: ReturnType<typeof useQueryClient>) {
-  return useMutation<void, Error, DeleteAttachmentParams>({
-    mutationFn: async ({ docId }) => {
+/** Creates the upload mutation for attachments with auto-compression. */
+export function uploadAttachmentMutation(): Mutation<
+  UploadAttachmentParams,
+  UploadAttachmentResult
+> {
+  return mutation(uploadAttachmentFileFn, { key: 'attachment:upload' });
+}
+
+/** Creates the delete mutation for attachments. */
+export function deleteAttachmentMutation(): Mutation<DeleteAttachmentParams, void> {
+  return mutation(
+    async ({ docId }) => {
       await deleteAttachmentFile(docId);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['attachments'] }),
-  });
+    { key: 'attachment:delete' },
+  );
 }
 
-/** Hook for fetching and listing attachments */
-function useAttachmentQueries() {
+/** Imperative attachment read helpers (fetch/list/delete-all). */
+function useAttachmentReads() {
   const getAttachment = useCallback(async ({ docId }: GetAttachmentParams): Promise<Blob> => {
     return fetchAttachmentFile(docId);
   }, []);
@@ -147,20 +159,6 @@ function useAttachmentQueries() {
     [],
   );
 
-  return { getAttachment, listAttachments, listAttachmentDocs };
-}
-
-/**
- * Hook for managing attachments stored server-side.
- * Provides upload (with auto-compression), delete, get, and list operations.
- */
-export function useAttachment() {
-  const queryClient = useQueryClient();
-
-  const uploadMutation = useUploadMutation(queryClient);
-  const deleteMutation = useDeleteMutation(queryClient);
-  const { getAttachment, listAttachments, listAttachmentDocs } = useAttachmentQueries();
-
   const deleteAllForTodo = useCallback(
     async (todoId: string): Promise<void> => {
       const docIds = await listAttachments(todoId);
@@ -171,14 +169,31 @@ export function useAttachment() {
           // Ignore individual deletion errors
         }
       }
-      queryClient.invalidateQueries({ queryKey: ['attachments'] });
     },
-    [listAttachments, queryClient],
+    [listAttachments],
   );
 
   const validate = useCallback((file: File): AttachmentValidationResult => {
     return validateAttachment(file.size, file.type);
   }, []);
+
+  return { getAttachment, listAttachments, listAttachmentDocs, deleteAllForTodo, validate };
+}
+
+/**
+ * Hook for managing attachments stored server-side.
+ * Provides upload (with auto-compression), delete, get, and list operations.
+ */
+export function useAttachment() {
+  const uploadSource = useMemo(() => uploadAttachmentMutation(), []);
+  const deleteSource = useMemo(() => deleteAttachmentMutation(), []);
+
+  const uploadMutation = useReactMutation<UploadAttachmentParams, UploadAttachmentResult>(
+    uploadSource,
+  );
+  const deleteMutation = useReactMutation<DeleteAttachmentParams, void>(deleteSource);
+  const { getAttachment, listAttachments, listAttachmentDocs, deleteAllForTodo, validate } =
+    useAttachmentReads();
 
   return useMemo(
     () => ({
