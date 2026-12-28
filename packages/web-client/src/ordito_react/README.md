@@ -17,24 +17,28 @@ must therefore resolve to ONE `@orditojs/core` instance:
 - In this repo: never add `@orditojs/core` to a package that only consumes
   what web-client passes it; import it from the web-client-owned module
   graph.
-- Symptom of a duplicate kernel: hooks silently never re-render on writes,
-  and `peek()` values diverge between call sites. Check with
-  `pnpm why @orditojs/core` — the dependency tree must resolve to one
-  version, and bundler dedupe (`resolve.dedupe`) must list `@orditojs/core`
-  if any companion package ships its own copy.
+- ordito 0.11.0 ships an instance identity guard: core `console.warn`s once
+  at load time (with the dedupe recipe) when more than one copy of
+  `@orditojs/core` is loaded. Treat that warning as a build error, not noise.
+- Symptom if a duplicate kernel slips through: hooks silently never
+  re-render on writes, and `peek()` values diverge between call sites.
+  Check with `pnpm why @orditojs/core` — the dependency tree must resolve
+  to one version, and bundler dedupe (`resolve.dedupe`) must list
+  `@orditojs/core` if any companion package ships its own copy.
 
 ## Hooks
 
 ### `useOrditoResource<T>(source: Resource<T>): OrditoResourceResult<T>`
 
 Subscribes a component to a resource's `{ data, status, error }` state via
-`useSyncExternalStore`. Re-renders on every state commit; unsubscribes on
-unmount. Snapshots come from untracked `peek()` reads — renders never fetch;
-only the subscription's kernel effect performs the tracked read that starts
-the fetch.
+`useSyncExternalStore`. Since ordito 0.11.0 `Resource` extends `Versioned`
+(walterra/ordito#113), so the subscription is direct:
+`useSyncExternalStore(res.subscribe, res.peek)`. The subscribe callback
+performs one tracked-read kick that starts the initial fetch; renders never
+fetch because snapshots read `peek()`.
 
 ```tsx
-const TODO_LIST = resource(fetchTodos, { key: resourceKey('todos', 'list'), swr: 30_000 });
+const TODO_LIST = resource(fetchTodos, { key: resourceKey('todos', 'list') });
 
 function TodoList() {
   const { data, status, error } = useOrditoResource(TODO_LIST);
@@ -48,10 +52,13 @@ The resource must be referentially stable across renders: create it at
 module level (as above) or memoize it on stable inputs. A fresh `resource()`
 call per render re-subscribes every render.
 
-Use a nonzero `swr` window. With `swr: 0` (the ordito default) every tracked
-read marks the entry stale and fires a background refetch, which races and
-overwrites concurrent client writes (last-writer semantics). Size the window
-to the server's settle time; see the `swr` option docs in `@orditojs/core`.
+The `swr` window defaults to ordito's own default (0). The settle-triggered
+background refetch race is fixed upstream (walterra/ordito#123): a read that
+wakes on a fetch's own settle commit answers with no refetch. Mutations with
+optimistic writes hold background revalidation while the optimistic write is
+live. Standalone `updateResource` writes (streams) are not protected — pin a
+nonzero `swr` window sized to the server's settle time on keys that accept
+them, via the `swr` option of `resource()`.
 
 ### `useOrditoMutation<I, O>(source: Mutation<I, O>): OrditoMutationResult<I, O>`
 
@@ -88,9 +95,8 @@ resources, the mutation must be referentially stable.
 
 ### `useOrditoSignal<T>(source: Signal<T>): T`
 
-Mirrors a plain kernel signal into React state. Signals implement
-`Versioned` (`subscribe` + version), so this hook subscribes directly — no
-effect bridge. Used by the filter-bar view-mode bridge.
+Mirrors a plain kernel signal into React state via its `Versioned`
+subscription surface. Used by the filter-bar view-mode bridge.
 
 ```tsx
 const VIEW_MODE = signal<'list' | 'grid'>('list');
@@ -103,21 +109,26 @@ function ViewBadge() {
 
 Object.is-equal writes notify nothing and never re-render.
 
-## How the bridges work
+## How the subscriptions work
 
-`Signal` exposes `subscribe` (the `Versioned` interface), but `Resource`
-does not — its internal state signal is private (walterra/ordito#113).
-`Mutation.pending` is a kernel Signal at runtime, but its type hides
-`subscribe`. For both, `effect_bridge.ts` adapts a tracked read into a
-`useSyncExternalStore` subscribe function by running the read inside a
-scoped kernel effect: the effect records the read's dependencies, re-runs
-batched on the kernel scheduler when they change, and calls the React
-store-change handler after each run. Unmounting disposes the effect's scope,
-which removes the subscriptions.
+Since ordito 0.11.0 every reactive surface consumed here implements
+`Versioned` (`subscribe` + monotonic `version`) directly:
+
+- `Resource` passes the subscription surface through from its internal
+  state signal (walterra/ordito#113), so the resource hook subscribes with
+  `res.subscribe` and snapshots with `res.peek`.
+- `Mutation.pending` is typed as `Versioned` on top of its `()`/`peek()`
+  reads, so the mutation hooks subscribe with `pending.subscribe`.
+- `Signal` has always implemented `Versioned`.
+
+The old effect-bridge (`subscribeViaEffect`, a tracked read run inside a
+scoped kernel effect) existed only to work around the missing `subscribe`
+surface; it is deleted. `fetch_tracker.ts` stays: `ResourceState` still has
+no "fetching" flag (walterra/ordito#122), so isFetching reads mirror the
+tracker's inflight map.
 
 ## Files
 
-- `effect_bridge.ts` — tracked-read → subscribe adapter (effect + scope).
 - `use_ordito_resource.ts` — resource hook.
 - `use_ordito_mutation.ts` — mutation hook.
 - `use_ordito_signal.ts` — signal hook.

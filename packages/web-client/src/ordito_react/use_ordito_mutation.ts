@@ -1,16 +1,14 @@
 /**
  * React hook consuming an ordito mutation.
  *
- * Mirrors the mutation's tracked pending flag into React state through a
- * scoped effect bridge (ordito's Mutation type hides pending's subscribe
- * method even though the runtime object is a kernel Signal), and wraps
- * run() in an invoke() that records errors as component state.
+ * ordito 0.11.0 widened Mutation.pending to Versioned (subscribe + version
+ * on top of the ()/peek reads), so the pending flag is mirrored via a
+ * direct useSyncExternalStore subscription. run() is wrapped in an invoke()
+ * that records errors as component state.
  */
 
 import { type Mutation } from '@orditojs/core';
 import { useCallback, useState, useSyncExternalStore } from 'react';
-
-import { subscribeViaEffect } from './effect_bridge';
 
 /** React-friendly surface of an ordito mutation. */
 export interface OrditoMutationResult<I, O> {
@@ -36,7 +34,7 @@ export interface OrditoMutationResult<I, O> {
  */
 export function useOrditoMutation<I, O>(source: Mutation<I, O>): OrditoMutationResult<I, O> {
   const subscribe = useCallback(
-    (onStoreChange: () => void) => subscribeViaEffect(() => source.pending(), onStoreChange),
+    (onStoreChange: () => void) => source.pending.subscribe(onStoreChange),
     [source],
   );
   const getSnapshot = useCallback(() => source.pending.peek(), [source]);

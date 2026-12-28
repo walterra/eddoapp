@@ -104,7 +104,7 @@ describe('useOrditoMutation', () => {
     expect(result.current.error).toBeNull();
   });
 
-  it('drives pending re-render through the kernel signal bridge', async () => {
+  it('drives pending re-render through the pending Versioned subscription', async () => {
     const invalidates = resource(async () => 'revalidated', { key: 'todos:mutation' });
     const source = mutation(async () => 'output', { invalidates: [invalidates] });
 
@@ -116,5 +116,19 @@ describe('useOrditoMutation', () => {
 
     await waitFor(() => expect(invalidates.peek().status).toBe('fresh'));
     expect(vi.isMockFunction(source.run)).toBe(false);
+  });
+
+  it('subscribes and unsubscribes directly through the pending Versioned surface', () => {
+    const source = mutation(async () => 'output');
+    const unsubscribe = vi.fn();
+    const subscribeSpy = vi
+      .spyOn(source.pending, 'subscribe')
+      .mockImplementation(() => unsubscribe);
+
+    const { unmount } = renderMutationHook(source);
+    expect(subscribeSpy).toHaveBeenCalledTimes(1);
+
+    unmount();
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
   });
 });

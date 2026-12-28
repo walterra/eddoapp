@@ -5,14 +5,14 @@
  * components consume (data/isLoading/isFetching/isFetched/error/refetch)
  * without react-query. The isFetching flag comes from the fetch tracker
  * (ordito ResourceState has no fetching flag); every other flag derives
- * from the resource status.
+ * from the resource status. Subscriptions are direct: Resource and the
+ * tracker's kernel signal both implement Versioned.
  */
 
 import { type Resource, type ResourceState, type ResourceStatus } from '@orditojs/core';
 import { useCallback, useSyncExternalStore } from 'react';
 
 import { fetchTrackerVersion, isKeyFetching } from '../ordito/fetch_tracker';
-import { subscribeViaEffect } from '../ordito_react';
 import { normalizeError } from './error_normalizer';
 
 /** Query-result-shaped view of an ordito resource. */
@@ -48,22 +48,22 @@ const DISPOSED: () => void = () => undefined;
  */
 export function useResourceResult<T>(source: Resource<T>, enabled = true): ResourceResult<T> {
   const subscribe = useCallback(
-    (onStoreChange: () => void) =>
-      enabled
-        ? subscribeViaEffect(() => {
-            source();
-            fetchTrackerVersion();
-          }, onStoreChange)
-        : DISPOSED,
+    (onStoreChange: () => void) => {
+      if (!enabled) return DISPOSED;
+      source(); // Kick: starts the initial fetch when the entry is pending.
+      const unsubscribeSource = source.subscribe(onStoreChange);
+      const unsubscribeTracker = fetchTrackerVersion.subscribe(onStoreChange);
+      return () => {
+        unsubscribeSource();
+        unsubscribeTracker();
+      };
+    },
     [source, enabled],
   );
   const getSnapshot = useCallback(() => source.peek(), [source]);
   const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   const fetchVersion = useSyncExternalStore(
-    useCallback(
-      (onStoreChange: () => void) => subscribeViaEffect(fetchTrackerVersion, onStoreChange),
-      [],
-    ),
+    useCallback((onStoreChange: () => void) => fetchTrackerVersion.subscribe(onStoreChange), []),
     () => fetchTrackerVersion.peek(),
     () => fetchTrackerVersion.peek(),
   );

@@ -109,4 +109,32 @@ describe('useOrditoResource', () => {
 
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
+
+  it('subscribes and unsubscribes directly through the Versioned surface', () => {
+    const source = testResource(async () => ['data'], 'todos:versioned-surface');
+    const unsubscribe = vi.fn();
+    const subscribeSpy = vi.spyOn(source, 'subscribe').mockImplementation(() => unsubscribe);
+
+    const { unmount } = renderHook(() => useOrditoResource(source));
+    expect(subscribeSpy).toHaveBeenCalledTimes(1);
+
+    unmount();
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('re-renders when kernel state commits through res.subscribe', async () => {
+    const key = resourceKey('todos', 'subscribe-wake');
+    const source = testResource(async () => ['settled'], key);
+
+    const { result } = renderHook(() => useOrditoResource(source));
+    await waitFor(() => expect(result.current.status).toBe('fresh'));
+
+    // A client-side cache write commits the state signal; the direct
+    // Versioned subscription is the only notification path.
+    act(() => {
+      updateResource<string[]>(key, () => ['written']);
+    });
+
+    await waitFor(() => expect(result.current.data).toEqual(['written']));
+  });
 });

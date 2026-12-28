@@ -6,12 +6,12 @@
  * Mutation. ordito_react's useOrditoMutation covers pending + invoke but
  * has no reset and no result data (walterra/ordito: mutation reset gap);
  * this adapter adds both so existing callers keep working unchanged.
+ * The pending flag subscribes directly (Mutation.pending is Versioned).
  */
 
 import { type Mutation } from '@orditojs/core';
 import { useCallback, useState, useSyncExternalStore } from 'react';
 
-import { subscribeViaEffect } from '../ordito_react';
 import { normalizeError } from './error_normalizer';
 
 /** Lifecycle of a mutation from the caller's view. */
@@ -58,7 +58,7 @@ const IDLE_OUTCOME: MutationOutcome<never> = { status: 'idle', error: null, data
  */
 export function useReactMutation<I, O>(source: Mutation<I, O>): ReactMutationCompat<I, O> {
   const subscribe = useCallback(
-    (onStoreChange: () => void) => subscribeViaEffect(() => source.pending(), onStoreChange),
+    (onStoreChange: () => void) => source.pending.subscribe(onStoreChange),
     [source],
   );
   const getSnapshot = useCallback(() => source.pending.peek(), [source]);
