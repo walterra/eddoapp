@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.0
+
+### Minor Changes
+
+- [#715](https://github.com/walterra/eddoapp/pull/715) [`c4b67c9`](https://github.com/walterra/eddoapp/commit/c4b67c93936e1172f848b69bc38547f247c30b56) - Web UI fetches data from server REST APIs instead of an embedded PouchDB, removing local replication and offline caching
+
 ## 0.12.0
 
 ### Minor Changes
