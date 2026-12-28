@@ -1,6 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 
 import { GlobalTodoFlyout } from './components/global_todo_flyout';
 import { Login } from './components/login';
@@ -20,14 +20,13 @@ import { initializeTheme } from './hooks/use_theme';
 import { TodoFlyoutProvider } from './hooks/use_todo_flyout';
 import { UserTimeZoneProvider } from './hooks/use_user_timezone';
 import { useViewPreferences } from './hooks/use_view_preferences';
+import { mountOrditoIslands } from './ordito/shell/ordito_islands';
+import { type OrditoIslandSettings, setOrditoIslandSettings } from './ordito/views/island_settings';
+// Registers the migrated ordito islands (todo-board, todo-table); the view
+// chunks themselves load lazily on first marker mount.
+import './ordito/views/islands';
 
 // Lazy load view components - loaded only when user navigates to that view
-const TodoBoard = lazy(() =>
-  import('./components/todo_board').then((m) => ({ default: m.TodoBoard })),
-);
-const TodoTable = lazy(() =>
-  import('./components/todo_table').then((m) => ({ default: m.TodoTable })),
-);
 const TodoGraph = lazy(() =>
   import('./components/todo_graph').then((m) => ({ default: m.TodoGraph })),
 );
@@ -136,17 +135,41 @@ function ViewLoadingFallback() {
   );
 }
 
-/** Todo content view (board or table) */
+/**
+ * Ordito island marker: an ordito view mounts into this element through the
+ * shell's island registry.
+ *
+ * The shell doc (ordito/shell/SHELL_INTEGRATION.md) suggests one
+ * `mountOrditoIslands(document.body)` effect in AuthenticatedApp; this host
+ * mounts per marker instead because the markers are dynamic (view-mode
+ * switching re-keys them). A one-shot body scan would never see a marker
+ * mounted later and would orphan the previous island when React swaps a
+ * keyed marker out. The marker publishes the settings snapshot before
+ * scanning, so the island loader always reads the current host settings.
+ */
+function OrditoIslandMarker({ name, settings }: { name: string; settings: OrditoIslandSettings }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    setOrditoIslandSettings(settings);
+    const el = containerRef.current;
+    return el === null ? undefined : mountOrditoIslands(el);
+    // Settings are a mount-time snapshot: the host re-keys the marker when a
+    // setting changes, so this effect must not depend on settings.
+  }, []);
+  return <div data-ordito-island={name} ref={containerRef} />;
+}
+
+/** Todo content view (board or table islands, graph still React) */
 function TodoContentView({
   prefs,
   selectedTimeTracking,
+  timeZone,
   viewMode,
-  tableColumns,
 }: {
   prefs: ReturnType<typeof useFilterPreferences>;
   selectedTimeTracking: TimeTrackingStatus;
+  timeZone: string;
   viewMode: string;
-  tableColumns: string[];
 }) {
   const common = {
     currentDate: prefs.currentDate,
@@ -157,16 +180,25 @@ function TodoContentView({
     selectedTimeTracking,
   };
 
+  // Host settings the ordito islands mount with; the marker re-keys whenever
+  // one of them changes, which remounts the island on the new snapshot.
+  const islandSettings: OrditoIslandSettings = {
+    now: prefs.currentDate,
+    selectedTimeRange: prefs.selectedTimeRange,
+    timeZone,
+  };
+  const islandKey = `${timeZone}|${prefs.currentDate.toISOString()}|${prefs.selectedTimeRange.type}|${prefs.selectedTimeRange.startDate ?? ''}|${prefs.selectedTimeRange.endDate ?? ''}`;
+
   const renderView = () => {
     switch (viewMode) {
       case 'kanban':
-        return <TodoBoard {...common} />;
+        return <OrditoIslandMarker key={islandKey} name="todo-board" settings={islandSettings} />;
       case 'table':
-        return <TodoTable {...common} selectedColumns={tableColumns} />;
+        return <OrditoIslandMarker key={islandKey} name="todo-table" settings={islandSettings} />;
       case 'graph':
         return <TodoGraph {...common} />;
       default:
-        return <TodoBoard {...common} />;
+        return <OrditoIslandMarker key={islandKey} name="todo-board" settings={islandSettings} />;
     }
   };
 
@@ -186,7 +218,7 @@ function TodoApp({ logout }: { logout: () => void }) {
           key={timeZone}
           prefs={handlers.prefs}
           selectedTimeTracking={handlers.selectedTimeTracking}
-          tableColumns={viewPrefs.tableColumns}
+          timeZone={timeZone}
           viewMode={viewPrefs.viewMode}
         />
       </PageWrapper>
