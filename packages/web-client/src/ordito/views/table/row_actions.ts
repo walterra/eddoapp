@@ -1,0 +1,226 @@
+/**
+ * Row actions for the ordito table: completion toggle, copy-ID button,
+ * time-tracking toggle, delete confirmation, and the row actions menu.
+ *
+ * Mirrors components/todo_table_columns.tsx (StatusCell),
+ * components/copy_id_button.tsx and
+ * components/todo_table_row_actions_menu.tsx, wired to the shared
+ * optimistic mutations from ../../todo_resources.
+ */
+
+import { computed, html, signal, type Signal, type TemplateResult } from '@orditojs/core';
+import { dropdown, modal, type DropdownItem } from '@orditojs/ui-components';
+
+import type { Todo } from '@eddo/core-shared';
+
+import {
+  deleteTodoMutation,
+  toggleCompletedMutation,
+  updateTodoMutation,
+} from '../../todo_resources';
+import { hasRunningTracker } from './table_columns';
+
+/**
+ * Copies text to the clipboard with an execCommand fallback.
+ *
+ * @param text text to copy
+ * @return whether the copy succeeded
+ */
+export async function copyToClipboard(text: string): Promise<boolean> {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to the legacy path.
+    }
+  }
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    document.body.appendChild(textarea);
+    textarea.select();
+    const success = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    return success;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Builds the updated active map for a time-tracking toggle.
+ *
+ * @param todo the todo whose tracker toggles
+ * @return the new active map (start entry added, or running entry closed)
+ */
+export function buildToggledActive(todo: Todo): Record<string, string | null> {
+  const active: Record<string, string | null> = { ...todo.active };
+  if (!hasRunningTracker(todo)) {
+    active[new Date().toISOString()] = null;
+    return active;
+  }
+  for (const [start, end] of Object.entries(active)) {
+    if (end === null) {
+      active[start] = new Date().toISOString();
+      return active;
+    }
+  }
+  return active;
+}
+
+/**
+ * Toggles time tracking for a todo through the update mutation.
+ *
+ * @param todo the todo to start or stop tracking on
+ * @return the server-confirmed todo
+ */
+export function toggleTimeTracking(todo: Todo): Promise<Todo> {
+  return updateTodoMutation().run({ ...todo, active: buildToggledActive(todo) });
+}
+
+/**
+ * Completion toggle button (the status column's checkbox).
+ *
+ * @param todo the todo to complete/uncomplete
+ * @return a button template wired to toggleCompletedMutation
+ */
+export function completionToggleButton(todo: Todo): TemplateResult {
+  const toggle = toggleCompletedMutation();
+  const pending = computed(() => toggle.pending());
+  const className = computed(() =>
+    [
+      'table-complete',
+      pending() ? 'table-complete--pending' : '',
+      todo.completed !== null ? 'table-complete--done' : '',
+    ]
+      .filter(Boolean)
+      .join(' '),
+  );
+  const label = todo.completed !== null ? 'Mark incomplete' : 'Mark complete';
+  return html`<button
+    type="button"
+    class=${className}
+    title=${label}
+    aria-pressed=${todo.completed !== null ? 'true' : 'false'}
+    disabled=${pending}
+    onclick=${() => void toggle.run({ todo })}
+  >
+    ${todo.completed !== null ? '\u2611' : '\u2610'}
+  </button>`;
+}
+
+/**
+ * Copy-ID button with brief copied feedback.
+ *
+ * @param todoId the todo id to copy
+ * @return a button template
+ */
+export function copyIdButton(todoId: string): TemplateResult {
+  const copied = signal(false);
+  const glyph = computed(() => (copied() ? '\u2713' : '\u2398'));
+  const handleCopy = (): void => {
+    void copyToClipboard(todoId).then((success) => {
+      if (!success) return;
+      copied.set(true);
+      setTimeout(() => copied.set(false), 1500);
+    });
+  };
+  return html`<button type="button" class="table-copy" title="Copy ID" onclick=${handleCopy}>
+    ${glyph}
+  </button>`;
+}
+
+/**
+ * Delete confirmation dialog.
+ *
+ * @param todoTitle title (or label) shown in the dialog body
+ * @param open caller-owned visibility signal
+ * @param onConfirm invoked after confirming
+ * @return a modal template (invisible while closed)
+ */
+export function deleteConfirmation(
+  todoTitle: string,
+  open: Signal<boolean>,
+  onConfirm: () => void,
+): TemplateResult {
+  return modal({
+    open,
+    onClose: () => open.set(false),
+    title: 'Delete todo',
+    children: html`<div class="table-delete-body">
+      <p>Delete <strong>${todoTitle}</strong>? This cannot be undone.</p>
+      <div class="table-delete-actions">
+        <button type="button" onclick=${() => open.set(false)}>Cancel</button>
+        <button type="button" class="table-delete-confirm" onclick=${onConfirm}>Delete</button>
+      </div>
+    </div>`,
+  });
+}
+
+/** Options for {@link rowActionsMenu}. */
+export interface RowActionsMenuOptions {
+  /** The todo the menu acts on. */
+  readonly todo: Todo;
+  /** Opens the host's edit view; the item is hidden when absent. */
+  readonly onEdit?: (todo: Todo) => void;
+}
+
+/**
+ * Row actions menu: edit, copy ID, time tracking, delete (with confirm).
+ *
+ * @param options todo plus optional edit callback
+ * @return a template with the trigger and its overlays
+ */
+export function rowActionsMenu(options: RowActionsMenuOptions): TemplateResult {
+  const { todo, onEdit } = options;
+  const open = signal(false);
+  const deleteOpen = signal(false);
+
+  const items: DropdownItem[] = [];
+  if (onEdit) {
+    items.push({
+      label: 'Edit todo',
+      onselect: () => {
+        open.set(false);
+        onEdit(todo);
+      },
+    });
+  }
+  items.push(
+    {
+      label: 'Copy ID',
+      onselect: () => {
+        void copyToClipboard(todo._id);
+        open.set(false);
+      },
+    },
+    {
+      label: hasRunningTracker(todo) ? 'Stop time tracking' : 'Start time tracking',
+      onselect: () => {
+        void toggleTimeTracking(todo);
+        open.set(false);
+      },
+    },
+    {
+      label: 'Delete todo',
+      onselect: () => {
+        open.set(false);
+        deleteOpen.set(true);
+      },
+    },
+  );
+
+  const menu = dropdown({
+    open,
+    onClose: () => open.set(false),
+    label: '\u22EE',
+    items,
+    class: 'table-row-menu',
+  });
+  const confirm = deleteConfirmation(todo.title, deleteOpen, () => {
+    deleteOpen.set(false);
+    void deleteTodoMutation().run(todo._id);
+  });
+  return html`<span class="table-actions-cell">${menu}${confirm}</span>`;
+}
