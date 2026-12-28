@@ -1,35 +1,43 @@
 /**
  * Page wrapper component - manages app views and sidebar state.
  */
-import { lazy, Suspense, useCallback, useEffect, useState, type FC } from 'react';
+import { useCallback, useEffect, useRef, useState, type FC } from 'react';
 
 import { useAssistantSidebar } from '../hooks/use_assistant_sidebar';
 import { useProfile } from '../hooks/use_profile';
 import { useTodoFlyoutContext } from '../hooks/use_todo_flyout';
 import { auditSidebar } from '../ordito/views/audit/audit_sidebar_state';
+import { mountChatPage } from '../ordito/views/chat/mount_chat_page';
 import { useOrditoSignal } from '../ordito_react';
 import { TodosView } from './todos_view';
 import { UserProfile } from './user_profile';
 
-// Lazy load chat - it's heavy due to @assistant-ui dependencies
-// Pending swap: the ordito assistant workspace view (src/ordito/views/assistant)
-// covers the chat session list + panel, but the sidebar surface here stays React:
-// page_wrapper owns the docked/expanded sidebar state (open/selectedSessionId)
-// and the chat UI depends on surfaces the ordito port intentionally skips
-// (NewSessionDialog options, reasoning-preference toggle, live tool progress;
-// see ordito/views/assistant/PARITY.md). Swapping needs a host-contract change,
-// not a drop-in mount.
-const ChatView = lazy(() => import('./chat_view').then((m) => ({ default: m.ChatView })));
+/** Props for the chat page slot bridge. */
+interface ChatPageSlotProps {
+  onBack: () => void;
+  onDock: () => void;
+  onProfile: () => void;
+  onLogout: () => void;
+}
 
-/** Loading fallback for lazy views */
-const ViewLoadingFallback = () => (
-  <div className="flex h-screen items-center justify-center bg-neutral-50 dark:bg-neutral-900">
-    <div className="text-center">
-      <div className="mb-2 h-8 w-8 animate-spin rounded-full border-4 border-gray-300 border-t-blue-600 dark:border-gray-600 dark:border-t-blue-400" />
-      <p className="text-sm text-gray-500 dark:text-gray-400">Loading...</p>
-    </div>
-  </div>
-);
+/** Host bridge: mounts the ordito chat page into a slot element. */
+const ChatPageSlot: FC<ChatPageSlotProps> = ({ onBack, onDock, onProfile, onLogout }) => {
+  const slotRef = useRef<HTMLDivElement>(null);
+  const handlers = useRef({ onBack, onDock, onProfile, onLogout });
+  handlers.current = { onBack, onDock, onProfile, onLogout };
+
+  useEffect(() => {
+    if (slotRef.current === null) return undefined;
+    return mountChatPage(slotRef.current, {
+      onBack: () => handlers.current.onBack(),
+      onDock: () => handlers.current.onDock(),
+      onProfile: () => handlers.current.onProfile(),
+      onLogout: () => handlers.current.onLogout(),
+    });
+  }, []);
+
+  return <div className="h-screen w-full" data-testid="chat-page-slot" ref={slotRef} />;
+};
 
 /** Activity sidebar state: ordito singleton mirrored into React, persisted to preferences. */
 function useActivitySidebar() {
@@ -170,14 +178,12 @@ export const PageWrapper: FC<PageWrapperProps> = ({ children, logout, isAuthenti
 
   if (currentView === 'chat') {
     return (
-      <Suspense fallback={<ViewLoadingFallback />}>
-        <ChatView
-          onBack={() => setCurrentView('todos')}
-          onDock={chatNav.handleDockChat}
-          onLogout={logout}
-          onProfile={() => setCurrentView('profile')}
-        />
-      </Suspense>
+      <ChatPageSlot
+        onBack={() => setCurrentView('todos')}
+        onDock={chatNav.handleDockChat}
+        onLogout={logout}
+        onProfile={() => setCurrentView('profile')}
+      />
     );
   }
 

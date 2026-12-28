@@ -12,10 +12,9 @@ import {
 
 import type { AssistantSidebarState } from '../hooks/use_assistant_sidebar';
 import { mountAuditSidebar } from '../ordito/views/audit/audit_sidebar';
+import { mountChatSidebar } from '../ordito/views/chat/mount_chat_sidebar';
 import { SearchPopover } from './search_popover';
 
-// Lazy load ChatSidebar - it's heavy due to @assistant-ui dependencies
-const ChatSidebar = lazy(() => import('./chat').then((m) => ({ default: m.ChatSidebar })));
 const AssistantSidebar = lazy(() =>
   import('./assistant/assistant_sidebar').then((m) => ({ default: m.AssistantSidebar })),
 );
@@ -177,6 +176,41 @@ const AuditSidebarSlot: FC = () => {
   return <div className="contents" data-testid="audit-sidebar-slot" ref={slotRef} />;
 };
 
+/** Props for the chat sidebar slot bridge. */
+interface ChatSidebarSlotProps {
+  isOpen: boolean;
+  selectedSessionId: string | null;
+  onClose: () => void;
+  onExpand: () => void;
+  onSelectSession: (sessionId: string) => void;
+}
+
+/** Host bridge: mounts the ordito chat sidebar while the dock is open. */
+const ChatSidebarSlot: FC<ChatSidebarSlotProps> = ({
+  isOpen,
+  selectedSessionId,
+  onClose,
+  onExpand,
+  onSelectSession,
+}) => {
+  const slotRef = useRef<HTMLDivElement>(null);
+  const handlers = useRef({ selectedSessionId, onClose, onExpand, onSelectSession });
+  handlers.current = { selectedSessionId, onClose, onExpand, onSelectSession };
+
+  useEffect(() => {
+    const slot = slotRef.current;
+    if (slot === null || !isOpen) return undefined;
+    return mountChatSidebar(slot, {
+      initialSessionId: handlers.current.selectedSessionId,
+      onSelectSession: (id) => handlers.current.onSelectSession(id),
+      onClose: () => handlers.current.onClose(),
+      onExpand: () => handlers.current.onExpand(),
+    });
+  }, [isOpen]);
+
+  return <div className="contents" data-testid="chat-sidebar-slot" ref={slotRef} />;
+};
+
 /** Main content area with header and children */
 const MainContent: FC<{
   children: ReactNode;
@@ -211,15 +245,13 @@ const TodoSidebars: FC<TodoSidebarsProps> = ({
       </Suspense>
     )}
     {isAuthenticated && (
-      <Suspense fallback={null}>
-        <ChatSidebar
-          isOpen={chatSidebar.isOpen}
-          onClose={chatSidebar.close}
-          onExpand={onExpandChat}
-          onSelectSession={chatSidebar.setSession}
-          selectedSessionId={chatSidebar.selectedSessionId}
-        />
-      </Suspense>
+      <ChatSidebarSlot
+        isOpen={chatSidebar.isOpen}
+        onClose={chatSidebar.close}
+        onExpand={onExpandChat}
+        onSelectSession={chatSidebar.setSession}
+        selectedSessionId={chatSidebar.selectedSessionId}
+      />
     )}
   </>
 );

@@ -11,7 +11,12 @@ vi.mock('../ordito/views/audit/audit_sidebar', () => ({
 }));
 vi.mock('./health_indicator_popover', () => ({ HealthIndicatorPopover: () => null }));
 vi.mock('./search_popover', () => ({ SearchPopover: () => null }));
-vi.mock('./chat', () => ({ ChatSidebar: () => null }));
+vi.mock('../ordito/views/chat/mount_chat_sidebar', () => ({
+  mountChatSidebar: (slot: HTMLElement) => {
+    slot.textContent = 'Chat sidebar';
+    return () => undefined;
+  },
+}));
 vi.mock('./assistant/assistant_sidebar', () => ({
   AssistantSidebar: () => {
     fixture.assistant();
@@ -57,10 +62,15 @@ describe('main app assistant sidebar integration', () => {
     expect(options.onShowChat).not.toHaveBeenCalled();
     expect(options.activitySidebar.toggle).not.toHaveBeenCalled();
     view.rerender(
-      <TodosView {...options} assistantSidebar={{ ...options.assistantSidebar, isOpen: true }} />,
+      <TodosView
+        {...options}
+        assistantSidebar={{ ...options.assistantSidebar, isOpen: true }}
+        chatSidebar={{ ...options.chatSidebar, isOpen: true }}
+      />,
     );
     expect(await screen.findByText('Shared assistant panel')).toBeTruthy();
     expect(screen.getByText('Activity sidebar')).toBeTruthy();
+    expect(await screen.findByText('Chat sidebar')).toBeTruthy();
     expect(screen.getByText('Todos stay mounted')).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Hide assistant' }).getAttribute('aria-expanded'),
