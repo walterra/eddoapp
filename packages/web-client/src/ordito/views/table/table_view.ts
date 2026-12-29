@@ -26,6 +26,7 @@ import {
 
 import type { Todo } from '@eddo/core-shared';
 
+import { ensureObStyles } from '../ob_styles';
 import { bulkToolbar, selectionCell } from './selection_bar';
 import { renderCell, type RowRenderingContext } from './table_cells';
 import type { GridRow } from './table_columns';
@@ -287,6 +288,7 @@ export interface MountTodoTableOptions {
  * @return teardown disposing template, popovers and scroll wiring
  */
 export function mountTodoTable(el: Element, options: MountTodoTableOptions): () => void {
+  ensureObStyles();
   const scroll = createScrollViewport();
   const attachScroll: TemplateRef<HTMLElement> = (element) =>
     element === null ? undefined : scroll.attach(element);

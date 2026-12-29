@@ -21,6 +21,7 @@ import {
   type TemplateResult,
 } from '@orditojs/core';
 
+import { ensureObStyles } from '../ob_styles';
 import type { TodoFormPopoverHandle, TodoFormPopoverOptions } from '../todo_form/todo_form_popover';
 import { addTodoTrigger } from './add_todo_trigger';
 import { contextFilter, tagFilter } from './chip_filters';
@@ -102,6 +103,7 @@ function startFilterBar(state: FilterBarState): void {
  *   pending preference writes
  */
 export function mountFilterBar(container: Element, deps: FilterBarDeps = {}): () => void {
+  ensureObStyles();
   const state = deps.state ?? filterBar;
   const scope = effectScope();
   let disposeTemplate: (() => void) | undefined;

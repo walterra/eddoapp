@@ -10,10 +10,8 @@
  * failures roll back and surface in the error banner. The changes bridge
  * revalidates every cached resource on server events.
  *
- * The view carries its own semantic `ob-*` classes and ships no
- * stylesheet: the `ob-*` rules still need a home in the app's CSS, so the
- * board renders unstyled until they are added — a missing `ob-*` rule is
- * not a rendering bug in this module.
+ * The view carries its own semantic `ob-*` classes, styled by the
+ * `ob_styles.ts` stylesheet that `mount` injects alongside the markup.
  */
 
 import {
@@ -31,6 +29,7 @@ import { ClockIcon } from '@orditojs/icons';
 import { type Todo } from '@eddo/core-shared';
 
 import { startChangesBridge, type ChangesBridge } from '../../changes_bridge';
+import { ensureObStyles } from '../ob_styles';
 import { type BoardEntry, type MergedColumn, type MergedDateGroup } from './board_activity_merge';
 import { todoCard } from './board_card';
 import { subtaskCountsResource, type SubtaskCount } from './board_children';
@@ -218,6 +217,7 @@ function watchSubtaskCounts(state: BoardState): void {
  * @return dispose function tearing down the template, bindings, scope, bridge
  */
 export function mount(boardContainer: HTMLElement, options: BoardViewOptions = {}): () => void {
+  ensureObStyles();
   const scope = effectScope();
   let state: BoardState | undefined;
   let disposeTemplate: (() => void) | undefined;
