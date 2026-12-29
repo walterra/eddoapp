@@ -101,6 +101,13 @@ export function openTodoFormPopover(options: TodoFormPopoverOptions): TodoFormPo
     onDismiss: close,
   });
 
+  // The kit's overlay wrapper is position:fixed with z-index auto, so the
+  // app's sticky table header (z-index 5) paints over it. Raise the wrapper
+  // to the kit's dropdown layer (--oc-z-dropdown: 1010); the class option
+  // lands on the inner .oc-todo-popover, which the wrapper's fixed stacking
+  // context already contains.
+  (overlay.element as HTMLElement).style.zIndex = 'var(--oc-z-dropdown, 1010)';
+
   return {
     close,
     get open(): boolean {
