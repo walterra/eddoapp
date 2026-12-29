@@ -18,6 +18,7 @@ import {
 } from '@orditojs/core';
 
 import { ensureChatMountStyles } from './chat_mount_styles';
+import { createInstantNewSession } from './chat_new_session';
 import { createSessionArea, type SessionArea } from './chat_session_area';
 import { createChatSidebarView } from './chat_sidebar_view';
 
@@ -101,8 +102,14 @@ export function mountChatPage(slot: HTMLElement, options: ChatPageMountOptions):
   scope.run(() => {
     const area: SessionArea = createSessionArea({
       initialSessionId: options.initialSessionId ?? getLastSessionId(),
+      // Instant-create flow (React opens a NewSessionDialog instead).
+      onNewSession: createInstantNewSession((id) => area.selected.set(id)),
     });
-    const sidebar = createChatSidebarView({ onSelect: (id) => area.selected.set(id) });
+    const sidebar = createChatSidebarView({
+      onSelect: (id) => area.selected.set(id),
+      selected: area.selected,
+      emptyMessage: 'No chat sessions yet',
+    });
     // Persist the selection across page opens (React ChatPage parity).
     effect(() => {
       const id = area.selected();
