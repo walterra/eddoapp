@@ -67,6 +67,7 @@ export function statusFilter(
     label,
     panel: optionRow(STATUS_OPTIONS, selected, (value) => onSelect(value as CompletionStatus)),
     active: computed(() => selected() !== 'all'),
+    autoCloseSelector: '.ob-filter__option',
   });
 }
 
@@ -80,5 +81,6 @@ export function timeTrackingFilter(
     label,
     panel: optionRow(TRACKING_OPTIONS, selected, (value) => onSelect(value as TimeTrackingStatus)),
     active: computed(() => selected() !== 'all'),
+    autoCloseSelector: '.ob-filter__option',
   });
 }

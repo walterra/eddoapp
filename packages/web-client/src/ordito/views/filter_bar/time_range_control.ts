@@ -87,10 +87,14 @@ export function timeRangeFilter(
         </button>`,
     )}
   </div>`;
+  // Single choices close the panel on selection (React parity); the "custom
+  // range" option stays open so its date inputs are reachable, and applying
+  // custom bounds closes it.
   return filterDropdown({
     label,
     panel: html`${options}
     ${customBoundsControls(selected, (start, end) => onApplyCustom(start, end))}`,
     active: computed(() => selected().type !== 'current-week'),
+    autoCloseSelector: ".ob-filter__option:not([data-value='custom']), .ob-filter__custom-apply",
   });
 }

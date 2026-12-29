@@ -12,7 +12,16 @@
  * from anywhere inside (or outside) the panel.
  */
 
-import { computed, html, signal, type Computed, type TemplateResult } from '@orditojs/core';
+import {
+  computed,
+  effect,
+  effectScope,
+  html,
+  signal,
+  type Computed,
+  type Signal,
+  type TemplateResult,
+} from '@orditojs/core';
 
 /** Options for {@link filterDropdown}. */
 export interface FilterDropdownOptions {
@@ -24,6 +33,74 @@ export interface FilterDropdownOptions {
   readonly panel: TemplateResult;
   /** Reactive "filter is active" styling flag. */
   readonly active?: Computed<boolean>;
+  /**
+   * CSS selector whose clicked descendants close the dropdown (React
+   * parity: single-choice filters close on selection; multi-choice chip
+   * and column panels stay open).
+   */
+  readonly autoCloseSelector?: string;
+}
+
+/** The click-away backdrop lifecycle bound to an open signal. */
+interface BackdropController {
+  /** Removes the backdrop immediately (dispose path). */
+  hide(): void;
+  /** Stops the effect scope driving the backdrop (dispose path). */
+  dispose(): void;
+}
+
+/**
+ * Adds the click-away backdrop only while `open` is true and removes it on
+ * close, on {@link BackdropController.hide}, and on scope teardown: an
+ * imperative lifecycle keeps a stray backdrop (which would block clicks with
+ * its fixed full-viewport layer) from lingering in the DOM.
+ *
+ * @param open reactive open flag of the owning dropdown
+ * @param close callback fired on a backdrop click
+ * @return the backdrop controller
+ */
+function createBackdropController(open: Signal<boolean>, close: () => void): BackdropController {
+  let backdrop: HTMLDivElement | undefined;
+  const scope = effectScope();
+  scope.run(() => {
+    effect(() => {
+      if (!open()) {
+        backdrop?.remove();
+        backdrop = undefined;
+        return;
+      }
+      if (backdrop !== undefined) return;
+      backdrop = document.createElement('div');
+      backdrop.className = 'ob-filter__backdrop';
+      backdrop.addEventListener('click', close);
+      document.body.append(backdrop);
+    });
+  });
+  return {
+    hide: (): void => {
+      backdrop?.remove();
+      backdrop = undefined;
+    },
+    dispose: (): void => scope.dispose(),
+  };
+}
+
+/**
+ * Builds the auto-close panel click handler for single-choice dropdowns.
+ *
+ * @param selector CSS selector whose clicked descendants close the dropdown
+ * @param close callback closing the dropdown
+ * @return the panel click handler (undefined without a selector)
+ */
+function createPanelClickHandler(
+  selector: string | undefined,
+  close: () => void,
+): ((event: Event) => void) | undefined {
+  if (selector === undefined) return undefined;
+  return (event: Event): void => {
+    const target = event.target as Element | null;
+    if (target !== null && target.closest(selector) !== null) close();
+  };
 }
 
 /**
@@ -35,7 +112,11 @@ export interface FilterDropdownOptions {
 export function filterDropdown(options: FilterDropdownOptions): TemplateResult {
   const open = signal(false);
   const panelHidden = computed(() => !open());
-  const close = (): void => open.set(false);
+  const close = (): void => {
+    open.set(false);
+  };
+  const backdrop = createBackdropController(open, close);
+  const onPanelClick = createPanelClickHandler(options.autoCloseSelector, close);
   const rootClass = computed(() =>
     options.active?.() ? 'ob-filter ob-filter--active' : 'ob-filter',
   );
@@ -65,13 +146,16 @@ export function filterDropdown(options: FilterDropdownOptions): TemplateResult {
     >
       <span>${options.label}</span>${badge}
     </button>
-    <div class="ob-filter__backdrop" hidden=${panelHidden} onclick=${close}></div>
-    <div class="ob-filter__panel" hidden=${panelHidden}>${options.panel}</div>
+    <div class="ob-filter__panel" hidden=${panelHidden} onclick=${onPanelClick}>
+      ${options.panel}
+    </div>
   </div>`;
   return {
     fragment: template.fragment,
     dispose: (): void => {
       document.removeEventListener('keydown', onKeyDown);
+      backdrop.hide();
+      backdrop.dispose();
       template.dispose();
     },
   };
