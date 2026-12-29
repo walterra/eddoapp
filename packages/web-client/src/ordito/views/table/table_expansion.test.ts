@@ -6,6 +6,7 @@ import { settle, waitFor } from '@orditojs/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Todo } from '@eddo/core-shared';
+import type { GridRow } from '@orditojs/core';
 
 import { todoToRow } from './table_columns';
 import {
@@ -61,6 +62,8 @@ function rowItem(id: string): TableRowItem {
   return { kind: 'row', row: todoToRow(makeTodo(id)) };
 }
 
+const rowIdFromField = (row: GridRow): string => String(row['id']);
+
 beforeEach(() => {
   vi.stubGlobal('localStorage', localStorageMock);
 });
@@ -111,7 +114,7 @@ describe('expandRenderItems', () => {
     const items: readonly RenderItem[] = [rowItem('a'), rowItem('b')];
     const children = new Map([['a', [makeTodo('c1', { parentId: 'a' })]]]);
 
-    const expanded = expandRenderItems(items, children, new Set(['a']));
+    const expanded = expandRenderItems(items, children, new Set(['a']), rowIdFromField);
 
     expect(expanded.map((item) => describeItem(item))).toEqual(['row:a', 'child:c1@1', 'row:b']);
   });
@@ -120,7 +123,7 @@ describe('expandRenderItems', () => {
     const items: readonly RenderItem[] = [rowItem('a')];
     const children = new Map([['a', [makeTodo('c1', { parentId: 'a' })]]]);
 
-    expect(expandRenderItems(items, children, new Set())).toEqual(items);
+    expect(expandRenderItems(items, children, new Set(), rowIdFromField)).toEqual(items);
   });
 
   it('recurses into expanded children up to MAX_CHILD_DEPTH', () => {
@@ -134,13 +137,27 @@ describe('expandRenderItems', () => {
       parent = kid._id;
     }
 
-    const expanded = expandRenderItems([rowItem('root')], children, allExpanded);
+    const expanded = expandRenderItems([rowItem('root')], children, allExpanded, rowIdFromField);
     const childDepths = expanded
       .filter((item) => item.kind === 'child')
       .map((item) => (item as { depth: number }).depth);
 
     expect(childDepths.length).toBe(MAX_CHILD_DEPTH);
     expect(childDepths[childDepths.length - 1]).toBe(MAX_CHILD_DEPTH);
+  });
+
+  it('resolves parent ids through the resolver when the row lacks the id field', () => {
+    const projected: TableRowItem = {
+      kind: 'row',
+      row: { title: 'beta', $rowId: 0 },
+    };
+    const children = new Map([['a', [makeTodo('c1', { parentId: 'a' })]]]);
+
+    const expanded = expandRenderItems([projected], children, new Set(['a']), (row) =>
+      String(row['title'] === 'beta' ? 'a' : row['$rowId']),
+    );
+
+    expect(expanded.map((item) => describeItem(item))).toEqual(['row:undefined', 'child:c1@1']);
   });
 });
 

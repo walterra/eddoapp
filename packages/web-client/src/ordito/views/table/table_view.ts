@@ -14,6 +14,7 @@
 
 import {
   computed,
+  DEFAULT_ROW_ID_COLUMN,
   errorBoundary,
   html,
   mount,
@@ -163,6 +164,23 @@ function renderGroupHeader(item: GroupHeaderItem): TemplateResult {
   </div>`;
 }
 
+/**
+ * Resolves the todo id behind one projected grid row.
+ *
+ * Grid rows are projected: a hidden column's field is absent, so the id
+ * column cannot be read from the row. The source todo resolves by the
+ * always-present `$rowId` index, with the row id keeping uniqueness as
+ * fallback while the controller data is stale.
+ *
+ * @param controller the table controller
+ * @param row the projected grid row
+ * @return the todo id, or a `row:<rowId>` fallback key
+ */
+function rowTodoId(controller: TodoTableController, row: GridRow): string {
+  const rowId = Number(row[DEFAULT_ROW_ID_COLUMN]);
+  return controller.todoAt(rowId)?._id ?? `row:${rowId}`;
+}
+
 /** Builds one virtualized todo row from a grid row. */
 function renderRow(
   controller: TodoTableController,
@@ -170,7 +188,7 @@ function renderRow(
   context: RowRenderingContext,
 ): TemplateResult {
   const cells = TABLE_COLUMNS.map((column) => renderCell(controller, column, row, context));
-  return html`<div class="table-row" role="row" data-todo-id="${String(row['id'])}">
+  return html`<div class="table-row" role="row" data-todo-id="${rowTodoId(controller, row)}">
     ${selectionCell(controller, row)}${cells}
   </div>`;
 }
@@ -207,11 +225,20 @@ function renderItem(
     : renderChildRow(controller, item, context);
 }
 
-/** Key of one grouped render item for virtualKeyed. */
-function itemKey(item: RenderItem): string {
+/**
+ * Key of one grouped render item for virtualKeyed.
+ *
+ * Row keys resolve through the controller (projected rows may lack the id
+ * column), so keys stay unique and stable under column visibility changes.
+ *
+ * @param controller the table controller
+ * @param item the grouped render item
+ * @return the stable item key
+ */
+function itemKey(controller: TodoTableController, item: RenderItem): string {
   if (item.kind === 'group') return `group:${item.context}`;
   if (item.kind === 'child') return `child:${item.todo._id}`;
-  return String(item.row['id']);
+  return rowTodoId(controller, item.row);
 }
 
 /** Derives the status line text from resource status and row count. */
@@ -242,7 +269,7 @@ export function todoTableView(options: TableViewOptions): TemplateResult {
   const items = virtualKeyed(
     controller.grouped,
     {
-      key: itemKey,
+      key: (item: RenderItem) => itemKey(controller, item),
       viewport: options.viewport,
       ...(options.overscan !== undefined ? { overscan: options.overscan } : {}),
     },

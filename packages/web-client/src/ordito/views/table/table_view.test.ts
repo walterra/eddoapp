@@ -30,6 +30,10 @@ function makeTodo(id: string, title: string): Todo {
 
 const TODOS = [makeTodo('a', 'beta'), makeTodo('b', 'alpha'), makeTodo('c', 'gamma')];
 
+const MANY_TODOS = Array.from({ length: 40 }, (_, i) =>
+  makeTodo(`2026-12-01T10:${String(i).padStart(2, '0')}:00.000Z`, `Seed todo ${i}`),
+);
+
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -332,6 +336,66 @@ describe('todoTableView', () => {
     expect(container.querySelector('.table-toolbar')?.className).not.toContain(
       'table-toolbar-hidden',
     );
+    dispose();
+  });
+
+  it('keeps rows rendering with unique keys when the id column is hidden', async () => {
+    const { container, dispose } = await mountView(MANY_TODOS);
+    await waitFor(() => container.querySelectorAll('.table-row').length > 0);
+
+    controller!.setColumnVisible('id', false);
+    await settle();
+
+    expect(container.querySelector('.table-error')).toBeNull();
+    const rows = [...container.querySelectorAll('.table-row')];
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      expect(row.getAttribute('data-todo-id')).toMatch(/^2026-12-01T10:/);
+    }
+    dispose();
+  });
+
+  it('keeps rows rendering when several read columns are hidden', async () => {
+    const { container, dispose } = await mountView(MANY_TODOS);
+    await waitFor(() => container.querySelectorAll('.table-row').length > 0);
+
+    controller!.setColumnVisible('id', false);
+    controller!.setColumnVisible('title', false);
+    controller!.setColumnVisible('tags', false);
+    await settle();
+
+    expect(container.querySelector('.table-error')).toBeNull();
+    expect(container.querySelectorAll('.table-row').length).toBeGreaterThan(0);
+    dispose();
+  });
+
+  it('expands a subtask row while the id column is hidden', async () => {
+    const parent = makeTodo('a', 'beta');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (String(url).includes('/api/todos/children')) {
+          return jsonResponse({ todos: [{ ...makeTodo('a1', 'child one'), parentId: 'a' }] });
+        }
+        return jsonResponse({ todos: [parent, makeTodo('b', 'alpha')] });
+      }),
+    );
+    controller = createTodoTableController('2026-12-21', '2026-12-28');
+    const { container, dispose } = render(() =>
+      todoTableView({ controller: controller!, viewport: makeViewport() }),
+    );
+    await waitFor(() => container.querySelectorAll('.table-row').length === 2);
+    controller!.setColumnVisible('id', false);
+    await settle();
+    await waitFor(() => container.querySelector('.table-expand') !== null);
+
+    const toggle = container.querySelector<HTMLElement>(
+      '.table-row[data-todo-id="a"] .table-expand',
+    )!;
+    await userEvent.click(toggle);
+
+    expect(container.querySelector('.table-error')).toBeNull();
+    await waitFor(() => container.querySelector('.table-row--child[data-todo-id="a1"]') !== null);
     dispose();
   });
 

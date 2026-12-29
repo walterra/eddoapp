@@ -13,7 +13,7 @@
  * flattening into the grid grouping.
  */
 
-import { signal, type Signal } from '@orditojs/core';
+import { signal, type GridRow, type Signal } from '@orditojs/core';
 
 import type { Todo } from '@eddo/core-shared';
 
@@ -91,18 +91,23 @@ function childItems(
 /**
  * Flattens grouped render items, splicing expanded rows' children below them.
  *
+ * Projected rows may lack the id column, so the parent todo id resolves
+ * through the injected resolver (source todos) instead of the row.
+ *
  * @param items grouped render items (headers and rows)
  * @param childrenByParent fetched children keyed by parent id
  * @param expanded expanded todo ids
+ * @param resolveTodoId resolves the todo id behind one projected grid row
  * @return render items with expanded children spliced in, depth-capped
  */
 export function expandRenderItems(
   items: readonly RenderItem[],
   childrenByParent: ReadonlyMap<string, readonly Todo[]>,
   expanded: ReadonlySet<string>,
+  resolveTodoId: (row: GridRow) => string,
 ): readonly RenderItem[] {
   return items.flatMap((item) => {
     if (item.kind !== 'row') return [item];
-    return [item, ...childItems(String(item.row['id']), 0, childrenByParent, expanded)];
+    return [item, ...childItems(resolveTodoId(item.row), 0, childrenByParent, expanded)];
   });
 }

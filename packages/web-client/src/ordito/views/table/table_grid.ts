@@ -201,6 +201,21 @@ function pageRenderItems(grid: GroupedTodoGrid): readonly RenderItem[] {
 }
 
 /**
+ * Resolves the todo id behind one projected grid row.
+ *
+ * Projected rows drop hidden columns, so the always-present `$rowId` index
+ * resolves the source todo; the row id keeps keys unique while data is stale.
+ *
+ * @param todos the source todos in row order
+ * @param row the projected grid row
+ * @return the todo id, or a `row:<rowId>` fallback key
+ */
+function rowTodoId(todos: readonly Todo[], row: GridRow): string {
+  const rowId = Number(row[DEFAULT_ROW_ID_COLUMN]);
+  return todos[rowId]?._id ?? `row:${rowId}`;
+}
+
+/**
  * Builds the context-grouped render source over the paginated window.
  * Expansion is a row-level injection around the native grouped items:
  * expanded rows' children splice in below them (table_expansion.ts).
@@ -209,9 +224,15 @@ function pageRenderItems(grid: GroupedTodoGrid): readonly RenderItem[] {
 function createGroupedSource(
   grid: Signal<GroupedTodoGrid>,
   expansion: RowExpansion,
+  resolveTodoId: (row: GridRow) => string,
 ): WindowedSource<RenderItem> {
   const items = (): readonly RenderItem[] =>
-    expandRenderItems(pageRenderItems(grid()), expansion.childrenByParent(), expansion.expanded());
+    expandRenderItems(
+      pageRenderItems(grid()),
+      expansion.childrenByParent(),
+      expansion.expanded(),
+      resolveTodoId,
+    );
   return {
     count: (): number => items().length,
     slice: (sliceStart: number, sliceEnd: number): readonly RenderItem[] =>
@@ -347,7 +368,9 @@ export function createTodoTableController(start: string, end: string): TodoTable
 
   const columns = createColumnApi(state);
   const windowed = createWindowedSource(state.grid);
-  const grouped = createGroupedSource(state.grid, state.expansion);
+  const grouped = createGroupedSource(state.grid, state.expansion, (row) =>
+    rowTodoId(state.todos.peek(), row),
+  );
 
   return {
     grid: state.grid,
