@@ -22,7 +22,6 @@ import type { Todo } from '@eddo/core-shared';
 
 import type { SubtaskCount } from './children';
 import { childTodosResource } from './children';
-import { formatTags } from './table_columns';
 
 /** Surface the subtasks cell reads from the controller. */
 export interface SubtaskCountsSurface {
@@ -108,6 +107,8 @@ export function tagsPopoverContent(todo: Todo): TemplateResult {
 /**
  * Subtasks cell: count trigger opening the children popover.
  *
+ * Todos without children show a muted '-' (React subtasks column parity).
+ *
  * @param surface controller surface exposing subtask counts
  * @param todo the parent todo
  * @return a cell template
@@ -116,7 +117,7 @@ export function subtasksCell(surface: SubtaskCountsSurface, todo: Todo): Templat
   const open = signal(false);
   const label = computed(() => {
     const count = surface.subtaskCounts().get(todo._id);
-    return count === undefined ? '-' : `${count.completed}/${count.total}`;
+    return count === undefined || count.total === 0 ? '-' : `${count.completed}/${count.total}`;
   });
   return popover({
     open,
@@ -129,24 +130,51 @@ export function subtasksCell(surface: SubtaskCountsSurface, todo: Todo): Templat
   });
 }
 
+/** Tag chips shown before the +N overflow chip (React TagDisplay maxTags). */
+const TAGS_SHOWN = 3;
+
 /**
- * Tags cell: tag text trigger opening the tags popover.
+ * Renders the compact tag pills inside the tags trigger.
  *
- * Untagged todos render the 'Add tags...' placeholder, mirroring the
- * React TagsPopover trigger.
+ * Mirrors components/tag_display.tsx at size 'xs' with maxTags 3: pills
+ * wrap inside the cell and a '+N' chip carries the remainder.
+ *
+ * @param tags the todo's tags
+ * @return a template of pill chips
+ */
+function tagChips(tags: readonly string[]): TemplateResult {
+  const shown = tags.slice(0, TAGS_SHOWN);
+  const remaining = tags.length - shown.length;
+  return html`<span class="table-tag-chips">
+    ${shown.map((tag) => html`<span class="table-tag-chip">${tag}</span>`)}
+    ${
+      remaining > 0
+        ? html`<span class="table-tag-chip table-tag-chip--more">+${remaining}</span>`
+        : ''
+    }
+  </span>`;
+}
+
+/**
+ * Tags cell: compact chip trigger opening the tags popover.
+ *
+ * Untagged todos render the muted 'Add tags...' placeholder, mirroring
+ * the React TagsPopover trigger.
  *
  * @param todo the todo whose tags are shown
  * @return a cell template
  */
 export function tagsCell(todo: Todo): TemplateResult {
   const open = signal(false);
+  const empty = todo.tags.length === 0;
+  const triggerClass = empty ? 'cell-tags cell-tags--empty table-cell' : 'cell-tags table-cell';
   return popover({
     open,
     onClose: () => open.set(false),
-    label: formatTags(todo.tags) || 'Add tags...',
+    label: (empty ? 'Add tags...' : tagChips(todo.tags)) as unknown as string,
     content: () => tagsPopoverContent(todo),
     placement: 'bottom-start',
     class: 'table-popover',
-    triggerClass: 'cell-tags table-cell',
+    triggerClass,
   });
 }

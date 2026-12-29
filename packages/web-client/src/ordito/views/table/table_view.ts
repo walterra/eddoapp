@@ -37,6 +37,7 @@ import type { TodoTableController } from './table_grid';
 import type { ChildRowItem, GroupHeaderItem, RenderItem } from './table_grouping';
 import { tablePagination } from './table_pagination';
 import { columnSettingsButton } from './table_settings';
+import { ensureTableStyles } from './table_styles';
 
 /** No-op ref binding for views without a scroll-wiring callback. */
 const noopRef: TemplateRef<HTMLElement> = () => undefined;
@@ -343,6 +344,7 @@ export interface MountTodoTableOptions {
  */
 export function mountTodoTable(el: Element, options: MountTodoTableOptions): () => void {
   ensureObStyles();
+  ensureTableStyles();
   const bridge: ChangesBridge | undefined =
     options.live === false ? undefined : startChangesBridge();
   const scroll = createScrollViewport();

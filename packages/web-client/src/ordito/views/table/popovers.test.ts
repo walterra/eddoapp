@@ -115,6 +115,29 @@ describe('tagsCell', () => {
     result = render(() => html`${tagsPopoverContent(makeTodo({ tags: [] }))}`);
     expect(result.container.textContent).toContain('No tags.');
   });
+
+  it('renders one chip per tag inside the trigger', () => {
+    result = render(() => html`${tagsCell(makeTodo())}`);
+    const chips = [...result.container.querySelectorAll('.table-tag-chip')];
+    expect(chips).toHaveLength(2);
+    expect(chips.map((chip) => chip.textContent)).toEqual(['urgent', 'gtd:next']);
+    expect(result.container.querySelector('.table-tag-chip--more')).toBeNull();
+  });
+
+  it('shows three chips plus a +N overflow chip for many tags', () => {
+    const tags = ['a', 'b', 'c', 'd', 'e'];
+    result = render(() => html`${tagsCell(makeTodo({ tags }))}`);
+    const chips = [...result.container.querySelectorAll('.table-tag-chip')];
+    expect(chips).toHaveLength(4);
+    expect(result.container.querySelector('.table-tag-chip--more')?.textContent).toBe('+2');
+  });
+
+  it('marks the tagless trigger with the placeholder class', () => {
+    result = render(() => html`${tagsCell(makeTodo({ tags: [] }))}`);
+    const trigger = result.container.querySelector<HTMLElement>('.cell-tags')!;
+    expect(trigger.classList.contains('cell-tags--empty')).toBe(true);
+    expect(trigger.textContent).toContain('Add tags...');
+  });
 });
 
 describe('subtasksCell', () => {
@@ -172,6 +195,12 @@ describe('subtasksCell', () => {
 
     expect(result.container.textContent).toContain('child one');
     expect(result.container.textContent).toContain('child two');
+  });
+
+  it('shows a dash when the count is zero of zero', () => {
+    const surface = countsSurface(new Map([['todo-1', { total: 0, completed: 0 }]]));
+    result = render(() => html`${subtasksCell(surface, makeTodo())}`);
+    expect(result.container.querySelector('.cell-subtasks')?.textContent?.trim()).toBe('-');
   });
 
   it('shows an empty note when the todo has no children', async () => {
