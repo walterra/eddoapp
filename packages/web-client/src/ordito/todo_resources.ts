@@ -191,12 +191,24 @@ export function removeTodoFromCachedTodos(ctx: OptimisticWriter, todoId: string)
   ctx.update<string[]>(activeIdsKey(), (previous) => previous?.filter((id) => id !== todoId));
 }
 
-/** Sends a full todo body to the update endpoint. */
+/**
+ * Sends a todo body to the update endpoint, stripping server-managed fields.
+ *
+ * The closed API schema (web-api todos_schemas) rejects `_`-prefixed fields;
+ * the URL carries the id and the server revision always wins (React parity:
+ * api/http.ts updateTodo).
+ *
+ * @param todo todo document with updated fields
+ * @return the saved todo from the server
+ */
 async function putTodo(todo: Todo): Promise<Todo> {
+  const { _id, _rev, ...fields } = todo;
+  void _id;
+  void _rev;
   return apiRequest<Todo>(`/api/todos/${encodeURIComponent(todo._id)}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(todo),
+    body: JSON.stringify(fields),
   });
 }
 

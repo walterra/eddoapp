@@ -186,6 +186,40 @@ describe('mutations', () => {
     );
   });
 
+  it('strips server-managed fields from every todo PUT body', async () => {
+    const todo = makeTodo('a');
+    const bodies: unknown[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'PUT') bodies.push(JSON.parse(String(init.body)));
+        return jsonResponse({ ...todo, title: 'new title', completed: '2026-12-28T10:00:00Z' });
+      }),
+    );
+
+    await updateTodoMutation().run({ ...todo, title: 'new title' });
+    await toggleCompletedMutation().run({ todo });
+
+    expect(bodies).toHaveLength(2);
+    for (const body of bodies) {
+      expect(Object.keys(body as Record<string, unknown>)).not.toContain('_id');
+      expect(Object.keys(body as Record<string, unknown>)).not.toContain('_rev');
+    }
+    expect(bodies[0]).toEqual({
+      active: {},
+      completed: null,
+      context: 'work',
+      description: '',
+      due: '2026-12-28',
+      link: null,
+      repeat: null,
+      tags: [],
+      title: 'new title',
+      version: 'alpha4',
+    });
+    expect((bodies[1] as { completed: string | null }).completed).not.toBeNull();
+  });
+
   it('optimistically removes a deleted todo', async () => {
     const todo = makeTodo('a');
     vi.stubGlobal(
