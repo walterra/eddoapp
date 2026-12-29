@@ -219,6 +219,14 @@ describe('todos layout', () => {
     expect(labels).toContain('Logout');
   });
 
+  it('renders the header icons as SVGs', async () => {
+    await mountShell();
+    const searchButton = root.querySelector('button[aria-label="Search todos"]');
+    expect(searchButton?.querySelector('svg')).not.toBeNull();
+    const assistantButton = root.querySelector('button[aria-label="Show assistant"]');
+    expect(assistantButton?.querySelector('svg')).not.toBeNull();
+  });
+
   it('toggles the chat dock from the header toggle', async () => {
     await mountShell();
     const chatButton = root.querySelector('button[aria-label="Show chat"]');

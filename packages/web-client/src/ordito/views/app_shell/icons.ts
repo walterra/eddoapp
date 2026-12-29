@@ -43,6 +43,7 @@ export function iconTemplate(name: IconName, className = 'h-5 w-5'): TemplateRes
     `<path stroke-linecap="round" stroke-linejoin="round" d="${ICON_PATHS[name]}"></path></svg>`;
   const first = template.content.firstElementChild;
   if (first === null) throw new Error(`app-shell: icon "${name}" failed to parse`);
-  template.content.replaceChildren();
-  return { fragment: template.content, dispose: (): void => undefined };
+  const fragment = document.createDocumentFragment();
+  fragment.append(first);
+  return { fragment, dispose: (): void => undefined };
 }
