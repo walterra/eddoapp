@@ -137,4 +137,46 @@ describe('flyout mount', () => {
     mounted.pop()?.();
     expect(drawer()).toBeNull();
   });
+
+  it('renders the unsaved-changes dialog with its actions on every open', async () => {
+    mountFlyout();
+
+    const editDirtyAndClose = async (): Promise<void> => {
+      (document.querySelector('[data-testid="flyout-mode-toggle"]') as HTMLButtonElement).click();
+      await settle();
+      const input = document.querySelector(
+        '[data-testid="flyout-edit-form"] input',
+      ) as HTMLInputElement;
+      input.value = 'changed';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await settle();
+      const close = document.querySelector(
+        '[data-testid="todo-flyout"] header button[aria-label="Close"]',
+      ) as HTMLButtonElement;
+      close.click();
+      await settle();
+    };
+
+    flyout.openTodo(makeTodo());
+    await settle();
+    await waitFor(() => expect(drawer()?.hasAttribute('hidden')).toBe(false));
+
+    for (let round = 0; round < 2; round += 1) {
+      await editDirtyAndClose();
+      const dialog = document.querySelector('[role="dialog"]');
+      expect(dialog).toBeTruthy();
+      expect(dialog?.textContent).toContain('You have unsaved changes');
+      const discard = [...(dialog?.querySelectorAll('button') ?? [])].find(
+        (btn) => btn.textContent?.trim() === 'Discard',
+      );
+      expect(discard).toBeTruthy();
+      (discard as HTMLButtonElement).click();
+      await settle();
+      expect(drawer()?.hasAttribute('hidden')).toBe(true);
+
+      flyout.openTodo(makeTodo());
+      await settle();
+      await waitFor(() => expect(drawer()?.hasAttribute('hidden')).toBe(false));
+    }
+  });
 });

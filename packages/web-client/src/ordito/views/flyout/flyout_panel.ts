@@ -34,7 +34,7 @@ import { openTodoFormPopover } from '../todo_form/todo_form_popover';
 import { attachmentsSection } from './flyout_attachments';
 import { flyoutAuditRef } from './flyout_audit_log';
 import { auditSection } from './flyout_audit_section';
-import { createFlyoutEditor, type FlyoutForm } from './flyout_form';
+import { createFlyoutEditor } from './flyout_form';
 import { flyout } from './flyout_state';
 import { todoViewFields } from './flyout_view_fields';
 
@@ -48,20 +48,20 @@ interface FlyoutGuards {
   toggle(): void;
   discard(): void;
   keepEditing(): void;
-  noteForm(form: FlyoutForm | undefined): void;
+  noteDirty(dirty: (() => boolean) | undefined): void;
 }
 
-/** Creates the dialog + guard state over a mutable current-form ref. */
+/** Creates the dialog + guard state over a mutable current-dirty ref. */
 function createGuards(): FlyoutGuards {
   const dialogOpen = signal<boolean>(false);
   const pending = signal<PendingAction>(null);
-  let currentForm: FlyoutForm | undefined;
+  let currentDirty: (() => boolean) | undefined;
 
   const apply = (action: Exclude<PendingAction, null>): void => {
     if (action === 'close') flyout.closeFlyout();
     else flyout.mode.set('view');
   };
-  const isDirty = (): boolean => currentForm?.dirty.peek() ?? false;
+  const isDirty = (): boolean => currentDirty?.() ?? false;
 
   return {
     dialogOpen,
@@ -91,19 +91,43 @@ function createGuards(): FlyoutGuards {
       dialogOpen.set(false);
       pending.set(null);
     },
-    noteForm: (form): void => {
-      currentForm = form;
+    noteDirty: (dirty): void => {
+      currentDirty = dirty;
     },
   };
 }
 
-/** The unsaved-changes dialog (kit modal over the guard state). */
+/** The unsaved-changes dialog body: message plus Keep Editing / Discard. */
+function unsavedDialogBody(guards: FlyoutGuards): TemplateResult {
+  return html`<div class="flex flex-col gap-3"
+    ><p class="text-sm text-neutral-600 dark:text-neutral-400"
+      >You have unsaved changes. Do you want to discard them?</p
+    >
+    <div class="flex justify-end gap-3"
+      ><button type="button" class="oc-btn" onclick=${guards.keepEditing}>Keep Editing</button
+      ><button type="button" class="oc-btn oc-btn--danger" onclick=${guards.discard}>
+        Discard</button
+      ></div
+    ></div>
+  </div>`;
+}
+
+/** The unsaved-changes dialog (kit modal over the guard state).
+ *
+ * The kit interpolates `children` into each opened dialog, but a lone
+ * TemplateResult's nodes MOVE into the first dialog and its fragment stays
+ * empty — later opens would render an empty body (the close-time disposal
+ * cascade finishes the job). Rebuild the body per open instead: a computed
+ * returning a FRESH array of fresh templates while the dialog is open
+ * renders through the list-binding path, which re-inserts the new nodes on
+ * every open and disposes the previous ones.
+ */
 function unsavedDialog(guards: FlyoutGuards): TemplateResult {
+  const body = computed<readonly TemplateResult[]>(() =>
+    guards.dialogOpen() ? [unsavedDialogBody(guards)] : [],
+  );
   return html`${modal({
-    children: html`<div class="flex justify-end gap-3">
-      <button type="button" class="oc-btn" onclick=${guards.keepEditing}>Keep Editing</button>
-      <button type="button" class="oc-btn oc-btn--danger" onclick=${guards.discard}>Discard</button>
-    </div>`,
+    children: body,
     onClose: guards.keepEditing,
     open: guards.dialogOpen,
     title: 'Unsaved Changes',
@@ -150,12 +174,12 @@ function viewSection(todo: Todo): TemplateResult {
 function editSection(todo: Todo, guards: FlyoutGuards): TemplateResult {
   const editor = createFlyoutEditor(todo, {
     onSaved: (): void => {
-      guards.noteForm(undefined);
+      guards.noteDirty(undefined);
       flyout.mode.set('view');
     },
     timeZone: filterBar.timeZone.peek(),
   });
-  guards.noteForm(editor.form);
+  guards.noteDirty(editor.isDirty);
   return html`<div class="flex h-full flex-col gap-4" data-testid="flyout-edit"
     >${editor.template}</div>
   </div>`;
@@ -176,7 +200,7 @@ function resetBody(lifecycle: BodyLifecycle, bodyEl: Element | null, guards: Fly
   lifecycle.bodyDispose = undefined;
   lifecycle.bodyScope = undefined;
   lifecycle.rebuildKey = '';
-  guards.noteForm(undefined);
+  guards.noteDirty(undefined);
 }
 
 /** Rebuilds the body when the open todo id or mode changes. */

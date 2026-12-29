@@ -33,6 +33,7 @@ import {
   parseFlyoutForm,
   type FlyoutFormValues,
 } from './flyout_form_schema';
+import { ensureFlyoutFormStyles } from './flyout_form_styles';
 import { flyoutTagsField, tagSuggestionDeps, type TagsFieldApi } from './flyout_tags';
 
 /** The flyout form instance type. */
@@ -68,6 +69,45 @@ function seedForm(form: FlyoutForm, todo: Todo): void {
     tags: todo.tags,
     title: todo.title,
   });
+}
+
+/**
+ * Structural equality over form values (plain JSON-like payloads: strings,
+ * booleans, undefined, arrays of strings, flat objects).
+ */
+function sameFormValues(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
+  if (Array.isArray(left) && Array.isArray(right)) {
+    return (
+      left.length === right.length &&
+      left.every((item, index) => sameFormValues(item, right[index]))
+    );
+  }
+  if (typeof left === 'object' && left !== null && typeof right === 'object' && right !== null) {
+    const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+    return [...keys].every((key) =>
+      sameFormValues(
+        (left as Record<string, unknown>)[key],
+        (right as Record<string, unknown>)[key],
+      ),
+    );
+  }
+  return false;
+}
+
+/**
+ * The "changed since open" predicate.
+ *
+ * The kit's version-stamped dirty flag marks seeded values dirty the moment
+ * setValues seeds them (the version snapshot is taken at createForm and the
+ * public API exposes no resnapshot), so a freshly opened edit form reports
+ * dirty. Comparing live values against a deep clone of the seeded values
+ * gives the unsaved-changes guard a predicate that is false until the user
+ * actually edits something.
+ */
+function createBaselineDirty(form: FlyoutForm): () => boolean {
+  const seeded = structuredClone(form.values());
+  return (): boolean => !sameFormValues(form.values(), seeded);
 }
 
 /** Inputs of the save handler factory. */
@@ -160,14 +200,17 @@ function scalarFields(form: FlyoutForm, timeZone: string): TemplateResult {
   ${completedField(form)}`;
 }
 
-/** Builder result: the form template plus the form instance. */
+/** Builder result: the form template, the form instance, and the dirty predicate. */
 export interface FlyoutEditor {
   readonly template: TemplateResult;
   readonly form: FlyoutForm;
+  /** True once a value differs from the seeded baseline (false on open). */
+  readonly isDirty: () => boolean;
 }
 
 /** Builds the edit form for one todo; the caller owns the mount lifecycle. */
 export function createFlyoutEditor(todo: Todo, options: FlyoutFormOptions): FlyoutEditor {
+  ensureFlyoutFormStyles();
   const form = createForm(flyoutFormSchema, {
     method: 'PUT',
     parse: parseFlyoutForm,
@@ -176,6 +219,7 @@ export function createFlyoutEditor(todo: Todo, options: FlyoutFormOptions): Flyo
   const bannerError = signal<string | undefined>(undefined);
   const blockedBy = createBlockedByState(todo.blockedBy ?? []);
   seedForm(form, todo);
+  const isDirty = createBaselineDirty(form);
   const save = createSaveHandler({
     blockedBy: () => blockedBy.blockedBy(),
     banner: (message) => bannerError.set(message),
@@ -184,7 +228,7 @@ export function createFlyoutEditor(todo: Todo, options: FlyoutFormOptions): Flyo
     todo,
   });
 
-  const template = html`<form class="flex flex-col gap-4" data-testid="flyout-edit-form" onsubmit=${save}
+  const template = html`<form class="oc-flyout-form flex flex-col gap-4" data-testid="flyout-edit-form" onsubmit=${save}
     >${scalarFields(form, options.timeZone ?? getSystemTimeZone())}
     ${flyoutTagsField(form.fields.tags as TagsFieldApi, tagSuggestionDeps())}
     ${blockedByField(blockedBy, () => [todo._id, ...blockedBy.blockedBy()])}
@@ -193,5 +237,5 @@ export function createFlyoutEditor(todo: Todo, options: FlyoutFormOptions): Flyo
       >${button({ children: 'Save', type: 'submit', variant: 'primary' })}</div
     ></form>
   </div>`;
-  return { form, template };
+  return { form, isDirty, template };
 }

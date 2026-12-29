@@ -128,10 +128,16 @@ function blockedByList(todo: Todo): TemplateResult {
   </div>`;
 }
 
-/** Markdown description block. */
+/**
+ * Markdown description block.
+ *
+ * A reactive slot stringifies a lone TemplateResult to "[object Object]";
+ * embedded templates must be interpolated as an array, whose items the
+ * runtime inserts as nodes (@orditojs/core template binding rules).
+ */
 function descriptionBlock(todo: Todo): TemplateResult {
-  const description = computed(() =>
-    todo.description.trim() === '' ? EMPTY : markdownView(todo.description),
+  const description = computed<readonly (TemplateResult | string)[]>(() =>
+    todo.description.trim() === '' ? [EMPTY] : [markdownView(todo.description)],
   );
   return html`<div
     ><div class=${LABEL_CLASS}>Description</div>
@@ -192,14 +198,16 @@ function tagsRow(todo: Todo): TemplateResult {
   return fieldRow('Tags', content);
 }
 
-/** Link row. */
+/** Link row; the anchor travels in an array slot (see descriptionBlock). */
 function linkRow(todo: Todo): TemplateResult {
-  const content = computed(() =>
+  const content = computed<readonly (TemplateResult | string)[]>(() =>
     todo.link
-      ? html`<a class="oc-link break-all" href=${todo.link} rel="noreferrer" target="_blank"
-          >${todo.link}</a
-        >`
-      : EMPTY,
+      ? [
+          html`<a class="oc-link break-all" href=${todo.link} rel="noreferrer" target="_blank"
+            >${todo.link}</a
+          >`,
+        ]
+      : [EMPTY],
   );
   return fieldRow('Link', content);
 }

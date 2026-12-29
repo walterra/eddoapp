@@ -11,6 +11,7 @@ import type { Todo } from '@eddo/core-shared';
 
 import { authState } from '../auth/auth_state';
 import { createFlyoutEditor } from './flyout_form';
+import { FLYOUT_FORM_STYLE_ID } from './flyout_form_styles';
 
 /** Builds a minimal todo fixture. */
 function makeTodo(overrides: Partial<Todo> = {}): Todo {
@@ -101,14 +102,31 @@ function submit(container: Element): void {
   (container.querySelector('form') as HTMLFormElement & { requestSubmit(): void }).requestSubmit();
 }
 
+/** In-memory localStorage stub: Node 26's jsdom environment ships no
+ * localStorage global, so tests stub one (the table tests' pattern). */
+const localStorageMock = {
+  store: {} as Record<string, string>,
+  getItem: vi.fn((key: string) => localStorageMock.store[key] ?? null),
+  setItem: vi.fn((key: string, value: string) => {
+    localStorageMock.store[key] = value;
+  }),
+  removeItem: vi.fn((key: string) => {
+    delete localStorageMock.store[key];
+  }),
+  clear: vi.fn(() => {
+    localStorageMock.store = {};
+  }),
+};
+
 beforeEach(() => {
   clearResourceCache();
+  vi.stubGlobal('localStorage', localStorageMock);
 });
 
 afterEach(() => {
-  vi.unstubAllGlobals();
-  localStorage.clear();
   authState.logout();
+  localStorageMock.clear();
+  vi.unstubAllGlobals();
 });
 
 describe('flyout edit form', () => {
@@ -119,7 +137,7 @@ describe('flyout edit form', () => {
     const onSaved = vi.fn();
     // Seed a valid (unexpired) JWT so the audit-log write actually posts.
     const payload = btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 }));
-    localStorage.setItem(
+    localStorageMock.setItem(
       'authToken',
       JSON.stringify({ token: `header.${payload}.sig`, username: 'tester' }),
     );
@@ -193,5 +211,36 @@ describe('flyout edit form', () => {
     expect(inputFor(view.container, 'Repeat in X days').value).toBe('2');
     await waitFor(() => expect(view.container).toBeTruthy());
     view.dispose();
+  });
+
+  it('opens clean: seeded values are the baseline, not edits', () => {
+    const editor = createFlyoutEditor(makeTodo(), { onSaved: vi.fn() });
+    // The kit's version-stamped dirty marks seeded values dirty (no public
+    // resnapshot); the editor's baseline predicate is the user-facing truth.
+    expect(editor.form.dirty()).toBe(true);
+    expect(editor.isDirty()).toBe(false);
+  });
+
+  it('reports dirty after a real edit and clean again when the value reverts', () => {
+    const editor = createFlyoutEditor(makeTodo(), { onSaved: vi.fn() });
+    const view = render(() => editor.template);
+    const title = inputFor(view.container, 'Todo');
+    setValue(title, 'Changed');
+    expect(editor.isDirty()).toBe(true);
+    setValue(title, 'Buy milk');
+    expect(editor.isDirty()).toBe(false);
+    view.dispose();
+  });
+
+  it('carries the scoped suppression class and injects its stylesheet once', () => {
+    const editor = createFlyoutEditor(makeTodo(), { onSaved: vi.fn() });
+    const form = editor.template.fragment.querySelector('form');
+    expect(form?.classList.contains('oc-flyout-form')).toBe(true);
+    createFlyoutEditor(makeTodo(), { onSaved: vi.fn() });
+    const styles = document.querySelectorAll(`#${FLYOUT_FORM_STYLE_ID}`);
+    expect(styles).toHaveLength(1);
+    expect((styles[0] as HTMLStyleElement).textContent).toContain(
+      '.oc-flyout-form .oc-field__dirty',
+    );
   });
 });
