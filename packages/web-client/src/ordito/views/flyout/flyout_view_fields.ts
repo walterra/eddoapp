@@ -11,11 +11,7 @@
 
 import { computed, html, type TemplateResult } from '@orditojs/core';
 
-import {
-  formatScheduledTimeForTimeZone,
-  getActiveDuration,
-  getFormattedDuration,
-} from '@eddo/core-client';
+import { formatScheduledTimeForTimeZone } from '@eddo/core-client';
 import type { Todo } from '@eddo/core-shared';
 
 import { markdownView } from '../../markdown_view';
@@ -25,6 +21,7 @@ import { filterBar } from '../filter_bar/filter_bar_state';
 import { notesSection } from './flyout_notes';
 import { flyout } from './flyout_state';
 import { subtaskList } from './flyout_subtasks';
+import { timeTrackingSection } from './flyout_time_tracking';
 
 /** Label styling for field headers. */
 const LABEL_CLASS =
@@ -168,26 +165,6 @@ function repeatText(todo: Todo): string {
   return `Every ${todo.repeat} day${todo.repeat === 1 ? '' : 's'}`;
 }
 
-/** Time-tracking entries with computed durations. */
-function timeTrackingBlock(todo: Todo): TemplateResult {
-  const empty = computed(() => (Object.keys(todo.active ?? {}).length === 0 ? 'true' : undefined));
-  const entries = computed(() =>
-    Object.entries(todo.active ?? {}).map(([from, to]) => {
-      let duration = 'n/a';
-      try {
-        const value = getActiveDuration({ [from]: to });
-        if (Number.isFinite(value) && value >= 0) duration = getFormattedDuration(value) || 'n/a';
-      } catch {
-        duration = 'n/a';
-      }
-      return html`<div class="font-mono text-xs">${from} → ${to ?? '…'} (${duration})</div>`;
-    }),
-  );
-  return html`<div hidden="${empty}"
-    ><div class=${LABEL_CLASS}>Time Tracking</div>
-    <div class="mt-1">${entries}</div></div></div>`;
-}
-
 /** Tags row as chips; dash when empty. */
 function tagsRow(todo: Todo): TemplateResult {
   const content = computed(() =>
@@ -254,7 +231,7 @@ export function todoViewFields(todo: Todo): TemplateResult {
       'External ID',
       computed(() => todo.externalId ?? EMPTY),
     )} ${metadataRow(todo)}
-    ${timeTrackingBlock(todo)}
+    ${timeTrackingSection(todo.active ?? {})}
     <div class="border-t border-neutral-200 pt-4 dark:border-neutral-700"
       >${completedRow(todo)}</div
     ></div>
