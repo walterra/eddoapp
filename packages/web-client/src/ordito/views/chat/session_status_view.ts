@@ -6,9 +6,10 @@
  * "error"), a setup-log list (glyph per entry status: ↻ started, ✓
  * completed, ✕ failed) shown while the container starts, on failure, or
  * when any step failed, an error panel when a setupError exists without
- * logs, and a Start/Retry button that disables with "Starting…" while the
- * start mutation is pending. The thread resource refetches every 500ms
- * (React parity) while starting.
+ * logs, and a Start/Retry button that disables with "Starting..." while
+ * the start mutation is pending. The panel stays hidden while the session
+ * loads (the loading status line covers that state, React parity). The
+ * thread resource refetches every 500ms (React parity) while starting.
  */
 
 import {
@@ -105,7 +106,7 @@ export interface SessionStatusViewOptions {
 export interface SessionStatusView {
   /** The rendered panel tree (mount like any template). */
   readonly result: TemplateResult;
-  /** "true" while the session is running (the panel hides itself). */
+  /** "true" while the session is running or still loading. */
   readonly hidden: Computed<string | undefined>;
   /** Tears down effects and the polling interval. Idempotent. */
   dispose(): void;
@@ -146,6 +147,7 @@ interface StatusComputeds {
   errorHidden: Computed<string | undefined>;
   errorText: Computed<string>;
   startLabel: Computed<string>;
+  headerError: Computed<boolean>;
   flags: Computed<StatusFlags>;
 }
 
@@ -161,14 +163,52 @@ function createStatusComputeds(
   const flags = computed(() => statusFlags(session()));
   return {
     flags,
-    hidden: computed(() => (session()?.containerState === 'running' ? 'true' : undefined)),
+    // React renders only LoadingState/ErrorState until the session data
+    // lands, so the status panel hides while the thread is still loading.
+    hidden: computed(() => {
+      const current = session();
+      if (current === undefined) return 'true';
+      return current.containerState === 'running' ? 'true' : undefined;
+    }),
+    headerError: computed(() => flags().hasError),
     headerText: computed(() => flags().header),
     logsHidden: computed(() => (flags().showLogs ? undefined : 'true')),
     errorHidden: computed(() => (flags().showError ? undefined : 'true')),
     errorText: computed(() => session()?.setupError ?? ''),
     startLabel: computed(() =>
-      starting() ? 'Starting…' : flags().hasError ? 'Retry' : 'Start session',
+      starting() ? 'Starting...' : flags().hasError ? 'Retry' : 'Start Session',
     ),
+  };
+}
+
+/**
+ * Runs the start-polling interval while the start mutation is pending.
+ *
+ * @param threadResource the thread resource supplier
+ * @param starting computed pending flag of the start mutation
+ * @param intervalMs refetch interval (React parity: 500ms)
+ * @return the polling handle to dispose
+ */
+function createPollingEffect(
+  threadResource: () => Resource<ChatThread>,
+  starting: Computed<boolean>,
+  intervalMs: number,
+): { dispose(): void } {
+  let pollTimer: ReturnType<typeof setInterval> | undefined;
+  const handle = effect(() => {
+    const polling = starting();
+    if (polling && pollTimer === undefined) {
+      pollTimer = setInterval(() => void threadResource().refresh(), intervalMs);
+    } else if (!polling && pollTimer !== undefined) {
+      clearInterval(pollTimer);
+      pollTimer = undefined;
+    }
+  });
+  return {
+    dispose: (): void => {
+      handle.dispose();
+      if (pollTimer !== undefined) clearInterval(pollTimer);
+    },
   };
 }
 
@@ -188,7 +228,16 @@ export function createSessionStatusView(options: SessionStatusViewOptions): Sess
     hidden = statuses.hidden;
 
     result = html`<div class="oc-session-status" hidden="${hidden}">
-      <div class="oc-session-status__header" role="alert">${statuses.headerText}</div>
+      <div
+        class=${computed(() =>
+          statuses.headerError()
+            ? 'oc-session-status__header oc-session-status__header--error'
+            : 'oc-session-status__header',
+        )}
+        role="alert"
+      >
+        ${statuses.headerText}
+      </div>
       <div class="oc-session-status__logs" hidden="${statuses.logsHidden}"></div>
       <div class="oc-session-status__error" hidden="${statuses.errorHidden}">
         ${statuses.errorText}
@@ -206,25 +255,16 @@ export function createSessionStatusView(options: SessionStatusViewOptions): Sess
     const disableButton = effect(() => {
       buttonEl.disabled = options.starting();
     });
-
-    let pollTimer: ReturnType<typeof setInterval> | undefined;
-    effect(() => {
-      const polling = options.starting();
-      if (polling && pollTimer === undefined) {
-        pollTimer = setInterval(
-          () => void options.threadResource().refresh(),
-          options.pollIntervalMs ?? START_POLL_INTERVAL_MS,
-        );
-      } else if (!polling && pollTimer !== undefined) {
-        clearInterval(pollTimer);
-        pollTimer = undefined;
-      }
-    });
+    const polling = createPollingEffect(
+      options.threadResource,
+      options.starting,
+      options.pollIntervalMs ?? START_POLL_INTERVAL_MS,
+    );
 
     scope.onDispose(() => {
       logList.dispose();
       disableButton.dispose();
-      if (pollTimer !== undefined) clearInterval(pollTimer);
+      polling.dispose();
     });
   });
 

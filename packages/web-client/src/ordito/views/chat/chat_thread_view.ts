@@ -213,6 +213,19 @@ function createStartControl(
   };
 }
 
+/**
+ * "true" unless the session runs: React renders SessionNotRunning OR the
+ * thread, never both.
+ *
+ * @param thread the thread resource of the selected session
+ * @return computed hidden flag for the thread area
+ */
+function runningHidden(thread: Resource<ChatThread>): Computed<string | undefined> {
+  return computed(() =>
+    thread().data?.session?.containerState === 'running' ? undefined : 'true',
+  );
+}
+
 /** Creates the chat thread view for one session. */
 export function createChatThreadView(
   sessionId: string,
@@ -235,7 +248,7 @@ export function createChatThreadView(
       starting: control.starting,
     });
     const loading = createLoadStatusSource(thread);
-    const threadHidden = computed(() => status.hidden());
+    const threadHidden = runningHidden(thread);
     const messagesSource = createMessagesSource(thread, prompt);
     messages = messagesSource.messages;
     const built = createKits(sessionId, messagesSource, prompt, options);
