@@ -6,6 +6,9 @@
  * when `pnpm dev` servers are already running they are reused, otherwise
  * dedicated servers are started on the standard dev ports (web-api 3000,
  * Vite 5173).
+ *
+ * Run through `pnpm test:e2e:ui`: scripts/run_ui_e2e_tests.ts starts the
+ * CouchDB testcontainer and exports COUCHDB_URL for the web-api process.
  */
 import { defineConfig, devices } from '@playwright/test';
 import path from 'node:path';
@@ -22,7 +25,6 @@ export default defineConfig({
   retries: isCI ? 1 : 0,
   reporter: isCI ? [['list'], ['html', { open: 'never' }]] : [['list']],
   outputDir: './.output',
-  globalSetup: './global_setup.ts',
   use: {
     baseURL: `http://localhost:${webApiPort}`,
     trace: 'retain-on-failure',
@@ -45,13 +47,16 @@ export default defineConfig({
       stderr: 'pipe',
     },
     {
-      command: 'tsx e2e/scripts/start_web_api.ts',
+      command: 'pnpm --filter @eddo/web-api dev',
       cwd: repoRoot,
       url: `http://localhost:${webApiPort}/health`,
       reuseExistingServer: !isCI,
       timeout: serverStartupTimeout,
       stdout: 'ignore',
       stderr: 'pipe',
+      env: {
+        COUCHDB_DB_NAME: 'todos-e2e',
+      },
     },
   ],
 });
