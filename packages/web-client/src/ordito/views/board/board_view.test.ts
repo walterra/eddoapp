@@ -163,7 +163,11 @@ describe('board rendering', () => {
       activeIds: ['t1'],
     });
     await settle();
-    await waitFor(() => cardFor('t1') !== null);
+    // The active-ids resource loads lazily with the card bindings; wait for
+    // t1's timer indicator to reflect its loaded active state before asserting.
+    await waitFor(
+      () => cardFor('t1')?.querySelector('.ob-card__timer')?.hasAttribute('hidden') === false,
+    );
 
     expect(cardFor('t1')?.querySelector('.ob-card__timer')?.hasAttribute('hidden')).toBe(false);
     expect(cardFor('t2')?.querySelector('.ob-card__timer')?.hasAttribute('hidden')).toBe(true);
@@ -613,5 +617,62 @@ describe('activities and subtasks', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     await settle();
     expect(document.querySelector('.ob-subtasks')).toBeNull();
+  });
+});
+
+describe('empty-state distinction', () => {
+  /** Mounts the board with a controllable /api/todos response. */
+  function mountWithTodoFetch(response: () => Promise<Response> | Response): void {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/api/todos?')) return response();
+      if (url.endsWith('/contexts')) return jsonResponse({ contexts: [] });
+      if (url.endsWith('/tags')) return jsonResponse({ tags: [] });
+      if (url.endsWith('/active')) return jsonResponse({ ids: [] });
+      if (url.includes('/api/todos/activities')) return jsonResponse({ todos: [] });
+      if (url.includes('/api/todos/children')) return jsonResponse({ todos: [] });
+      return new Response(null, { status: 204 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    dispose = mount(container, { range: RANGE, live: false });
+  }
+
+  const visibleNotice = (): HTMLElement | undefined => {
+    const element = container.querySelector<HTMLElement>('[data-testid="board-empty"]');
+    return element && !element.hasAttribute('hidden') ? element : undefined;
+  };
+
+  it('shows a loading notice while the first fetch is inflight', async () => {
+    let release: (() => void) | undefined;
+    mountWithTodoFetch(
+      () =>
+        new Promise<Response>((resolve) => {
+          release = () => resolve(jsonResponse({ todos: [] }));
+        }),
+    );
+    const notice = await waitFor(() => visibleNotice());
+    expect(notice?.textContent?.trim()).toBe('Loading todos\u2026');
+
+    release?.();
+    await settle();
+    // Settled empty data keeps the notice, but its text says "empty", not
+    // "loading": the range genuinely has no todos.
+    await waitFor(() => visibleNotice()?.textContent?.trim() === 'No todos in this range.');
+  });
+
+  it('shows an error notice when the first fetch fails', async () => {
+    mountWithTodoFetch(() => Promise.reject(new Error('boom')));
+    const notice = await waitFor(() =>
+      visibleNotice()?.textContent?.trim() === 'Could not load todos for this range.'
+        ? visibleNotice()
+        : undefined,
+    );
+    expect(notice?.textContent?.trim()).toBe('Could not load todos for this range.');
+  });
+
+  it('shows the empty notice for a genuinely empty range', async () => {
+    mountWithTodoFetch(() => Promise.resolve(jsonResponse({ todos: [] })));
+    await settle();
+    await waitFor(() => visibleNotice()?.textContent?.trim() === 'No todos in this range.');
   });
 });

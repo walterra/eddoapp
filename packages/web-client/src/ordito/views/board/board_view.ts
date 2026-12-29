@@ -23,6 +23,7 @@ import {
   keyed,
   mount as mountTemplate,
   type Computed,
+  type Resource,
   type TemplateResult,
 } from '@orditojs/core';
 import { ClockIcon } from '@orditojs/icons';
@@ -30,6 +31,7 @@ import { ClockIcon } from '@orditojs/icons';
 import { type Todo } from '@eddo/core-shared';
 
 import { startChangesBridge, type ChangesBridge } from '../../changes_bridge';
+import { fetchTrackerVersion, isKeyFetching } from '../../fetch_tracker';
 import { ensureObStyles } from '../ob_styles';
 import { type BoardEntry, type MergedColumn, type MergedDateGroup } from './board_activity_merge';
 import { todoCard } from './board_card';
@@ -150,15 +152,43 @@ function downloadHref(todos: Todo[]): string {
   return 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(todos, null, 2));
 }
 
+/**
+ * Computes the empty-state notice text for a rendered board.
+ *
+ * Distinguishes the three no-column cases: a failed first load, an in-flight
+ * (or still-to-start) fetch, and a genuinely empty range. Reactivity spans
+ * the board computeds, the todos resource state, and the fetch tracker.
+ *
+ * @param state the board state
+ * @return computed notice text; empty string while columns render
+ */
+function emptyNoticeText(state: BoardState): Computed<string> {
+  return computed<string>(() => {
+    if (state.columns().length > 0) return '';
+    const todos = state.todos()();
+    // Track the inflight-fetch kernel signal so the notice flips with fetches.
+    void fetchTrackerVersion();
+    const todosKey = state.todos.peek().key;
+    if (todos.error !== undefined && todos.data === undefined) {
+      return 'Could not load todos for this range.';
+    }
+    if (todos.data === undefined || isKeyFetching(todosKey)) return 'Loading todos…';
+    return 'No todos in this range.';
+  });
+}
+
 /** Builds the board template: banner, columns, empty notice, download link. */
 function boardView(state: BoardState): TemplateResult {
   const isEmpty = computed(() => state.columns().length === 0);
+  const emptyText = emptyNoticeText(state);
   const href = computed(() => downloadHref(state.todos()().data ?? []));
   return html`<div class="ob-board">
     ${boardErrorBanner(state.errors.error, state.errors.dismiss)}
     <div class="ob-board__columns">
       ${keyed(state.columns, { key: (column) => column.context }, columnRenderer(state))}
-      <p class="ob-board__empty" hidden=${computed(() => !isEmpty())}>No todos in this range.</p>
+      <p class="ob-board__empty" data-testid="board-empty" hidden=${computed(() => !isEmpty())}>
+        ${emptyText}
+      </p>
     </div>
     <a class="ob-board__download" download="todos.json" href=${href}>download json</a>
   </div>`;
@@ -170,8 +200,27 @@ function watchSubtaskCounts(state: BoardState): void {
     const ids = (state.todos()().data ?? []).map((todo) => todo._id);
     const counts = subtaskCountsResource(ids);
     state.subtaskCounts.set(counts);
-    void counts.refresh();
+    refreshIfIdle(counts);
   });
+}
+
+/**
+ * Revalidates a settled resource without racing an inflight fetch.
+ *
+ * refresh() aborts any inflight fetch and re-issues it; an unconditional
+ * refresh on mount or on effect re-runs aborted still-valid requests
+ * (net::ERR_ABORTED storms on week navigation) — including requests from
+ * resources the fetch tracker does not see. A pending entry means a fetch
+ * is starting or running (the read that surfaced it fired it), and the
+ * fetch tracker reports the inflight state for tracked keys; only settled,
+ * idle resources get the forced revalidation.
+ *
+ * @param target the resource to revalidate
+ */
+function refreshIfIdle(target: Resource<unknown>): void {
+  if (target.peek().status === 'pending') return;
+  if (isKeyFetching(target.key)) return;
+  void target.refresh();
 }
 
 /**
@@ -205,9 +254,11 @@ export function mount(boardContainer: HTMLElement, options: BoardViewOptions = {
     });
   });
 
-  void state?.todos.peek().refresh();
-  void state?.activities.peek().refresh();
-  void state?.active.refresh();
+  if (state !== undefined) {
+    refreshIfIdle(state.todos.peek());
+    refreshIfIdle(state.activities.peek());
+    refreshIfIdle(state.active);
+  }
 
   const bridge: ChangesBridge | undefined =
     options.live === false ? undefined : startChangesBridge();
