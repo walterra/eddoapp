@@ -15,7 +15,9 @@ export const CHAT_MOUNT_STYLE_ID = 'ordito-chat-mount-styles';
 /** Chat mount stylesheet (layout for page chrome, sidebar, and thread view). */
 const CHAT_MOUNT_CSS = `
 .oc-chat-page { display: flex; flex-direction: column; height: 100%; width: 100%; min-height: 0; }
-.oc-chat-page__header { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--oc-color-border, #e5e7eb); padding: 8px 16px; }
+.oc-chat-page__header { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--oc-color-border, #e5e7eb); padding: 8px 16px; color: #171717; }
+.dark .oc-chat-page__header .oc-btn { color: #a3a3a3; }
+.dark .oc-chat-page__header .oc-btn:hover { color: #e5e5e5; }
 .oc-chat-page__actions { display: flex; align-items: center; gap: 4px; }
 .oc-chat-dock { display: flex; flex-direction: column; height: 100%; border-left: 1px solid var(--oc-color-border, #e5e7eb); background: var(--oc-color-bg, #fafafa); }
 .oc-chat-dock__header { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--oc-color-border, #e5e7eb); padding: 8px 12px; }

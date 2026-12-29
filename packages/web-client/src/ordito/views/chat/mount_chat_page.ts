@@ -104,6 +104,7 @@ export function mountChatPage(slot: HTMLElement, options: ChatPageMountOptions):
       initialSessionId: options.initialSessionId ?? getLastSessionId(),
       // Instant-create flow (React opens a NewSessionDialog instead).
       onNewSession: createInstantNewSession((id) => area.selected.set(id)),
+      emptyText: 'Select an existing session from the sidebar or start a new conversation.',
     });
     const sidebar = createChatSidebarView({
       onSelect: (id) => area.selected.set(id),

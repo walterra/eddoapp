@@ -28,6 +28,8 @@ export interface SessionAreaOptions {
   readonly initialSessionId?: string | null;
   /** Runs the empty-state "New Session" action (React parity). */
   readonly onNewSession?: () => void;
+  /** Empty-state hint text (the fullscreen page worded differently). */
+  readonly emptyText?: string;
 }
 
 /** Handle for a mounted session area. */
@@ -57,10 +59,10 @@ function chatGlyph(): TemplateResult {
 }
 
 /** The empty state shown while no session is selected (React parity). */
-function emptyHint(onNewSession: () => void): TemplateResult {
+function emptyHint(onNewSession: () => void, text: string): TemplateResult {
   return html`<div class="oc-chat-empty" data-testid="chat-empty-hint">
     ${chatGlyph()}
-    <p class="text-sm">Select a session or start a new conversation</p>
+    <p class="text-sm">${text}</p>
     <button type="button" class="oc-chat-empty__new" onclick=${onNewSession}>+ New Session</button>
   </div>`;
 }
@@ -129,7 +131,10 @@ export function createSessionArea(options: SessionAreaOptions = {}): SessionArea
   scope.run(() => {
     selected = signal<string | undefined>(options.initialSessionId ?? undefined);
     const areaRoot = html`<div class="oc-chat-area" data-testid="chat-thread-area"></div>`;
-    const emptyRoot = emptyHint(options.onNewSession ?? ((): void => undefined));
+    const emptyRoot = emptyHint(
+      options.onNewSession ?? ((): void => undefined),
+      options.emptyText ?? 'Select a session or start a new conversation',
+    );
     const areaEl = areaRoot.fragment.querySelector('.oc-chat-area')! as HTMLElement;
     const emptyEl = emptyRoot.fragment.querySelector('.oc-chat-empty')! as HTMLElement;
     const disposeRender = renderSelection(areaEl, emptyEl, selected);
