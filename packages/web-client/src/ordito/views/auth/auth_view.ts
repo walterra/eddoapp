@@ -24,6 +24,7 @@ import {
 import { button, field } from '@orditojs/ui-components';
 
 import { authState, type AuthState } from './auth_state';
+import { ensureAuthStyles } from './auth_styles';
 import {
   LOGIN_INVALID_CREDENTIALS_MESSAGE,
   loginFormSchema,
@@ -59,9 +60,13 @@ const SUBHEADER_CLASS = 'mt-1 text-sm text-neutral-600 dark:text-neutral-400';
 const TOGGLE_CLASS = 'text-primary-600 hover:underline';
 const HINT_CLASS = 'mt-1 text-xs text-neutral-500 dark:text-neutral-400';
 
-/** Renders the error banner paragraph (empty when no error). */
+/** Renders the error banner paragraph (hidden while the message is empty). */
 function errorBanner(banner: { (): string }): TemplateResult {
-  return html`<p class="oc-auth__error text-error-700 mb-4 rounded-lg p-4 text-sm" role="alert">
+  return html`<p
+    class="oc-auth__error text-error-700 dark:bg-error-900/30 dark:text-error-200 mb-4 rounded-lg p-4 text-sm"
+    role="alert"
+    hidden=${computed(() => (banner() === '' ? 'true' : undefined))}
+  >
     ${computed(() => banner())}
   </p>`;
 }
@@ -305,6 +310,7 @@ function registerScreen(deps: AuthScreenDeps): TemplateResult {
  * @return dispose function tearing down the active template
  */
 export function mountAuthView(container: Element, deps: AuthViewDeps = {}): () => void {
+  ensureAuthStyles();
   const state = deps.state ?? authState;
   let disposeCurrent: (() => void) | undefined;
   const switchMode = (mode: AuthMode): void => {
