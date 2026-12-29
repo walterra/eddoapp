@@ -142,7 +142,7 @@ function TodoContentView({ filters }: { filters: FilterBarSnapshot }) {
     selectedTimeRange,
     timeZone,
   };
-  const islandKey = `${timeZone}|${currentDate.toISOString()}|${selectedTimeRange.type}|${selectedTimeRange.startDate ?? ''}|${selectedTimeRange.endDate ?? ''}`;
+  const islandKey = `${viewMode}|${timeZone}|${currentDate.toISOString()}|${selectedTimeRange.type}|${selectedTimeRange.startDate ?? ''}|${selectedTimeRange.endDate ?? ''}`;
 
   const renderView = () => {
     switch (viewMode) {
