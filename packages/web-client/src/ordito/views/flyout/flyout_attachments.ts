@@ -7,7 +7,7 @@
  * flyout singleton's attachment signals.
  */
 
-import { computed, html, type TemplateResult } from '@orditojs/core';
+import { computed, html, signal, type TemplateResult } from '@orditojs/core';
 
 import { flyout } from './flyout_state';
 
@@ -21,8 +21,21 @@ function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/** One attachment row: filename, size, delete button. */
-function attachmentRow(docId: string, filename: string, size: number): TemplateResult {
+/** One attachment row: filename, size, delete button; errors surface via onError. */
+function attachmentRow(
+  docId: string,
+  filename: string,
+  size: number,
+  onError: (message: string) => void,
+): TemplateResult {
+  const remove = (): void => {
+    flyout
+      .removeAttachment(docId)
+      .then((): void => undefined)
+      .catch((err: unknown): void =>
+        onError(err instanceof Error ? err.message : 'Failed to delete attachment.'),
+      );
+  };
   return html`<div class="flex items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-1.5 dark:border-neutral-600 dark:bg-neutral-900/50"
     ><span class="min-w-0 flex-1 truncate text-sm">${filename}</span>
     <span class="text-xs text-neutral-500">${formatSize(size)}</span>
@@ -30,21 +43,39 @@ function attachmentRow(docId: string, filename: string, size: number): TemplateR
       type="button"
       aria-label="Delete attachment"
       class="oc-btn oc-btn--danger"
-      onclick=${(): void => void flyout.removeAttachment(docId)}
+      onclick=${remove}
       >✕</button
     ></div>
   </div>`;
 }
 
-/** The attachments section: file picker and doc list. */
+/** The attachments section: file picker, upload error line and doc list. */
 export function attachmentsSection(): TemplateResult {
+  const error = signal<string | undefined>(undefined);
   const rows = computed(() =>
-    flyout.attachmentDocs().map((doc) => attachmentRow(doc._id, doc.filename, doc.size)),
+    flyout
+      .attachmentDocs()
+      .map((doc) =>
+        attachmentRow(doc._id, doc.filename, doc.size, (message: string): void =>
+          error.set(message),
+        ),
+      ),
   );
+  const upload = (file: File): void => {
+    flyout
+      .uploadAttachment(file)
+      .then((): void => error.set(undefined))
+      .catch((err: unknown): void =>
+        error.set(err instanceof Error ? err.message : 'Failed to upload attachment.'),
+      );
+  };
 
   return html`<div data-testid="flyout-attachments"
     ><div class=${LABEL_CLASS}>Attachments</div>
     <div class="mt-2 space-y-1">${rows}</div>
+    <p class="mt-2 text-sm text-red-600" role="alert"
+      >${computed(() => error() ?? '')}</p
+    >
     <label class="oc-btn mt-2 inline-block"
       >Upload<input
         type="file"
@@ -54,7 +85,7 @@ export function attachmentsSection(): TemplateResult {
           const input = event.target as HTMLInputElement;
           const file = input.files?.[0];
           input.value = '';
-          if (file) void flyout.uploadAttachment(file);
+          if (file) upload(file);
         }}
       /></label
     ></div>
