@@ -47,11 +47,20 @@ function columnCount(column: MergedColumn): number {
   return column.groups.reduce((total, group) => total + group.entries.length, 0);
 }
 
-/** Stable card identity; completion state participates so cards re-render. */
+/** Card identity; mutable display fields participate so edited cards re-render. */
 function cardKey(entry: BoardEntry): string {
-  return entry.kind === 'activity'
-    ? `${entry.todo._id}:activity:${entry.activity?.from ?? ''}`
-    : `${entry.todo._id}:${entry.todo.completed === null ? 'open' : 'done'}`;
+  if (entry.kind === 'activity') {
+    return `${entry.todo._id}:activity:${entry.activity?.from ?? ''}`;
+  }
+  const todo = entry.todo;
+  return [
+    todo._id,
+    todo.completed === null ? 'open' : 'done',
+    todo.title,
+    todo.due,
+    todo.link ? 'link' : 'nolink',
+    todo.tags.join(','),
+  ].join(':');
 }
 
 /** Builds one card with its reactive active-timer and subtask state. */
