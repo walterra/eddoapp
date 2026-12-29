@@ -100,6 +100,8 @@ describe('openTodoFormPopover', () => {
     expect(handle.open).toBe(true);
     expect(popoverElement()).toBeTruthy();
     expect(handle.element).toBe(popoverElement());
+    // The width class the stylesheet keys the compact 320px popover on.
+    expect(handle.element?.querySelector('.oc-popover.oc-todo-popover')).toBeTruthy();
     // field()'s ref focuses the control on a microtask after render.
     await settle();
     expect(document.activeElement).toBe(handle.element?.querySelector('.oc-field__input'));

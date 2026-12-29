@@ -99,6 +99,14 @@ function pressKey(input: HTMLInputElement, key: string): void {
   input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
 }
 
+/** Expands the "More options" section so advanced fields render. */
+async function expandAdvanced(container: Element): Promise<void> {
+  const toggle = container.querySelector('.oc-todo-form__toggle') as HTMLButtonElement;
+  expect(toggle).toBeTruthy();
+  userEvent.click(toggle);
+  await settle();
+}
+
 function addTag(container: Element, tag: string): void {
   const input = container.querySelector('input[aria-label="Add tag"]') as HTMLInputElement;
   userEvent.type(input, tag);
@@ -153,8 +161,13 @@ describe('todoFormView submit flow', () => {
 
     const view = mountForm({ onSuccess });
     userEvent.type(inputIn(view.container, 'Title'), 'Buy milk');
-    userEvent.type(inputIn(view.container, 'Context'), 'work');
-    userEvent.type(inputIn(view.container, 'Due date'), '2026-12-28');
+    const context = inputIn(view.container, 'Context');
+    const due = inputIn(view.container, 'Due date');
+    userEvent.clear(context);
+    userEvent.type(context, 'work');
+    userEvent.clear(due);
+    userEvent.type(due, '2026-12-28');
+    await expandAdvanced(view.container);
     userEvent.type(inputIn(view.container, 'Repeat every (days)'), '7');
     addTag(view.container, 'urgent');
     userEvent.type(
@@ -244,7 +257,9 @@ describe('todoFormView submit flow', () => {
 
     const view = mountForm();
     userEvent.type(inputIn(view.container, 'Title'), 'Buy milk');
-    userEvent.type(inputIn(view.container, 'Due date'), '28-12-2026');
+    const due = inputIn(view.container, 'Due date');
+    userEvent.clear(due);
+    userEvent.type(due, '28-12-2026');
     submitForm(view.container);
     await settle();
 
@@ -279,6 +294,7 @@ describe('todoFormView link and parent fields', () => {
 
     const view = mountForm();
     userEvent.type(inputIn(view.container, 'Title'), 'Buy milk');
+    await expandAdvanced(view.container);
     userEvent.type(inputIn(view.container, 'Link'), 'https://example.dev/todo');
     userEvent.type(inputIn(view.container, 'Parent ID'), 'p1');
     submitForm(view.container);
@@ -308,7 +324,9 @@ describe('todoFormView link and parent fields', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     const view = mountForm({ parentTodo: { _id: 'p1', context: 'work' } });
+    await expandAdvanced(view.container);
     expect(() => inputIn(view.container, 'Parent ID')).toThrowError();
+    expect(inputIn(view.container, 'Context').value).toBe('work');
     userEvent.type(inputIn(view.container, 'Title'), 'Subtask');
     submitForm(view.container);
     await waitFor(() => expect(postCall(fetchMock)).toBeDefined());
@@ -419,10 +437,56 @@ describe('todoFormView tag suggestions', () => {
   });
 });
 
-describe('todoFormView dirty tracking', () => {
-  it('starts clean and turns dirty on typing', async () => {
+describe('todoFormView advanced expander', () => {
+  it('keeps advanced fields hidden until More options expands them', async () => {
     const view = mountForm();
-    expect(view.form.dirty.peek()).toBe(false);
+    const toggle = view.container.querySelector('.oc-todo-form__toggle') as HTMLButtonElement;
+    expect(toggle.textContent?.trim()).toBe('More options');
+    expect(() => inputIn(view.container, 'Description')).toThrowError();
+    expect(() => inputIn(view.container, 'Repeat every (days)')).toThrowError();
+
+    await expandAdvanced(view.container);
+    expect(toggle.textContent?.trim()).toBe('Hide options');
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    const description = view.container.querySelector('.oc-todo-form__advanced textarea');
+    expect(description).toBeTruthy();
+    expect(inputIn(view.container, 'Repeat every (days)')).toBeTruthy();
+
+    userEvent.click(toggle);
+    await settle();
+    expect(view.container.querySelector('.oc-todo-form__advanced textarea')).toBeNull();
+  });
+
+  it('collapses again after a successful expand', async () => {
+    const view = mountForm();
+    await expandAdvanced(view.container);
+    const toggle = view.container.querySelector('.oc-todo-form__toggle') as HTMLButtonElement;
+    userEvent.click(toggle);
+    await settle();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(() => inputIn(view.container, 'Link')).toThrowError();
+  });
+});
+
+describe('todoFormView pre-filled defaults', () => {
+  it('pre-fills context and today, like the React initial state', () => {
+    const view = mountForm();
+    expect(inputIn(view.container, 'Context').value).toBe('private');
+    expect(inputIn(view.container, 'Due date').value).toBe(
+      formatDateInTimeZone(new Date(), getSystemTimeZone()),
+    );
+  });
+
+  it('pre-fills the parent context for subtasks', () => {
+    const view = mountForm({ parentTodo: { _id: 'p1', context: 'work' } });
+    expect(inputIn(view.container, 'Context').value).toBe('work');
+  });
+});
+
+describe('todoFormView dirty tracking', () => {
+  it('starts dirty from the pre-filled defaults and turns per-field dirty on typing', async () => {
+    const view = mountForm();
+    expect(view.form.fields.title!.dirty.peek()).toBe(false);
 
     userEvent.type(inputIn(view.container, 'Title'), 'Buy milk');
     await settle();

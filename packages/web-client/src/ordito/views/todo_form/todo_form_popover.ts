@@ -16,6 +16,7 @@ import { popover } from '@orditojs/ui-components';
 import type { Todo } from '@eddo/core-shared';
 
 import type { TodoFormValues } from './todo_form_schema';
+import { ensureTodoFormStyles } from './todo_form_styles';
 import { todoFormView, type TodoFormHandles } from './todo_form_view';
 
 /** Options for {@link openTodoFormPopover}. */
@@ -62,11 +63,14 @@ function createFormCollector(): {
 
 /**
  * Opens the add-todo form as a popover anchored under `options.anchor`.
+ * The `oc-todo-popover` class (todo_form_styles.ts) constrains the popover
+ * to the React reference's compact 320px width.
  *
  * @param options anchor, form options and close/success callbacks
  * @return handle to close the popover and read its form
  */
 export function openTodoFormPopover(options: TodoFormPopoverOptions): TodoFormPopoverHandle {
+  ensureTodoFormStyles();
   const collector = createFormCollector();
 
   const close = (): void => {
@@ -90,6 +94,7 @@ export function openTodoFormPopover(options: TodoFormPopoverOptions): TodoFormPo
   const overlay = popover({
     anchor: options.anchor,
     content,
+    class: 'oc-todo-popover',
     placement: 'bottom-start',
     dismissOnOutsideClick: true,
     dismissOnEscape: true,

@@ -5,7 +5,11 @@
  * `@orditojs/ui-components`' `field()`, the tags array field renders as
  * chips with suggestions (`tag_entry.ts`), and submit runs the create
  * mutation with server field errors applied through `applyServerErrors`.
- * Ported from the React add_todo_popover_* components.
+ * Ported from the React add_todo_popover_* components: the compact
+ * reference layout (header with a "More options" expander, title, context
+ * + due row, tags) with the description/repeat/link/parent fields behind
+ * the expander, and context/due pre-filled with their defaults like the
+ * React initial state.
  *
  * Submit performs no optimistic cache insert: the server generates the
  * `_id`, so the created todo cannot be faked in cached ranges — the
@@ -21,6 +25,7 @@ import {
   createForm,
   html,
   signal,
+  type Computed,
   type FormApi,
   type TemplateResult,
 } from '@orditojs/core';
@@ -33,7 +38,13 @@ import { tagsResource } from '../../todo_resources';
 
 import { tagsField, type TagEntryDeps } from './tag_entry';
 import { createTodoMutation, TodoCreateError } from './todo_form_api';
-import { parseTodoForm, todoFormSchema, type TodoFormValues } from './todo_form_schema';
+import {
+  defaultDueDate,
+  parseTodoForm,
+  todoFormSchema,
+  type TodoFormValues,
+} from './todo_form_schema';
+import { ensureTodoFormStyles } from './todo_form_styles';
 
 /** Options wiring the form into its surrounding UI. */
 export interface TodoFormViewOptions {
@@ -168,6 +179,44 @@ function linkAndParentFields(
   </div>`;
 }
 
+/** Fields behind the "More options" expander, in the reference order. */
+function advancedFields(form: FormApi<TodoFormValues>, hasFixedParent: boolean): TemplateResult {
+  return html`<div class="oc-todo-form__advanced">
+    ${field({ form, name: 'description', label: 'Description', type: 'textarea' })}
+    ${field({ form, name: 'repeat', label: 'Repeat every (days)', placeholder: 'optional' })}
+    ${linkAndParentFields(form, hasFixedParent)}
+  </div>`;
+}
+
+/** Header row: "Add Todo" title plus the More options / Hide options toggle. */
+function formHeader(onToggle: () => void, expanded: Computed<boolean>): TemplateResult {
+  const label = computed(() => (expanded() ? 'Hide options' : 'More options'));
+  // Attribute slots drop falsy values, so aria-expanded maps to strings.
+  const expandedAttr = computed(() => (expanded() ? 'true' : 'false'));
+  return html`<div class="oc-todo-form__header">
+    <span>Add Todo</span>
+    <button
+      type="button"
+      class="oc-todo-form__toggle"
+      aria-expanded="${expandedAttr}"
+      onclick=${onToggle}
+    >
+      ${label}
+    </button>
+  </div>`;
+}
+
+/**
+ * Pre-fills context and due with their defaults, mirroring the React form's
+ * initial state (`createInitialState` seeds context and today's date).
+ */
+function seedDefaults(form: FormApi<TodoFormValues>, options: TodoFormViewOptions): void {
+  // The form's mapped field entries type as possibly-undefined even for
+  // declared keys; the schema always declares context and due.
+  form.fields.context?.value.set(options.parentTodo?.context ?? CONTEXT_DEFAULT);
+  form.fields.due?.value.set(defaultDueDate(options.timeZone));
+}
+
 /**
  * The add-todo form component factory.
  *
@@ -178,28 +227,48 @@ export function todoFormView(
   options: TodoFormViewOptions = {},
 ): (handles?: TodoFormHandleCollector) => TemplateResult {
   return (handles) => {
+    ensureTodoFormStyles();
     const form = createForm(todoFormSchema, {
       url: '/api/todos',
       method: 'POST',
       parse: parseTodoForm,
     });
+    seedDefaults(form, options);
     const errorMessage = signal<string | undefined>(undefined);
     const banner = computed(() => errorMessage() ?? '');
+    const advanced = signal(false);
+    const hasFixedParent = options.parentTodo !== undefined;
+    // A reactive text slot stringifies a single TemplateResult, so the
+    // conditional section travels as a template LIST (the array binding
+    // rebuilds the section on toggle).
+    const advancedSection = computed(() =>
+      advanced() ? [advancedFields(form, hasFixedParent)] : [],
+    );
     handles?.collect('form', form);
 
     return html`<form
       class="oc-todo-form"
       onsubmit=${createSubmitHandler(form, setFormError(errorMessage), options)}
     >
+      ${formHeader(() => advanced.update((value) => !value), advanced)}
       ${titleField(form, options.autofocusTitle)}
       <div class="oc-todo-form__row">
-        ${field({ form, name: 'context', label: 'Context', placeholder: CONTEXT_DEFAULT })}
-        ${field({ form, name: 'due', label: 'Due date', placeholder: 'YYYY-MM-DD' })}
+        ${field({
+          form,
+          name: 'context',
+          label: 'Context',
+          placeholder: CONTEXT_DEFAULT,
+          class: 'oc-todo-form__context',
+        })}
+        ${field({
+          form,
+          name: 'due',
+          label: 'Due date',
+          placeholder: 'YYYY-MM-DD',
+          class: 'oc-todo-form__due',
+        })}
       </div>
-      ${tagsField(form, createTagDeps())}
-      ${field({ form, name: 'repeat', label: 'Repeat every (days)', placeholder: 'optional' })}
-      ${linkAndParentFields(form, options.parentTodo !== undefined)}
-      ${field({ form, name: 'description', label: 'Description', type: 'textarea' })}
+      ${tagsField(form, createTagDeps())} ${advancedSection}
       <p class="oc-todo-form__error" role="alert">${banner}</p>
       <div class="oc-todo-form__actions">
         ${button({ children: 'Cancel', onclick: () => options.onCancel?.() })}
