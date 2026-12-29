@@ -23,10 +23,13 @@ import {
   effect,
   html,
   mount as mountTemplate,
+  signal,
+  type Effect,
+  type Signal,
   type TemplateResult,
 } from '@orditojs/core';
 
-import type { AuditLogAlpha1 } from '@eddo/core-shared';
+import type { AuditLogAlpha1, AuditSource } from '@eddo/core-shared';
 
 import { auditBySourceResource, type AuditLogBySourceResponse } from '../../audit_resources';
 import {
@@ -38,10 +41,12 @@ import { iconTemplate } from '../app_shell/icons';
 import { authState } from '../auth/auth_state';
 import { flyout } from '../flyout/flyout_state';
 import {
+  actionConfig,
   filterEntriesBySource,
   formatRelativeTime,
   getDeletedEntityIds,
   getEntryTitle,
+  SOURCE_ICON_PATHS,
 } from './audit_sidebar_helpers';
 import { auditSidebar, type AuditSourceFilter } from './audit_sidebar_state';
 import { createAuditStreamClient, type AuditStreamClient } from './audit_stream_client';
@@ -82,6 +87,8 @@ const AUDIT_STYLE = `
 .ob-audit__entry-title { margin: 0; overflow: hidden; font-size: 0.875rem; font-weight: 500; color: var(--ob-text); text-overflow: ellipsis; white-space: nowrap; }
 .ob-audit__entry-message { margin: 0; overflow: hidden; font-size: 0.75rem; font-style: italic; color: var(--ob-text-muted); text-overflow: ellipsis; white-space: nowrap; }
 .ob-audit__entry-meta { display: flex; align-items: center; gap: 4px; margin: 0; font-size: 0.75rem; color: var(--ob-text-muted); }
+.ob-audit__entry-action-icon { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.ob-audit__entry-source-icon { display: inline-flex; align-items: center; }
 .ob-audit__empty { padding: 12px; text-align: center; font-size: 0.875rem; color: var(--ob-text-muted); }
 .ob-audit__footer { border-top: 1px solid var(--ob-border); padding: 8px 12px; text-align: center; font-size: 0.75rem; color: var(--ob-text-muted); }
 .ob-audit__collapsed { position: fixed; top: 50%; right: 0; z-index: 10; display: inline-flex; transform: translateY(-50%); border: 1px solid var(--ob-border); border-right: none; border-radius: 6px 0 0 6px; background: var(--ob-surface); color: var(--ob-text-muted); padding: 12px 4px; box-shadow: 0 1px 2px rgb(0 0 0 / 0.05); cursor: pointer; }
@@ -110,12 +117,28 @@ const SOURCE_FILTERS: readonly { readonly source: AuditSourceFilter; readonly la
   { source: 'email-sync', label: 'Email' },
 ] as const;
 
-/** One entry row: title, optional message, action · source · time. */
+/** Builds the source icon (Bi path data) as a template-parsed fragment. */
+function sourceIcon(source: AuditSource): TemplateResult {
+  const path = SOURCE_ICON_PATHS[source];
+  const template = document.createElement('template');
+  template.innerHTML =
+    `<svg viewBox="0 0 24 24" aria-hidden="true" class="ob-audit__entry-source-icon" ` +
+    `fill="currentColor" height="0.9em" width="0.9em" xmlns="http://www.w3.org/2000/svg">` +
+    `<path d="${path}"></path></svg>`;
+  const first = template.content.firstElementChild;
+  if (first === null) throw new Error(`audit: source icon "${source}" failed to parse`);
+  const fragment = document.createDocumentFragment();
+  fragment.append(first);
+  return { fragment, dispose: (): void => undefined };
+}
+
+/** One entry row: title, optional message, action icon · source icon · time. */
 function entryRow(entry: AuditLogAlpha1, deletedIds: Set<string>): TemplateResult {
   const clickable = !deletedIds.has(entry.entityId);
   const className = computed(() =>
     clickable ? 'ob-audit__entry' : 'ob-audit__entry ob-audit__entry--disabled',
   );
+  const action = actionConfig(entry.action);
   return html`<button
     type="button"
     class=${className}
@@ -127,21 +150,20 @@ function entryRow(entry: AuditLogAlpha1, deletedIds: Set<string>): TemplateResul
     <p class="ob-audit__entry-title">${getEntryTitle(entry)}</p>
     ${entry.message ? html`<p class="ob-audit__entry-message">${entry.message}</p>` : ''}
     <p class="ob-audit__entry-meta">
-      ${entry.action} · ${entry.source} · ${formatRelativeTime(entry.timestamp)}
+      <span class="ob-audit__entry-action-icon">${action.icon}</span>${action.label} ·
+      ${sourceIcon(entry.source)} · ${formatRelativeTime(entry.timestamp)}
     </p>
   </button>`;
 }
 
 /** The sidebar header: title, connection dot, collapse button. */
-function sidebarHeader(): TemplateResult {
+function sidebarHeader(connected: () => boolean): TemplateResult {
   return html`<header class="ob-audit__header">
     <div class="ob-audit__heading">
       <h2 class="ob-audit__title">Activity</h2>
       <span
-        class=${computed(
-          () => `ob-audit__dot${authStreamConnected() ? ' ob-audit__dot--live' : ''}`,
-        )}
-        title=${computed(() => (authStreamConnected() ? 'Connected' : 'Disconnected'))}
+        class=${computed(() => `ob-audit__dot${connected() ? ' ob-audit__dot--live' : ''}`)}
+        title=${computed(() => (connected() ? 'Connected' : 'Disconnected'))}
       ></span>
     </div>
     <button
@@ -183,9 +205,10 @@ function sourceFilterBar(): TemplateResult {
 function sidebarTemplate(
   entries: () => AuditLogAlpha1[],
   deletedIds: () => Set<string>,
+  connected: () => boolean,
 ): TemplateResult {
   return html`<aside class="ob-audit" data-testid="audit-sidebar">
-    ${sidebarHeader()} ${sourceFilterBar()}
+    ${sidebarHeader(connected)} ${sourceFilterBar()}
     <div class="ob-audit__entries" data-testid="audit-entries">
       ${computed<readonly TemplateResult[]>(() => {
         const list = entries();
@@ -224,24 +247,27 @@ function collapsedToggle(): TemplateResult {
   </button>`;
 }
 
-// Replaced by the mount when a stream client is running.
-let authStreamConnected: () => boolean = (): boolean => false;
-
 /** Stream client lifecycle shared by the mount effect. */
 interface StreamLifecycle {
   client: AuditStreamClient | undefined;
   initialFetched: boolean;
+  /** Live connection flag feeding the header dot (tracked). */
+  connected: Signal<boolean>;
+  /** Watcher of the client-connection signal. */
+  connectionWatch: Effect | undefined;
 }
 
 /** Starts the SSE stream and the one-time initial fetch, merging buckets. */
 function syncStreamData(lifecycle: StreamLifecycle): void {
   const token = authState.token.peek()?.token;
   if (lifecycle.client === undefined && token !== undefined) {
-    lifecycle.client = createAuditStreamClient({
-      token,
-      maxEntriesPerSource: LIMIT_PER_SOURCE,
+    const client = createAuditStreamClient({ token, maxEntriesPerSource: LIMIT_PER_SOURCE });
+    lifecycle.client = client;
+    lifecycle.connectionWatch?.dispose();
+    // Tracked copy: the header dot re-renders when the connection flips.
+    lifecycle.connectionWatch = effect((): void => {
+      lifecycle.connected.set(client.connected());
     });
-    authStreamConnected = (): boolean => lifecycle.client?.connected.peek() ?? false;
   }
   const resource = auditBySourceResource(LIMIT_PER_SOURCE);
   if (!lifecycle.initialFetched) {
@@ -256,7 +282,9 @@ function syncStreamData(lifecycle: StreamLifecycle): void {
 function stopStream(lifecycle: StreamLifecycle): void {
   lifecycle.client?.stop();
   lifecycle.client = undefined;
-  authStreamConnected = (): boolean => false;
+  lifecycle.connectionWatch?.dispose();
+  lifecycle.connectionWatch = undefined;
+  lifecycle.connected.set(false);
 }
 
 /** The filtered entries list read from the shared buckets signal. */
@@ -276,7 +304,12 @@ function entriesList(): AuditLogAlpha1[] {
  */
 export function mountAuditSidebar(slot: HTMLElement): () => void {
   ensureAuditStyles();
-  const lifecycle: StreamLifecycle = { client: undefined, initialFetched: false };
+  const lifecycle: StreamLifecycle = {
+    client: undefined,
+    initialFetched: false,
+    connected: signal<boolean>(false),
+    connectionWatch: undefined,
+  };
   const entries = computed<AuditLogAlpha1[]>(entriesList);
 
   const effectRef = effect((): void => {
@@ -293,7 +326,7 @@ export function mountAuditSidebar(slot: HTMLElement): () => void {
     mountResult?.();
     slot.textContent = '';
     const template = auditSidebar.expanded()
-      ? sidebarTemplate(entries, deletedIdsOf(entries))
+      ? sidebarTemplate(entries, deletedIdsOf(entries), () => lifecycle.connected())
       : collapsedToggle();
     mountResult = mountTemplate(template, slot);
   };
