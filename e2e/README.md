@@ -1,0 +1,51 @@
+# UI E2E Tests (Playwright)
+
+Browser tests in `e2e/ui/` drive the real Eddo UI against dev-mode servers.
+
+## Running the full suite (CI and self-contained local runs)
+
+```bash
+pnpm test:e2e:ui:install   # one-time: downloads the Chromium browser
+pnpm test:e2e:ui           # starts CouchDB testcontainer + servers, runs all specs
+```
+
+`scripts/run_ui_e2e_tests.ts` owns the lifecycle: CouchDB testcontainer,
+`COUCHDB_URL` export, and teardown. Playwright starts the Vite (5173) and
+web-api (3000) dev servers, reusing servers already running on those ports.
+
+## Running individual specs against a persistent stack
+
+For iterative work (and parallel runs), keep one stack up and point Playwright
+at it. Ports are configurable via `E2E_API_PORT` and `E2E_VITE_PORT`.
+
+```bash
+# CouchDB (any free port; default here: 15984)
+docker run -d --name eddo-e2e-db -p 15984:5984 \
+  -e COUCHDB_USER=admin -e COUCHDB_PASSWORD=testpassword couchdb:3
+
+# web-api on 3100
+PORT=3110 NODE_ENV=development \
+  COUCHDB_URL=http://admin:testpassword@localhost:15984 \
+  VITE_DEV_SERVER_URL=http://localhost:5200 \
+  pnpm --filter @eddo/web-api dev
+
+# Vite on 5200
+pnpm --filter @eddo/web-client exec vite --port 5200 --strictPort
+
+# run specs
+E2E_API_PORT=3110 E2E_VITE_PORT=5200 pnpm exec playwright test \
+  --config e2e/playwright.config.ts e2e/ui/<spec>.spec.ts
+```
+
+Playwright reuses the running servers automatically. Each spec creates its own
+user via `createTestUser` (`e2e/helpers/test_data.ts`) so tests stay isolated
+on a shared instance.
+
+## Conventions
+
+- One spec file per feature area; helper modules under `e2e/helpers/`.
+- Seed data through the REST API (`seedTodo`), never through the UI, unless
+  the UI flow itself is under test.
+- Authenticate pages with `authenticatedPage` (pre-seeded token) unless the
+  auth flow is under test.
+- Assert on user-visible text and roles, not implementation details.
