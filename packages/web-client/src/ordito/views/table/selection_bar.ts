@@ -52,9 +52,7 @@ export function selectionCell(controller: TodoTableController, row: GridRow): Te
     aria-checked=${checked}
     title="Select row"
     onclick=${() => controller.grid().toggleRow(rowId)}
-  >
-    ${selected}
-  </button>`;
+  ></button>`;
 }
 
 /** Applies a bulk due date to the incomplete selected todos.

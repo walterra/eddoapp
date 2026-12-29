@@ -124,12 +124,16 @@ export function subtasksCell(surface: SubtaskCountsSurface, todo: Todo): Templat
     label: reactiveLabel(label),
     content: () => subtasksPopoverContent(todo._id),
     placement: 'bottom-start',
+    class: 'table-popover',
     triggerClass: 'cell-subtasks table-cell',
   });
 }
 
 /**
  * Tags cell: tag text trigger opening the tags popover.
+ *
+ * Untagged todos render the 'Add tags...' placeholder, mirroring the
+ * React TagsPopover trigger.
  *
  * @param todo the todo whose tags are shown
  * @return a cell template
@@ -139,9 +143,10 @@ export function tagsCell(todo: Todo): TemplateResult {
   return popover({
     open,
     onClose: () => open.set(false),
-    label: formatTags(todo.tags),
+    label: formatTags(todo.tags) || 'Add tags...',
     content: () => tagsPopoverContent(todo),
     placement: 'bottom-start',
+    class: 'table-popover',
     triggerClass: 'cell-tags table-cell',
   });
 }

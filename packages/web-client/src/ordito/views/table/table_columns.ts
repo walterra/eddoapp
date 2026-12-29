@@ -17,20 +17,20 @@ export type { GridRow } from '@orditojs/core';
 /** The default context label, mirroring the React table. */
 export const CONTEXT_DEFAULT = 'private';
 
-/** Column ids of the todo grid, in display order. */
+/** Column ids of the todo grid, in display order (React canonical order). */
 export const TABLE_COLUMN_IDS = [
   'status',
   'id',
   'title',
-  'context',
-  'subtasks',
-  'tags',
   'due',
+  'tags',
+  'active',
+  'subtasks',
+  'context',
   'completed',
   'repeat',
   'link',
   'description',
-  'active',
   'actions',
 ] as const;
 
@@ -45,20 +45,20 @@ export interface TableColumnSpec {
   readonly width: number;
 }
 
-/** Column specs in display order. */
+/** Column specs in display order (labels mirror the React view settings). */
 export const TABLE_COLUMNS: readonly TableColumnSpec[] = [
   { id: 'status', label: '', width: 52 },
   { id: 'id', label: 'ID', width: 200 },
   { id: 'title', label: 'Title', width: 300 },
-  { id: 'context', label: 'Context', width: 128 },
-  { id: 'subtasks', label: 'Subtasks', width: 80 },
+  { id: 'due', label: 'Due Date', width: 128 },
   { id: 'tags', label: 'Tags', width: 192 },
-  { id: 'due', label: 'Due', width: 128 },
-  { id: 'completed', label: 'Completed', width: 160 },
+  { id: 'active', label: 'Time Tracked', width: 112 },
+  { id: 'subtasks', label: 'Subtasks', width: 80 },
+  { id: 'context', label: 'Context', width: 128 },
+  { id: 'completed', label: 'Completed Date', width: 160 },
   { id: 'repeat', label: 'Repeat', width: 96 },
   { id: 'link', label: 'Link', width: 80 },
   { id: 'description', label: 'Description', width: 320 },
-  { id: 'active', label: 'Time', width: 112 },
   { id: 'actions', label: 'Actions', width: 52 },
 ];
 

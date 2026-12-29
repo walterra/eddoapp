@@ -251,7 +251,14 @@ export function editableDueCell(todo: Todo): TemplateResult {
   );
   const classes = baseClasses(field.state, 'table-cell cell-due');
 
-  return html`<span class=${classes.display} ondblclick=${field.start}> ${dueDate()} </span>
+  return html`<span
+      class=${classes.display}
+      style="color: var(--ob-primary); cursor: pointer;"
+      title="Double-click to edit due date"
+      ondblclick=${field.start}
+    >
+      ${dueDate()}
+    </span>
     <input
       type="date"
       class=${classes.edit}

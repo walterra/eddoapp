@@ -70,6 +70,28 @@ describe('columnSettingsContent', () => {
 
     expect(grid.columnVisibility['tags']?.peek()).toBe(false);
   });
+
+  it('renders checkbox glyphs instead of raw booleans', async () => {
+    const { controller } = fakeController();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{}', { status: 200 })),
+    );
+    result = render(() => html`${columnSettingsContent(controller)}`);
+
+    const tagsToggle = [...result.container.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('Tags'),
+    );
+    await userEvent.click(tagsToggle!);
+    await settle();
+
+    const texts = [...result.container.querySelectorAll('button')].map(
+      (button) => button.textContent ?? '',
+    );
+    expect(texts.some((text) => text.includes('\u2611'))).toBe(true);
+    expect(texts.some((text) => text.includes('\u2610'))).toBe(true);
+    expect(texts.some((text) => /\b(true|false)\b/.test(text))).toBe(false);
+  });
 });
 
 describe('columnSettingsButton', () => {

@@ -11,6 +11,11 @@ import { popover } from '@orditojs/ui-components';
 import { TABLE_COLUMNS } from './table_columns';
 import type { TodoTableController } from './table_grid';
 
+/** Humanizes a column id for the settings list when the spec has no label. */
+function labelFor(columnId: string): string {
+  return columnId.charAt(0).toUpperCase() + columnId.slice(1);
+}
+
 /** Builds the per-column visibility line of the settings popover. */
 function columnToggle(
   controller: TodoTableController,
@@ -20,6 +25,7 @@ function columnToggle(
   const visibility = controller.grid().columnVisibility[columnId];
   const isOn = computed(() => visibility === undefined || visibility());
   const checked = computed(() => String(isOn()));
+  const mark = computed(() => (isOn() ? '\u2611' : '\u2610'));
   const className = computed(() =>
     isOn() ? 'table-settings-item table-settings-on' : 'table-settings-item',
   );
@@ -31,7 +37,7 @@ function columnToggle(
       aria-checked=${checked}
       onclick=${() => controller.setColumnVisible(columnId, !isOn())}
     >
-      ${isOn} ${label}
+      ${mark} ${label}
     </button>
   </li>`;
 }
@@ -40,7 +46,9 @@ function columnToggle(
 export function columnSettingsContent(controller: TodoTableController): TemplateResult {
   return html`<div class="table-settings">
     <ul class="table-settings-list">
-      ${TABLE_COLUMNS.map((column) => columnToggle(controller, column.id, column.label || column.id))}
+      ${TABLE_COLUMNS.map((column) =>
+        columnToggle(controller, column.id, column.label || labelFor(column.id)),
+      )}
     </ul>
   </div>`;
 }
@@ -59,6 +67,7 @@ export function columnSettingsButton(controller: TodoTableController): TemplateR
     label: '⚙',
     content: () => columnSettingsContent(controller),
     placement: 'bottom-end',
+    class: 'table-popover',
     triggerClass: 'table-settings-button',
   });
 }
