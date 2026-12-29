@@ -216,6 +216,17 @@ const OB_TABLE = `
 .table-page-prev:hover, .table-page-next:hover { background: var(--ob-surface-hover); }
 .table-page-size { border: 1px solid var(--ob-border-strong); border-radius: 6px; background: var(--ob-surface); color: var(--ob-text); padding: 4px; }
 .table-error { padding: 8px 16px; font-size: 0.875rem; color: var(--ob-danger); }
+/** Table overlays and cell triggers: the kit's --oc-* colors are theme-blind, so the table's popover panels, dropdown menu and delete modal re-resolve through the --ob-* palette (flips under .dark). */
+.oc-popover__trigger.cell-tags, .oc-popover__trigger.cell-subtasks { border: 1px solid var(--ob-border); border-radius: 4px; background: var(--ob-surface); color: var(--ob-text-muted); }
+.cell-tags:hover, .cell-subtasks:hover { background: var(--ob-surface-hover); color: var(--ob-text); }
+.oc-popover.table-popover { border-color: var(--ob-border); background: var(--ob-surface); color: var(--ob-text); }
+.oc-dropdown__menu.table-dropdown { border-color: var(--ob-border); background: var(--ob-surface); }
+.table-dropdown .oc-dropdown__item { color: var(--ob-text); }
+.table-dropdown .oc-dropdown__item--active { background: var(--ob-surface-hover); }
+.table-actions-cell .oc-dropdown__trigger { border: none; background: transparent; color: var(--ob-text-muted); }
+.oc-modal__dialog.table-modal { background: var(--ob-surface); color: var(--ob-text); }
+.oc-modal__dialog.table-modal .oc-modal__title { color: var(--ob-text); }
+.oc-modal__dialog.table-modal .oc-modal__close { color: var(--ob-text-muted); }
 `;
 
 /** Complete stylesheet: palette, interaction rules, then per-surface blocks. */

@@ -190,6 +190,7 @@ export function deleteConfirmation(
     open,
     onClose: () => open.set(false),
     title: 'Delete todo',
+    class: 'table-modal',
     children: html`<div class="table-delete-body">
       <p>Delete <strong>${todoTitle}</strong>? This cannot be undone.</p>
       <div class="table-delete-actions">
@@ -300,7 +301,7 @@ export function rowActionsMenu(options: RowActionsMenuOptions): TemplateResult {
     onClose: () => open.set(false),
     label: '\u22EE',
     items,
-    class: 'table-row-menu',
+    class: 'table-row-menu table-dropdown',
   });
   const confirm = deleteConfirmation(todo.title, deleteOpen, () => {
     deleteOpen.set(false);
