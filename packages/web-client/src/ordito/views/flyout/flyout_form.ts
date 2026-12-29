@@ -228,14 +228,18 @@ export function createFlyoutEditor(todo: Todo, options: FlyoutFormOptions): Flyo
     todo,
   });
 
-  const template = html`<form class="oc-flyout-form flex flex-col gap-4" data-testid="flyout-edit-form" onsubmit=${save}
-    >${scalarFields(form, options.timeZone ?? getSystemTimeZone())}
+  const template = html`<form
+    class="oc-flyout-form flex flex-col gap-4"
+    data-testid="flyout-edit-form"
+    onsubmit=${save}
+  >
+    ${scalarFields(form, options.timeZone ?? getSystemTimeZone())}
     ${flyoutTagsField(form.fields.tags as TagsFieldApi, tagSuggestionDeps())}
     ${blockedByField(blockedBy, () => [todo._id, ...blockedBy.blockedBy()])}
     <p class="text-sm text-red-600" role="alert">${computed(() => bannerError() ?? '')}</p>
-    <div class="flex justify-end gap-2"
-      >${button({ children: 'Save', type: 'submit', variant: 'primary' })}</div
-    ></form>
-  </div>`;
+    <div class="flex justify-end gap-2">
+      ${button({ children: 'Save', type: 'submit', variant: 'primary' })}
+    </div>
+  </form>`;
   return { form, isDirty, template };
 }
