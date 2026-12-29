@@ -121,6 +121,20 @@ pnpm test:all          # Run full test suite with linting
 pnpm test:ci           # CI test suite
 ```
 
+### UI E2E Tests (Playwright)
+
+Browser tests in `e2e/` drive the real UI against dev-mode servers.
+A CouchDB testcontainer starts automatically; Playwright starts the Vite
+(5173) and web-api (3000) dev servers, reusing them when `pnpm dev` is already running.
+
+```bash
+pnpm test:e2e:ui:install   # One-time: downloads the Chromium browser
+pnpm test:e2e:ui           # Run UI e2e tests
+```
+
+On Linux CI-style hosts, install browser system dependencies with
+`pnpm exec playwright install --with-deps chromium`.
+
 Run VCR boundary tests with `pnpm test:integration:agent-loop -- packages/telegram_bot/src/integration-tests/vcr`.
 The runner provisions disposable CouchDB and MCP services; these tests make no live LLM requests.
 
