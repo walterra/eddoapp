@@ -14,7 +14,7 @@ import { shiftDays } from './time_range';
 
 export { weekRange } from './time_range';
 
-/** Completion filter shared by the board header and grouping logic. */
+/** Completion filter shared by the toolbar filter and grouping logic. */
 export type CompletionStatus = 'all' | 'completed' | 'incomplete';
 
 /** Date-only (YYYY-MM-DD) query range for the board. */

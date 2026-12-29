@@ -2,8 +2,9 @@
  * Ordito board view: a Kanban layout of todos grouped by GTD context.
  *
  * State lives in board_state.ts (keyed resources, merged columns, actions);
- * this module renders the template: header, columns, date groups, cards, the
- * error banner, the empty notice, and the download-json link. Moves are wired
+ * this module renders the template: columns, date groups, cards, the error
+ * banner, the empty notice, and the download-json link. The toolbar filter
+ * bar owns range navigation and filters. Moves are wired
  * through ordito's drag-and-drop primitives (board_dnd.ts) — pointer drag and
  * the keyboard move mode share one code path. Mutations: optimistic
  * completion toggle, time-tracking start/stop, and context/due-date moves;
@@ -33,41 +34,9 @@ import { ensureObStyles } from '../ob_styles';
 import { type BoardEntry, type MergedColumn, type MergedDateGroup } from './board_activity_merge';
 import { todoCard } from './board_card';
 import { subtaskCountsResource, type SubtaskCount } from './board_children';
-import { type CompletionStatus } from './board_columns';
 import { wireBoardDnd } from './board_dnd';
 import { boardErrorBanner } from './board_error_banner';
-import { boardHeader, type BoardHeaderDeps } from './board_header';
 import { createBoardState, type BoardState, type BoardViewOptions } from './board_state';
-import { type TimeRangePeriod } from './time_range';
-
-/** Completion statuses offered in the header filter. */
-const STATUS_OPTIONS: ReadonlyArray<{ value: CompletionStatus; label: string }> = [
-  { value: 'all', label: 'All' },
-  { value: 'incomplete', label: 'Open' },
-  { value: 'completed', label: 'Done' },
-];
-
-/** Builds the header's reactive dependency bundle from board state. */
-function headerDeps(state: BoardState): BoardHeaderDeps {
-  return {
-    rangeLabel: computed(() => state.rangeLabel()),
-    canShift: computed(() => state.canShift()),
-    onShift: state.shift,
-    onToday: state.today,
-    selectedPeriod: computed<TimeRangePeriod>(() => state.selection().type),
-    onSelectPeriod: state.selectPeriod,
-    onApplyCustom: state.applyCustom,
-    statusOptions: STATUS_OPTIONS,
-    status: computed<CompletionStatus>(() => state.status()),
-    onSelectStatus: (status: CompletionStatus) => state.status.set(status),
-    contexts: computed<string[]>(() => state.contexts().data ?? []),
-    selectedContexts: computed<string[]>(() => state.selectedContexts()),
-    onToggleContext: state.toggleContext,
-    tags: computed<string[]>(() => state.tags().data ?? []),
-    selectedTags: computed<string[]>(() => state.selectedTags()),
-    onToggleTag: state.toggleTag,
-  };
-}
 
 /** Sums the todo count of one column across its date groups. */
 function columnCount(column: MergedColumn): number {
@@ -181,12 +150,12 @@ function downloadHref(todos: Todo[]): string {
   return 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(todos, null, 2));
 }
 
-/** Builds the full board template: header, banner, columns, download link. */
+/** Builds the board template: banner, columns, empty notice, download link. */
 function boardView(state: BoardState): TemplateResult {
   const isEmpty = computed(() => state.columns().length === 0);
   const href = computed(() => downloadHref(state.todos()().data ?? []));
   return html`<div class="ob-board">
-    ${boardHeader(headerDeps(state))} ${boardErrorBanner(state.errors.error, state.errors.dismiss)}
+    ${boardErrorBanner(state.errors.error, state.errors.dismiss)}
     <div class="ob-board__columns">
       ${keyed(state.columns, { key: (column) => column.context }, columnRenderer(state))}
       <p class="ob-board__empty" hidden=${computed(() => !isEmpty())}>No todos in this range.</p>
@@ -209,7 +178,7 @@ function watchSubtaskCounts(state: BoardState): void {
  * Mounts the board view into a container.
  *
  * Wires the keyed resources (range todos, activities, subtask counts,
- * contexts, tags, active ids), the drag-and-drop/keyboard bindings, starts
+ * active ids), the drag-and-drop/keyboard bindings, starts
  * the changes bridge for live invalidation, and renders columns with keyed().
  *
  * @param boardContainer the element the board renders into
@@ -238,8 +207,6 @@ export function mount(boardContainer: HTMLElement, options: BoardViewOptions = {
 
   void state?.todos.peek().refresh();
   void state?.activities.peek().refresh();
-  void state?.contexts.refresh();
-  void state?.tags.refresh();
   void state?.active.refresh();
 
   const bridge: ChangesBridge | undefined =

@@ -1,11 +1,12 @@
 /**
  * Board state for the ordito board view: signals, computeds, and actions.
  *
- * Owns the range/selection signals, the keyed resources (range todos,
- * overlapping activities, subtask counts, contexts, tags, active ids), the
- * merged-columns computed, the mutation error store, and every board action:
- * range navigation, filters, completion and time-tracking toggles, and
+ * Owns the keyed resources (range todos, overlapping activities, subtask
+ * counts, active ids), the merged-columns computed, the mutation error
+ * store, and every board action: completion and time-tracking toggles, and
  * context/due-date moves (applied from drag and keyboard commits alike).
+ * Range navigation and filters belong to the toolbar filter bar; the query
+ * range arrives from the island settings at mount.
  */
 
 import {
@@ -21,8 +22,6 @@ import { getSystemTimeZone, type Activity, type Todo } from '@eddo/core-shared';
 
 import {
   activeTodoIdsResource,
-  contextsResource,
-  tagsResource,
   todosInRange,
   toggleCompletedMutation,
   updateTodoMutation,
@@ -34,13 +33,6 @@ import { weekRange, type CompletionStatus, type DateRange } from './board_column
 import { applyDrop, type BoardDropTarget } from './board_dnd';
 import { createBoardErrorStore, type BoardErrorStore } from './board_errors';
 import { openSubtasksPopover } from './board_subtasks_popover';
-import {
-  formatRangeLabel,
-  rangeForSelection,
-  shiftRangeByPeriod,
-  type TimeRangePeriod,
-  type TimeRangeSelection,
-} from './time_range';
 import { toggleTimeTrackingMutation } from './time_tracking';
 
 /** Options for the board view mount. */
@@ -57,13 +49,9 @@ export interface BoardViewOptions {
 
 /** Reactive state and actions shared by every part of the board template. */
 export interface BoardState {
-  readonly range: Signal<DateRange>;
-  readonly selection: Signal<TimeRangeSelection>;
   readonly todos: Signal<Resource<Todo[]>>;
   readonly activities: Signal<Resource<Activity[]>>;
   readonly subtaskCounts: Signal<Resource<Map<string, SubtaskCount>>>;
-  readonly contexts: Resource<string[]>;
-  readonly tags: Resource<string[]>;
   readonly active: Resource<string[]>;
   readonly errors: BoardErrorStore;
   readonly status: Signal<CompletionStatus>;
@@ -72,15 +60,6 @@ export interface BoardState {
   readonly columns: Computed<MergedColumn[]>;
   readonly activeIds: Computed<ReadonlySet<string>>;
   readonly countsById: Computed<Map<string, SubtaskCount>>;
-  rangeLabel(): string;
-  canShift(): boolean;
-  setRange(next: DateRange): void;
-  shift(steps: number): void;
-  today(): void;
-  selectPeriod(period: TimeRangePeriod): void;
-  applyCustom(start: string, end: string): void;
-  toggleContext(context: string): void;
-  toggleTag(tag: string): void;
   toggleCompleted(todo: Todo): void;
   toggleTracking(todo: Todo): void;
   showSubtasks(todo: Todo, anchor: Element): void;
@@ -123,17 +102,11 @@ function createBoardSignals(options: BoardViewOptions) {
   const timeZone = options.timeZone ?? getSystemTimeZone();
   const initialRange = options.range ?? weekRange(now);
   return {
-    now,
-    timeZone,
-    range: signal<DateRange>(initialRange),
-    selection: signal<TimeRangeSelection>({ type: 'week' }),
     todos: signal<Resource<Todo[]>>(todosInRange(initialRange.start, initialRange.end)),
     activities: signal<Resource<Activity[]>>(
       activitiesResource(initialRange.start, initialRange.end, timeZone),
     ),
     subtaskCounts: signal<Resource<Map<string, SubtaskCount>>>(subtaskCountsResource([])),
-    contexts: contextsResource(),
-    tags: tagsResource(),
     active: activeTodoIdsResource(),
     errors: createBoardErrorStore(),
     status: signal<CompletionStatus>('all'),
@@ -161,46 +134,11 @@ function createBoardComputeds(signals: ReturnType<typeof createBoardSignals>) {
   return { columns, activeIds, countsById };
 }
 
-/** Creates the range navigation actions (shift, today, period, custom). */
-function createRangeActions(signals: ReturnType<typeof createBoardSignals>) {
-  const setRange = (next: DateRange): void => {
-    signals.todos.set(todosInRange(next.start, next.end));
-    signals.activities.set(activitiesResource(next.start, next.end, signals.timeZone));
-    signals.range.set(next);
-    void signals.todos.peek().refresh();
-    void signals.activities.peek().refresh();
-  };
-  return {
-    setRange,
-    shift: (steps: number): void =>
-      setRange(shiftRangeByPeriod(signals.range.peek(), signals.selection.peek().type, steps)),
-    today: (): void => {
-      signals.selection.set({ type: 'week' });
-      setRange(weekRange(signals.now));
-    },
-    selectPeriod: (period: TimeRangePeriod): void => {
-      signals.selection.set({ type: period });
-      if (period !== 'custom') setRange(rangeForSelection(signals.now, { type: period }));
-    },
-    applyCustom: (start: string, end: string): void => {
-      const selection: TimeRangeSelection = { type: 'custom', startDate: start, endDate: end };
-      signals.selection.set(selection);
-      setRange(rangeForSelection(signals.now, selection));
-    },
-  };
-}
-
-/** Creates the per-item actions (filters, toggles, popover, moves). */
+/** Creates the per-item actions (toggles, popover, moves). */
 function createItemActions(signals: ReturnType<typeof createBoardSignals>) {
   const toggle = toggleCompletedMutation();
   const tracking = toggleTimeTrackingMutation();
-  const toggleIn = (target: Signal<string[]>, value: string): void =>
-    target.update((current) =>
-      current.includes(value) ? current.filter((entry) => entry !== value) : [...current, value],
-    );
   return {
-    toggleContext: (context: string): void => toggleIn(signals.selectedContexts, context),
-    toggleTag: (tag: string): void => toggleIn(signals.selectedTags, tag),
     toggleCompleted: (todo: Todo): void => {
       void toggle.run({ todo }).catch((error: unknown) => {
         console.error('board: completion toggle failed', error);
@@ -230,16 +168,11 @@ function createItemActions(signals: ReturnType<typeof createBoardSignals>) {
 export function createBoardState(options: BoardViewOptions): BoardState {
   const signals = createBoardSignals(options);
   const computeds = createBoardComputeds(signals);
-  const rangeActions = createRangeActions(signals);
   const itemActions = createItemActions(signals);
   return {
-    range: signals.range,
-    selection: signals.selection,
     todos: signals.todos,
     activities: signals.activities,
     subtaskCounts: signals.subtaskCounts,
-    contexts: signals.contexts,
-    tags: signals.tags,
     active: signals.active,
     errors: signals.errors,
     status: signals.status,
@@ -248,15 +181,6 @@ export function createBoardState(options: BoardViewOptions): BoardState {
     columns: computeds.columns,
     activeIds: computeds.activeIds,
     countsById: computeds.countsById,
-    rangeLabel: (): string => formatRangeLabel(signals.selection(), signals.range()),
-    canShift: (): boolean => signals.selection().type !== 'all-time',
-    setRange: rangeActions.setRange,
-    shift: rangeActions.shift,
-    today: rangeActions.today,
-    selectPeriod: rangeActions.selectPeriod,
-    applyCustom: rangeActions.applyCustom,
-    toggleContext: itemActions.toggleContext,
-    toggleTag: itemActions.toggleTag,
     toggleCompleted: itemActions.toggleCompleted,
     toggleTracking: itemActions.toggleTracking,
     showSubtasks: itemActions.showSubtasks,

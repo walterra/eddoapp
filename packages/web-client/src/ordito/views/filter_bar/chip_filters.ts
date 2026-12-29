@@ -68,8 +68,7 @@ function suggestionList(
 /** Builds the selected-chips row with the right data attribute per kind.
  *
  * Attribute names cannot be interpolated in ordito templates, so the chip
- * is chosen between two literal templates (same constraint as
- * views/board/board_header.ts).
+ * is chosen between two literal templates.
  */
 function chipRow(classes: ChipClasses, deps: ChipFilterDeps): TemplateResult {
   const count = computed(() => deps.selected().length);

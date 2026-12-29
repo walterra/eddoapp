@@ -1,18 +1,19 @@
 /**
- * Time-range periods for the ordito board view.
+ * Time-range periods for the ordito views.
  *
  * Mirrors the React board's time-range semantics (calculateDateRange in
  * todo_board_helpers.ts): day/week/month/year periods derive a date-only
  * range from a reference date, custom carries explicit bounds, all-time spans
- * the fixed 2000-2099 window. Period-aware shifting drives prev/next.
+ * the fixed 2000-2099 window. Drives the toolbar filter bar's period
+ * navigation and the board/table island mount ranges.
  */
 
 import { type DateRange } from './board_columns';
 
-/** Period granularity offered in the board header. */
+/** Period granularity offered by the toolbar period picker. */
 export type TimeRangePeriod = 'day' | 'week' | 'month' | 'year' | 'all-time' | 'custom';
 
-/** Header time-range selection: a period plus optional custom bounds. */
+/** Time-range selection: a period plus optional custom bounds. */
 export interface TimeRangeSelection {
   /** Selected period. */
   readonly type: TimeRangePeriod;
@@ -40,17 +41,6 @@ export function shiftDays(date: string, days: number): string {
   return shifted.toISOString().slice(0, 10);
 }
 
-/** Adds whole months to a date-only string, clamping to month end. */
-export function addMonths(date: string, months: number): string {
-  const [year, month, day] = date.split('-').map(Number);
-  const target = new Date(Date.UTC(year!, month! - 1 + months!, 1));
-  const daysInMonth = new Date(target.getUTCFullYear(), target.getUTCMonth() + 1, 0).getUTCDate();
-  const clampedDay = Math.min(day!, daysInMonth);
-  const yyyy = target.getUTCFullYear().toString().padStart(4, '0');
-  const mm = String(target.getUTCMonth() + 1).padStart(2, '0');
-  return `${yyyy}-${mm}-${String(clampedDay).padStart(2, '0')}`;
-}
-
 /** Returns the Monday-based week containing the reference date. */
 export function weekRange(reference: Date): DateRange {
   const daysSinceMonday = (reference.getDay() + 6) % 7;
@@ -75,13 +65,13 @@ export function yearRange(reference: Date): DateRange {
 }
 
 /**
- * Derives the query range for a header selection.
+ * Derives the query range for a selection.
  *
  * Mirrors calculateDateRange: custom falls back to the current week when its
  * bounds are incomplete; every other period derives from the reference date.
  *
  * @param reference date the period anchors on
- * @param selection header selection (period plus optional custom bounds)
+ * @param selection selection (period plus optional custom bounds)
  * @return date-only inclusive range
  */
 export function rangeForSelection(reference: Date, selection: TimeRangeSelection): DateRange {
@@ -104,44 +94,4 @@ export function rangeForSelection(reference: Date, selection: TimeRangeSelection
     default:
       return weekRange(reference);
   }
-}
-
-/**
- * Shifts a range by whole period units (negative steps move backwards).
- *
- * Day shifts one day per step, week seven, month and year calendar units;
- * custom shifts by week; all-time never moves.
- *
- * @param range the range to shift
- * @param period the period whose unit drives the shift
- * @param steps signed number of period units
- * @return the shifted range
- */
-export function shiftRangeByPeriod(
-  range: DateRange,
-  period: TimeRangePeriod,
-  steps: number,
-): DateRange {
-  if (period === 'all-time' || steps === 0) return range;
-  if (period === 'month') {
-    return { start: addMonths(range.start, steps), end: addMonths(range.end, steps) };
-  }
-  if (period === 'year') {
-    return { start: addMonths(range.start, 12 * steps), end: addMonths(range.end, 12 * steps) };
-  }
-  const days = period === 'week' || period === 'custom' ? steps * 7 : steps;
-  return { start: shiftDays(range.start, days), end: shiftDays(range.end, days) };
-}
-
-/**
- * Human-readable header label for a selection and range.
- *
- * @param selection the header selection
- * @param range the currently queried range
- * @return label text ("Custom range", "Week", "2026-12-21 → 2026-12-27", …)
- */
-export function formatRangeLabel(selection: TimeRangeSelection, range: DateRange): string {
-  if (selection.type === 'all-time') return 'All time';
-  if (selection.type === 'custom') return `${range.start} → ${range.end}`;
-  return `${range.start} → ${range.end}`;
 }

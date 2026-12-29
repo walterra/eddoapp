@@ -1,7 +1,9 @@
 /**
- * Tests for the ordito board view: rendering, filters, optimistic mutations
+ * Tests for the ordito board view: rendering, optimistic mutations
  * with the error banner, pointer drag-and-drop, the keyboard move fallback,
- * read-only activity rows, and the card download/link affordances.
+ * read-only activity rows, and the card download/link affordances. The
+ * board renders no internal header; the toolbar filter bar owns range and
+ * filter controls.
  * Modeled on todo_resources.test.ts: mocked localStorage + global fetch,
  * keyed cache assertions via peekResource.
  */
@@ -167,38 +169,16 @@ describe('board rendering', () => {
     expect(cardFor('t2')?.querySelector('.ob-card__timer')?.hasAttribute('hidden')).toBe(true);
   });
 
-  it('filters columns when a context chip is pressed', async () => {
-    mountBoard({
-      todos: [makeTodo('w1', { context: 'work' }), makeTodo('h1', { context: 'home' })],
-      contexts: ['work', 'home'],
-    });
+  it('renders no internal header: the toolbar filter bar owns range and filters', async () => {
+    mountBoard({ todos: [makeTodo('h1', { context: 'work' })], contexts: ['work'], tags: ['x'] });
     await settle();
-    await waitFor(() => container.querySelectorAll('.ob-board__column').length === 2);
+    await waitFor(() => container.querySelector('.ob-board__columns') !== null);
 
-    const chip = container.querySelector('[data-context="work"].ob-context-filter');
-    expect(chip).not.toBeNull();
-    userEvent.click(chip!);
-    await settle();
-
-    expect(chip!.getAttribute('aria-pressed')).toBe('true');
-    const contexts = Array.from(container.querySelectorAll('.ob-board__column')).map((column) =>
-      column.getAttribute('data-context'),
-    );
-    expect(contexts).toEqual(['work']);
-  });
-
-  it('filters by completion status through the header buttons', async () => {
-    mountBoard({
-      todos: [makeTodo('o1'), makeTodo('d1', { completed: '2026-12-22T10:00:00.000Z' })],
-    });
-    await settle();
-    await waitFor(() => cardFor('o1') !== null);
-
-    userEvent.click(container.querySelector('[data-status="completed"]')!);
-    await settle();
-
-    expect(cardFor('o1')).toBeNull();
-    expect(cardFor('d1')?.getAttribute('data-completed')).toBe('true');
+    expect(container.querySelector('.ob-board__header')).toBeNull();
+    expect(container.querySelector('[data-period]')).toBeNull();
+    expect(container.querySelector('[data-status]')).toBeNull();
+    expect(container.querySelector('.ob-context-filter')).toBeNull();
+    expect(container.querySelector('.ob-tag-filter')).toBeNull();
   });
 });
 
@@ -576,62 +556,6 @@ describe('card affordances', () => {
     expect(href.startsWith('data:text/json;charset=utf-8,')).toBe(true);
     const todos = JSON.parse(decodeURIComponent(href.replace('data:text/json;charset=utf-8,', '')));
     expect(todos[0].title).toBe('One todo');
-  });
-});
-
-describe('tag filter and period picker', () => {
-  it('filters by tag chips from the tags resource', async () => {
-    mountBoard({
-      todos: [makeTodo('t1', { tags: ['urgent'] }), makeTodo('t2', { tags: [] })],
-      tags: ['urgent'],
-    });
-    await settle();
-    await waitFor(() => cardFor('t1') !== null);
-
-    userEvent.click(container.querySelector('[data-tag="urgent"].ob-tag-filter')!);
-    await settle();
-
-    expect(cardFor('t1')).not.toBeNull();
-    expect(cardFor('t2')).toBeNull();
-  });
-
-  it('queries the selected day range from the period picker', async () => {
-    const now = new Date(2026, 11, 23);
-    const fetchMock = mountBoard({ todos: [], now });
-    await settle();
-    await waitFor(() => container.querySelector('[data-period="day"]') !== null);
-
-    userEvent.click(container.querySelector('[data-period="day"]')!);
-    await settle();
-
-    const rangeCalls = fetchMock.mock.calls.filter(([input]) =>
-      String(input).includes('/api/todos?'),
-    );
-    expect(String(rangeCalls[rangeCalls.length - 1]![0])).toContain('start=2026-12-23');
-    expect(String(rangeCalls[rangeCalls.length - 1]![0])).toContain('end=2026-12-23');
-  });
-
-  it('applies custom bounds through the Apply button', async () => {
-    const fetchMock = mountBoard({ todos: [] });
-    await settle();
-    await waitFor(() => container.querySelector('[data-period="custom"]') !== null);
-
-    userEvent.click(container.querySelector('[data-period="custom"]')!);
-    await settle();
-    const startInput = container.querySelector('.ob-board__custom-start') as HTMLInputElement;
-    const endInput = container.querySelector('.ob-board__custom-end') as HTMLInputElement;
-    startInput.value = '2026-11-01';
-    startInput.dispatchEvent(new Event('input', { bubbles: true }));
-    endInput.value = '2026-11-30';
-    endInput.dispatchEvent(new Event('input', { bubbles: true }));
-    userEvent.click(container.querySelector('.ob-board__custom-apply')!);
-    await settle();
-
-    const rangeCalls = fetchMock.mock.calls.filter(([input]) =>
-      String(input).includes('/api/todos?'),
-    );
-    expect(String(rangeCalls[rangeCalls.length - 1]![0])).toContain('start=2026-11-01');
-    expect(String(rangeCalls[rangeCalls.length - 1]![0])).toContain('end=2026-11-30');
   });
 });
 
