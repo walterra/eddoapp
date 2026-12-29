@@ -27,6 +27,7 @@ import {
 
 import type { Todo } from '@eddo/core-shared';
 
+import { startChangesBridge, type ChangesBridge } from '../../changes_bridge';
 import { ensureObStyles } from '../ob_styles';
 import { bulkToolbar, selectionCell } from './selection_bar';
 import { renderCell, type RowRenderingContext } from './table_cells';
@@ -147,9 +148,7 @@ function tableHeader(controller: TodoTableController): TemplateResult {
       aria-checked=${allChecked}
       title="Select all"
       onclick=${() => (allSelected() ? controller.grid().clearSelection() : controller.grid().selectAll())}
-    >
-      ${allSelected}
-    </button>
+    ></button>
     ${TABLE_COLUMNS.map((column) => headerCell(controller, column.id, column.label))}
     ${columnSettingsButton(controller)}
   </div>`;
@@ -226,19 +225,39 @@ function renderItem(
 }
 
 /**
+ * Fingerprint of one todo's displayed data.
+ *
+ * virtualKeyed keeps a surviving entry as-is while its key and index are
+ * unchanged, so a row whose todo mutates without moving (a completion
+ * toggle, an inline edit) would render stale content. Folding the revision
+ * and the editable fields into the key forces a fresh render on change.
+ *
+ * @param todo the todo behind one row
+ * @return the fingerprint string
+ */
+function todoFingerprint(todo: Todo): string {
+  return [todo._rev ?? '', todo.completed ?? '', todo.title, todo.due, todo.tags.join(',')].join(
+    '|',
+  );
+}
+
+/**
  * Key of one grouped render item for virtualKeyed.
  *
  * Row keys resolve through the controller (projected rows may lack the id
- * column), so keys stay unique and stable under column visibility changes.
+ * column) and carry the todo fingerprint, so keys stay unique and stable
+ * under column visibility changes while data mutations re-render rows.
  *
  * @param controller the table controller
  * @param item the grouped render item
  * @return the stable item key
  */
 function itemKey(controller: TodoTableController, item: RenderItem): string {
-  if (item.kind === 'group') return `group:${item.context}`;
-  if (item.kind === 'child') return `child:${item.todo._id}`;
-  return rowTodoId(controller, item.row);
+  if (item.kind === 'group') return `group:${item.context}:${item.rowCount}:${item.duration}`;
+  if (item.kind === 'child') return `child:${item.todo._id}:${todoFingerprint(item.todo)}`;
+  const todo = controller.todoAt(Number(item.row[DEFAULT_ROW_ID_COLUMN]));
+  const id = todo?._id ?? rowTodoId(controller, item.row);
+  return `row:${id}:${todo === undefined ? '' : todoFingerprint(todo)}`;
 }
 
 /** Derives the status line text from resource status and row count. */
@@ -278,7 +297,11 @@ export function todoTableView(options: TableViewOptions): TemplateResult {
   const body = errorBoundary(
     (error: unknown) => html`<p class="table-error">Failed to render todos: ${String(error)}</p>`,
     () =>
-      html`<div class="table-scroll" ref=${options.scrollRef ?? noopRef}>
+      html`<div
+        class="table-scroll"
+        style="max-height: calc(100vh - 230px);"
+        ref=${options.scrollRef ?? noopRef}
+      >
         ${tableHeader(controller)}
         <div class="table-rows">${items}</div>
       </div>`,
@@ -296,6 +319,8 @@ export function todoTableView(options: TableViewOptions): TemplateResult {
 export interface MountTodoTableOptions {
   /** Reactive table surface (grid, status, windowed rows). */
   readonly controller: TodoTableController;
+  /** When false, skips the changes-bridge subscription (tests). */
+  readonly live?: boolean;
   /** Items rendered beyond the visible range on each side. */
   readonly overscan?: number;
   /** Host edit callback; the action-menu item is hidden when absent. */
@@ -307,15 +332,19 @@ export interface MountTodoTableOptions {
 }
 
 /**
- * Mounts the table into a real container and wires the scroll viewport
- * onto the rendered scroll element through a ref binding (#98).
+ * Mounts the table into a real container, wires the scroll viewport onto
+ * the rendered scroll element through a ref binding (#98) and subscribes
+ * the shared changes bridge so server edits revalidate the range resource
+ * the same way the board view does (the shell owns no bridge itself).
  *
  * @param el container element to mount into
  * @param options controller and optional view options
- * @return teardown disposing template, popovers and scroll wiring
+ * @return teardown disposing template, popovers, bridge and scroll wiring
  */
 export function mountTodoTable(el: Element, options: MountTodoTableOptions): () => void {
   ensureObStyles();
+  const bridge: ChangesBridge | undefined =
+    options.live === false ? undefined : startChangesBridge();
   const scroll = createScrollViewport();
   const attachScroll: TemplateRef<HTMLElement> = (element) =>
     element === null ? undefined : scroll.attach(element);
@@ -329,5 +358,9 @@ export function mountTodoTable(el: Element, options: MountTodoTableOptions): () 
     ...(options.onShowDependencies ? { onShowDependencies: options.onShowDependencies } : {}),
   });
   // Template disposal cascades: the scroll ref cleanup detaches the wiring.
-  return mount(result, el);
+  const disposeTemplate = mount(result, el);
+  return () => {
+    bridge?.close();
+    disposeTemplate();
+  };
 }
