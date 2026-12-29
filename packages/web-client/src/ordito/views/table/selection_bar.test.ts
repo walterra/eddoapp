@@ -182,10 +182,12 @@ describe('bulkToolbar', () => {
 
   it('sets the bulk due date on incomplete selected todos', async () => {
     const bodies: Array<Record<string, unknown>> = [];
+    const urls: string[] = [];
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (_url: string, init?: RequestInit) => {
+      vi.fn(async (url: string, init?: RequestInit) => {
         bodies.push(JSON.parse(String(init?.body)));
+        urls.push(String(url));
         return jsonResponse(TODOS[0]);
       }),
     );
@@ -203,15 +205,19 @@ describe('bulkToolbar', () => {
 
     expect(bodies).toHaveLength(2);
     expect(bodies.every((body) => body.due === '2027-01-15')).toBe(true);
-    expect(bodies.map((body) => body._id)).toEqual(['a', 'b']);
+    // Server-managed fields stay out of the body; the todo id rides in the URL.
+    expect(urls.map((url) => new URL(url, 'http://localhost').pathname)).toEqual([
+      '/api/todos/a',
+      '/api/todos/b',
+    ]);
   });
 
   it('skips todos that already carry the bulk due date', async () => {
-    const bodies: Array<Record<string, unknown>> = [];
+    const urls: string[] = [];
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (_url: string, init?: RequestInit) => {
-        bodies.push(JSON.parse(String(init?.body)));
+      vi.fn(async (url: string) => {
+        urls.push(String(url));
         return jsonResponse(TODOS[0]);
       }),
     );
@@ -232,7 +238,7 @@ describe('bulkToolbar', () => {
     await userEvent.click(result.container.querySelector<HTMLElement>('.table-toolbar-due-apply')!);
     await settle();
 
-    expect(bodies).toHaveLength(1);
-    expect(bodies[0]?._id).toBe('b');
+    expect(urls).toHaveLength(1);
+    expect(new URL(urls[0] ?? '', 'http://localhost').pathname).toBe('/api/todos/b');
   });
 });
