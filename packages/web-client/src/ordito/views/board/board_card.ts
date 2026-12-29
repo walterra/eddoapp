@@ -11,10 +11,10 @@
  */
 
 import { type Computed, computed, html, type TemplateResult } from '@orditojs/core';
-import { CheckIcon, ClockIcon } from '@orditojs/icons';
+import { CheckIcon } from '@orditojs/icons';
 import { badge } from '@orditojs/ui-components';
 
-import { type Todo } from '@eddo/core-shared';
+import { getActiveDuration, getFormattedDuration, type Todo } from '@eddo/core-shared';
 
 import { EMPTY_SUBTASK_COUNT, type SubtaskCount } from './board_children';
 
@@ -22,6 +22,12 @@ import { EMPTY_SUBTASK_COUNT, type SubtaskCount } from './board_children';
 export interface TodoCardDeps {
   /** Whether this todo's time tracker is running (reactive). */
   readonly isActive: Computed<boolean>;
+  /** The todo's live time-tracking map (reactive; the frozen card prop goes stale). */
+  readonly liveActive: Computed<Todo['active']>;
+  /** Board-wide tick signal driving the live duration readout (reactive). */
+  readonly tick: () => number;
+  /** The card's date-group date (YYYY-MM-DD); scopes the duration readout. */
+  readonly activeDate: string;
   /** Subtask counts for this todo; undefined or total 0 hides the indicator. */
   readonly subtaskCount: Computed<SubtaskCount | undefined>;
   /** Toggles completion through the board's mutation. */
@@ -30,6 +36,31 @@ export interface TodoCardDeps {
   readonly onToggleTracking: (todo: Todo) => void;
   /** Opens the subtasks popover anchored on the indicator button. */
   readonly onShowSubtasks: (todo: Todo, anchor: Element) => void;
+}
+
+/**
+ * Builds a play-circle icon template for an idle time tracker (React parity).
+ *
+ * @return the icon template; fresh per call so cards never share nodes
+ */
+function playIcon(): TemplateResult {
+  return html`<svg viewBox="0 0 24 24" style="width: 1.3em; height: 1.3em" aria-hidden="true">
+    <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2" />
+    <path d="M10 8.5l5.5 3.5-5.5 3.5z" fill="currentColor" />
+  </svg>`;
+}
+
+/**
+ * Builds a pause-circle icon template for a running time tracker.
+ *
+ * @return the icon template; fresh per call so cards never share nodes
+ */
+function pauseIcon(): TemplateResult {
+  return html`<svg viewBox="0 0 24 24" style="width: 1.3em; height: 1.3em" aria-hidden="true">
+    <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2" />
+    <rect x="9" y="8" width="2.4" height="8" fill="currentColor" />
+    <rect x="12.6" y="8" width="2.4" height="8" fill="currentColor" />
+  </svg>`;
 }
 
 /** Builds the subtask count indicator (hidden while the todo has no children). */
@@ -68,8 +99,25 @@ function timerButton(todo: Todo, deps: TodoCardDeps): TemplateResult {
     title=${computed(() => (active() ? 'Stop time tracking' : 'Start time tracking'))}
     onclick=${() => deps.onToggleTracking(todo)}
   >
-    ${ClockIcon({ size: '1em', title: 'Time tracker' })}
+    ${computed(() => [active() ? pauseIcon() : playIcon()])}
   </button>`;
+}
+
+/**
+ * Builds the live duration readout for a running tracker.
+ *
+ * Ticks with the board-wide counter; counts only tracker entries started on
+ * the card's date group, mirroring React's TodoListElement active-duration
+ * display. Empty text hides the span.
+ */
+function timerReadout(deps: TodoCardDeps): TemplateResult {
+  const text = computed<string>(() => {
+    if (!deps.isActive()) return '';
+    void deps.tick();
+    const duration = getActiveDuration(deps.liveActive(), deps.activeDate);
+    return duration > 0 ? getFormattedDuration(duration) : '';
+  });
+  return html`<span class="ob-card__timer" hidden=${computed(() => text() === '')}>${text}</span>`;
 }
 
 /** Builds the external-link button for todos carrying a link (React parity). */
@@ -100,7 +148,6 @@ import { flyout } from '../flyout/flyout_state';
  */
 export function todoCard(todo: Todo, deps: TodoCardDeps): TemplateResult {
   const completed = todo.completed !== null;
-  const timerHidden = computed(() => !deps.isActive());
   const ariaLabel = completed ? `Mark "${todo.title}" incomplete` : `Mark "${todo.title}" complete`;
   return html` <li
     class=${`ob-card${completed ? ' ob-card--done' : ''}`}
@@ -127,7 +174,6 @@ export function todoCard(todo: Todo, deps: TodoCardDeps): TemplateResult {
     </button>
     ${subtaskIndicator(todo, deps)}
     ${todo.tags.map((tag) => badge({ tone: 'neutral', children: tag }))}
-    ${todo.link ? linkButton(todo) : ''} ${timerButton(todo, deps)}
-    <span class="ob-card__timer" hidden=${timerHidden} aria-hidden="true"></span>
+    ${todo.link ? linkButton(todo) : ''} ${timerButton(todo, deps)} ${timerReadout(deps)}
   </li>`;
 }

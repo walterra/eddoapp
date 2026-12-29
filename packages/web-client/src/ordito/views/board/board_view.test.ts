@@ -7,7 +7,7 @@
  * Modeled on todo_resources.test.ts: mocked localStorage + global fetch,
  * keyed cache assertions via peekResource.
  */
-import { clearResourceCache, peekResource } from '@orditojs/core';
+import { clearResourceCache, peekResource, signal } from '@orditojs/core';
 import { settle, userEvent, waitFor } from '@orditojs/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -159,7 +159,13 @@ describe('board rendering', () => {
 
   it('shows a running-timer indicator only on active todos', async () => {
     mountBoard({
-      todos: [makeTodo('t1'), makeTodo('t2')],
+      todos: [
+        makeTodo('t1', {
+          active: { '2026-12-22T10:00:00.000Z': null },
+          due: '2026-12-22',
+        }),
+        makeTodo('t2'),
+      ],
       activeIds: ['t1'],
     });
     await settle();
@@ -170,6 +176,7 @@ describe('board rendering', () => {
     );
 
     expect(cardFor('t1')?.querySelector('.ob-card__timer')?.hasAttribute('hidden')).toBe(false);
+    expect(cardFor('t1')?.querySelector('.ob-card__timer')?.textContent?.trim()).toMatch(/^\d/);
     expect(cardFor('t2')?.querySelector('.ob-card__timer')?.hasAttribute('hidden')).toBe(true);
   });
 
@@ -637,6 +644,31 @@ describe('empty-state distinction', () => {
     dispose = mount(container, { range: RANGE, live: false });
   }
 
+  /** Mounts the board with the given filter sources. */
+  function mountFilteredTodoFetch(
+    response: () => Promise<Response> | Response,
+    contexts: readonly string[],
+  ): void {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/api/todos?')) return response();
+        if (url.endsWith('/contexts')) return jsonResponse({ contexts: [] });
+        if (url.endsWith('/tags')) return jsonResponse({ tags: [] });
+        if (url.endsWith('/active')) return jsonResponse({ ids: [] });
+        if (url.includes('/api/todos/activities')) return jsonResponse({ todos: [] });
+        if (url.includes('/api/todos/children')) return jsonResponse({ todos: [] });
+        return new Response(null, { status: 204 });
+      }),
+    );
+    dispose = mount(container, {
+      range: RANGE,
+      live: false,
+      filters: { contexts: signal(contexts) },
+    });
+  }
+
   const visibleNotice = (): HTMLElement | undefined => {
     const element = container.querySelector<HTMLElement>('[data-testid="board-empty"]');
     return element && !element.hasAttribute('hidden') ? element : undefined;
@@ -651,13 +683,18 @@ describe('empty-state distinction', () => {
         }),
     );
     const notice = await waitFor(() => visibleNotice());
-    expect(notice?.textContent?.trim()).toBe('Loading todos\u2026');
+    expect(notice?.querySelector('strong')?.textContent?.trim()).toBe('Loading todos\u2026');
 
     release?.();
     await settle();
     // Settled empty data keeps the notice, but its text says "empty", not
     // "loading": the range genuinely has no todos.
-    await waitFor(() => visibleNotice()?.textContent?.trim() === 'No todos in this range.');
+    await waitFor(
+      () => visibleNotice()?.querySelector('strong')?.textContent?.trim() === 'No todos found',
+    );
+    expect(visibleNotice()?.querySelector('span')?.textContent?.trim()).toBe(
+      'Get started by adding your first todo above.',
+    );
   });
 
   it('shows an error notice when the first fetch fails', async () => {
@@ -673,6 +710,18 @@ describe('empty-state distinction', () => {
   it('shows the empty notice for a genuinely empty range', async () => {
     mountWithTodoFetch(() => Promise.resolve(jsonResponse({ todos: [] })));
     await settle();
-    await waitFor(() => visibleNotice()?.textContent?.trim() === 'No todos in this range.');
+    await waitFor(
+      () => visibleNotice()?.querySelector('strong')?.textContent?.trim() === 'No todos found',
+    );
+  });
+
+  it('switches the empty-notice description when filters are active', async () => {
+    mountFilteredTodoFetch(() => Promise.resolve(jsonResponse({ todos: [] })), ['ghost']);
+    await settle();
+    await waitFor(
+      () =>
+        visibleNotice()?.querySelector('span')?.textContent?.trim() ===
+        'Try adjusting your filters or select a different time range.',
+    );
   });
 });
