@@ -8,8 +8,10 @@
  * Vite 5173).
  */
 import { defineConfig, devices } from '@playwright/test';
+import path from 'node:path';
 
 const isCI = Boolean(process.env.CI);
+const repoRoot = path.resolve(import.meta.dirname, '..');
 const webApiPort = 3000;
 const webClientPort = 5173;
 const serverStartupTimeout = 120_000;
@@ -35,6 +37,7 @@ export default defineConfig({
   webServer: [
     {
       command: 'pnpm --filter @eddo/web-client dev',
+      cwd: repoRoot,
       url: `http://localhost:${webClientPort}`,
       reuseExistingServer: !isCI,
       timeout: serverStartupTimeout,
@@ -43,6 +46,7 @@ export default defineConfig({
     },
     {
       command: 'tsx e2e/scripts/start_web_api.ts',
+      cwd: repoRoot,
       url: `http://localhost:${webApiPort}/health`,
       reuseExistingServer: !isCI,
       timeout: serverStartupTimeout,
