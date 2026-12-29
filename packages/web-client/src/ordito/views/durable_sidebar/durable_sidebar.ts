@@ -108,7 +108,8 @@ function loadOlderButton(
     type="button"
     class="px-3 py-2 text-xs font-medium text-primary-700 hover:bg-neutral-100 disabled:opacity-50 dark:text-primary-300 dark:hover:bg-neutral-700"
     data-testid="durable-load-older"
-    disabled=${computed<string | undefined>(() => (state().nextCursor ? undefined : 'true'))}
+    hidden=${computed<string | undefined>(() => (state().nextCursor ? undefined : 'true'))}
+    disabled=${computed<string | undefined>(() => (state().loadingOlder ? 'true' : undefined))}
     onclick=${(): void => {
       if (state().nextCursor) onLoadOlder();
     }}
@@ -122,10 +123,11 @@ function loadOlderButton(
 function loadingSkeleton(state: () => boolean): TemplateResult {
   return html`<div
     aria-label="Loading assistant history"
-    class="flex-1 space-y-4 p-4"
+    class=${computed<string>(() =>
+      state() ? 'flex-1 space-y-4 p-4' : 'hidden flex-1 space-y-4 p-4',
+    )}
     role="status"
     data-testid="durable-loading"
-    hidden=${computed<string | undefined>(() => (state() ? undefined : 'true'))}
   >
     <div class="space-y-2">
       <div class="h-3 w-3/4 animate-pulse rounded bg-neutral-200 dark:bg-neutral-700"></div>
@@ -183,10 +185,10 @@ export function createDurableSidebarView(options: DurableSidebarViewOptions): Du
       (): void => void session.loadOlder(),
     )}
     <div
-      class="flex min-h-0 flex-1 flex-col"
-      hidden=${computed<string | undefined>(() =>
-        loading() || snapshot.value().connection === 'blocked' ? 'true' : undefined,
-      )}
+      class=${computed<string>(() => {
+        const hiddenNow = loading() || snapshot.value().connection === 'blocked';
+        return hiddenNow ? 'hidden min-h-0 flex-1 flex-col' : 'flex min-h-0 flex-1 flex-col';
+      })}
       >${thread.result}</div>
     ${loadingSkeleton(loading)}</aside>
   </aside>`;
