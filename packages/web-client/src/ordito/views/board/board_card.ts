@@ -65,6 +65,21 @@ function pauseIcon(): TemplateResult {
   </svg>`;
 }
 
+/** Maximum visible tag chips on a card; the rest collapse into a "+N" chip. */
+const TAG_CHIP_LIMIT = 3;
+
+/** Builds the card tag chips, capping visible tags with a "+N" overflow chip. */
+function tagChips(tags: readonly string[]): TemplateResult[] {
+  const visible = tags
+    .slice(0, TAG_CHIP_LIMIT)
+    .map((tag) => badge({ tone: 'neutral', children: tag }));
+  const overflow =
+    tags.length > TAG_CHIP_LIMIT
+      ? [badge({ tone: 'neutral', children: `+${tags.length - TAG_CHIP_LIMIT}` })]
+      : [];
+  return [...visible, ...overflow];
+}
+
 /** Builds the subtask count indicator (hidden while the todo has no children). */
 function subtaskIndicator(todo: Todo, deps: TodoCardDeps): TemplateResult {
   const label = computed(() => {
@@ -178,9 +193,7 @@ export function todoCard(todo: Todo, deps: TodoCardDeps): TemplateResult {
         </button>
         ${subtaskIndicator(todo, deps)}
       </div>
-      <div class="ob-card__tags">
-        ${todo.tags.map((tag) => badge({ tone: 'neutral', children: tag }))}
-      </div>
+      <div class="ob-card__tags">${tagChips(todo.tags)}</div>
     </div>
     <div class="ob-card__actions">
       ${todo.link ? linkButton(todo) : ''} ${timerButton(todo, deps)} ${timerReadout(deps)}
