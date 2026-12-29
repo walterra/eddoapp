@@ -8,7 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type Todo } from '@eddo/core-shared';
 
-import { activeIdsKey } from '../../todo_resources';
+import { activeIdsKey, todosRangeKey } from '../../todo_resources';
+import { authState } from '../../views/auth/auth_state';
 import {
   applyTimeTrackingToggle,
   hasRunningTracker,
@@ -61,9 +62,28 @@ beforeEach(() => {
 
 afterEach(() => {
   clearResourceCache();
+  authState.logout();
+  localStorageMock.clear();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
+
+/** Seeds a valid (unexpired) JWT so audit-log writes actually post. */
+function seedValidAuthToken(): void {
+  const payload = btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 }));
+  localStorageMock.setItem(
+    'authToken',
+    JSON.stringify({ token: `header.${payload}.sig`, username: 'tester' }),
+  );
+  authState.hydrate();
+}
+
+/** Collects the audit POST bodies issued through fetch. */
+function auditBodies(fetchMock: ReturnType<typeof vi.fn>): unknown[] {
+  return fetchMock.mock.calls
+    .filter(([url, init]) => String(url).includes('/api/audit-log') && init?.method === 'POST')
+    .map(([, init]) => JSON.parse(String(init?.body)));
+}
 
 describe('applyTimeTrackingToggle', () => {
   it('starts tracking when no entry runs', () => {
@@ -145,6 +165,71 @@ describe('toggleTimeTrackingMutation', () => {
     await settle();
 
     expect(peekResource<string[]>(activeIdsKey())).toEqual([]);
+  });
+
+  it('stops the cached running entry when the click todo is stale', async () => {
+    const fetchMock = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) =>
+      jsonResponse(makeTodo('a')),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const rangeKey = todosRangeKey('2026-12-21', '2026-12-27');
+    updateResource<Todo[]>(rangeKey, () => [makeTodo('a', { '2026-12-22T09:00:00.000Z': null })]);
+
+    await toggleTimeTrackingMutation().run({ todo: makeTodo('a') });
+    await settle();
+
+    const putCall = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT');
+    const body = JSON.parse(String(putCall?.[1]?.body)) as Todo;
+    expect(Object.keys(body.active)).toEqual(['2026-12-22T09:00:00.000Z']);
+    expect(Object.values(body.active).every((value) => typeof value === 'string')).toBe(true);
+  });
+
+  it('patches the cached range todo with the toggled active map', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => jsonResponse(makeTodo('a'))),
+    );
+    const rangeKey = todosRangeKey('2026-12-21', '2026-12-27');
+    updateResource<Todo[]>(rangeKey, () => [makeTodo('a')]);
+
+    const pending = toggleTimeTrackingMutation().run({ todo: makeTodo('a') });
+    const cached = peekResource<Todo[]>(rangeKey);
+    expect(Object.values(cached?.[0]?.active ?? {})).toEqual([null]);
+    await pending;
+  });
+
+  it('posts a time_tracking_start audit entry through the audited path', async () => {
+    const fetchMock = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) =>
+      jsonResponse(makeTodo('a')),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    seedValidAuthToken();
+
+    await toggleTimeTrackingMutation().run({ todo: makeTodo('a') });
+    await settle();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    const audits = auditBodies(fetchMock);
+    expect(audits).toHaveLength(1);
+    expect(audits[0]).toMatchObject({ action: 'time_tracking_start', entityId: 'a' });
+  });
+
+  it('posts a time_tracking_stop audit entry when stopping', async () => {
+    const fetchMock = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) =>
+      jsonResponse(makeTodo('a')),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    seedValidAuthToken();
+
+    await toggleTimeTrackingMutation().run({
+      todo: makeTodo('a', { '2026-12-22T09:00:00.000Z': null }),
+    });
+    await settle();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    const audits = auditBodies(fetchMock);
+    expect(audits).toHaveLength(1);
+    expect(audits[0]).toMatchObject({ action: 'time_tracking_stop', entityId: 'a' });
   });
 
   it('leaves the pre-run cache value untouched when no run happens', async () => {

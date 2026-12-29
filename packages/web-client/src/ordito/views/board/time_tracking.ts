@@ -4,16 +4,23 @@
  * Mirrors useToggleTimeTrackingMutation from src/hooks/use_todo_mutations.ts:
  * start adds a `{ ISO-timestamp: null }` entry to the todo's active map,
  * stop stamps the running (null-ended) entry with the completion timestamp.
- * The mutation is built on the shared updateTodoMutation (PUT with optimistic
- * range patch and rollback) and additionally patches the active-ids resource
- * so the card timer flips before the server answers.
+ * The write goes through the audited toggle mutation (same factory the React
+ * reference uses, wired to the module-level audit ref the flyout mutations
+ * share), so time_tracking_start/stop entries land in the audit log. The
+ * mutation additionally patches the cached todo and the active-ids resource
+ * optimistically so the card timer flips before the server answers. Run
+ * resolves the freshest cached copy of the todo first: keyed board cards keep
+ * their render-time todo object, so the click handler alone would replay a
+ * stale active map and re-start an already-running tracker.
  */
 
-import { mutation, type Mutation } from '@orditojs/core';
+import { listResourceKeys, mutation, peekResource, type Mutation } from '@orditojs/core';
 
 import { type Todo } from '@eddo/core-shared';
 
-import { activeIdsKey, updateTodoMutation } from '../../todo_resources';
+import { auditedToggleTimeTrackingMutation } from '../../../hooks/use_audited_todo_mutations';
+import { activeIdsKey, patchTodoInRanges } from '../../todo_resources';
+import { flyoutAuditRef } from '../flyout/flyout_audit_log';
 
 /** Checks whether a todo carries a running (null-ended) tracker entry. */
 export function hasRunningTracker(todo: Todo): boolean {
@@ -43,23 +50,57 @@ export function applyTimeTrackingToggle(todo: Todo, now: string = new Date().toI
 }
 
 /**
- * Optimistic time-tracking toggle mutation.
+ * Resolves the freshest cached copy of a todo across cached date ranges.
+ *
+ * Falls back to the passed todo when no range caches it (fresh mount, tests).
+ *
+ * @param todo the render-time todo to refresh
+ * @return the cached todo when found, otherwise the input
+ */
+function freshestCachedTodo(todo: Todo): Todo {
+  for (const key of listResourceKeys(['todos', 'byDueDate'])) {
+    const cached = (peekResource<Todo[]>(key) ?? []).find((entry) => entry._id === todo._id);
+    if (cached) return cached;
+  }
+  return todo;
+}
+
+/**
+ * Optimistic, audited time-tracking toggle mutation.
+ *
+ * Persists through auditedToggleTimeTrackingMutation (PUT + audit entry via
+ * flyoutAuditRef), keeping the board's optimistic active-ids patch.
  *
  * @return mutation whose run({ todo }) starts/stops tracking with cache rollback on error
  */
 export function toggleTimeTrackingMutation(): Mutation<{ todo: Todo }, Todo> {
-  const update = updateTodoMutation();
-  return mutation(async ({ todo }: { todo: Todo }) => update.run(applyTimeTrackingToggle(todo)), {
-    key: 'todo:time-tracking',
-    optimistic: ({ todo }: { todo: Todo }, ctx) => {
-      const tracking = hasRunningTracker(applyTimeTrackingToggle(todo));
-      ctx.update<string[]>(activeIdsKey(), (previous) => {
-        const current = previous ?? [];
-        if (tracking) {
-          return current.includes(todo._id) ? current : [...current, todo._id];
-        }
-        return current.filter((id) => id !== todo._id);
-      });
+  const audited = auditedToggleTimeTrackingMutation(flyoutAuditRef);
+  // The optimistic hook resolves the freshest pre-toggle todo once; fn PUTs
+  // that same snapshot (the audited mutation flips the active map itself) so
+  // the cache's optimistic patch and the server write stay identical.
+  const resolved = new Map<string, Todo>();
+  return mutation(
+    async ({ todo }: { todo: Todo }) => {
+      const target = resolved.get(todo._id) ?? freshestCachedTodo(todo);
+      resolved.delete(todo._id);
+      return audited.run(target);
     },
-  });
+    {
+      key: 'todo:time-tracking',
+      optimistic: ({ todo }: { todo: Todo }, ctx) => {
+        const fresh = freshestCachedTodo(todo);
+        const toggled = applyTimeTrackingToggle(fresh);
+        resolved.set(todo._id, fresh);
+        patchTodoInRanges(ctx, todo._id, (current) => ({ ...current, ...toggled }));
+        const tracking = hasRunningTracker(toggled);
+        ctx.update<string[]>(activeIdsKey(), (previous) => {
+          const current = previous ?? [];
+          if (tracking) {
+            return current.includes(todo._id) ? current : [...current, todo._id];
+          }
+          return current.filter((id) => id !== todo._id);
+        });
+      },
+    },
+  );
 }
