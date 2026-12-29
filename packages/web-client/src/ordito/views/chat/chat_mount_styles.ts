@@ -19,6 +19,7 @@ const CHAT_MOUNT_CSS = `
 .oc-chat-page__actions { display: flex; align-items: center; gap: 4px; }
 .oc-chat-dock { display: flex; flex-direction: column; height: 100%; border-left: 1px solid var(--oc-color-border, #e5e7eb); background: var(--oc-color-bg, #fafafa); }
 .oc-chat-dock__header { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--oc-color-border, #e5e7eb); padding: 8px 12px; }
+.oc-chat-dock__icon-hidden { display: none; }
 .oc-chat-dock__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; font-weight: 600; margin: 0; }
 .oc-chat-dock__list { min-height: 0; }
 .oc-chat-dock .oc-chat-sidebar { width: 192px; min-width: 192px; }

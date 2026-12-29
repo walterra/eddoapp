@@ -145,7 +145,12 @@ function dockTemplate(parts: DockParts): TemplateResult {
           title=${computed(() => (showList() ? 'Hide sessions' : 'Show sessions'))}
           onclick=${toggleList}
         >
-          ${computed(() => (showList() ? headerIcon('chevronLeft') : headerIcon('chevronRight')))}
+          <span class=${computed(() => (showList() ? 'oc-chat-dock__icon-hidden' : ''))}>
+            ${headerIcon('chevronRight')}
+          </span>
+          <span class=${computed(() => (showList() ? '' : 'oc-chat-dock__icon-hidden'))}>
+            ${headerIcon('chevronLeft')}
+          </span>
         </button>
         ${titleRoot}
       </div>
