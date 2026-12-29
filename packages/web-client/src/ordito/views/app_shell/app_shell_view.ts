@@ -109,9 +109,9 @@ function renderTodosView(root: HTMLElement): () => void {
     const disposeLayout = mountTemplate(layout, root);
     const slot = (testId: string): HTMLElement =>
       root.querySelector(`[data-testid="${testId}"]`) as HTMLElement;
-    const searchTriggerEl = slot('filter-bar-slot').querySelector(
-      'button[aria-label="Search todos"]',
-    );
+    // The search trigger lives in the header, not the filter bar; resolve it
+    // against the shell root so the ⌘K shortcut finds its anchor.
+    const searchTriggerEl = root.querySelector('button[aria-label="Search todos"]');
     disposers.push(
       mountFilterBar(slot('filter-bar-slot')),
       mountContentContainer(slot('content-container')),
