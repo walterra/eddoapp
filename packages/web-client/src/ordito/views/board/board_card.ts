@@ -1,10 +1,12 @@
 /**
  * Todo card template for the ordito board view.
  *
- * One card per todo: completion toggle, title, tag badges, a subtask count
- * indicator (popover trigger), an external-link button (todos carrying a
- * link), and a time-tracking start/stop button driven by the board's
- * active-ids computed. Drag/keyboard moves are wired imperatively by
+ * One card per todo, laid out in three regions like React's TodoListElement:
+ * the completion toggle, a column body (title row with the subtask count
+ * indicator, tag badges wrapping below), and an action cluster (external-link
+ * button for todos carrying a link, time-tracking start/stop button, live
+ * duration readout) driven by the board's active-ids computed. Drag/keyboard
+ * moves are wired imperatively by
  * `wireBoardDnd` (the card becomes draggable and focusable there).
  * keyed() keeps a card's template across data updates, so every value that
  * can change (timer state, subtask counts) renders through reactive bindings.
@@ -164,16 +166,24 @@ export function todoCard(todo: Todo, deps: TodoCardDeps): TemplateResult {
     >
       ${CheckIcon({ size: '1em', title: completed ? 'Completed' : 'Not completed' })}
     </button>
-    <button
-      type="button"
-      class="ob-card__title"
-      aria-label=${`Open "${todo.title}"`}
-      onclick=${() => flyout.openTodo(todo)}
-    >
-      ${todo.title}
-    </button>
-    ${subtaskIndicator(todo, deps)}
-    ${todo.tags.map((tag) => badge({ tone: 'neutral', children: tag }))}
-    ${todo.link ? linkButton(todo) : ''} ${timerButton(todo, deps)} ${timerReadout(deps)}
+    <div class="ob-card__body">
+      <div class="ob-card__headline">
+        <button
+          type="button"
+          class="ob-card__title"
+          aria-label=${`Open "${todo.title}"`}
+          onclick=${() => flyout.openTodo(todo)}
+        >
+          ${todo.title}
+        </button>
+        ${subtaskIndicator(todo, deps)}
+      </div>
+      <div class="ob-card__tags">
+        ${todo.tags.map((tag) => badge({ tone: 'neutral', children: tag }))}
+      </div>
+    </div>
+    <div class="ob-card__actions">
+      ${todo.link ? linkButton(todo) : ''} ${timerButton(todo, deps)} ${timerReadout(deps)}
+    </div>
   </li>`;
 }

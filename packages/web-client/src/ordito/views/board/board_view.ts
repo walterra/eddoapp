@@ -37,6 +37,7 @@ import { fetchTrackerVersion, isKeyFetching } from '../../fetch_tracker';
 import { ensureObStyles } from '../ob_styles';
 import { type BoardEntry, type MergedColumn, type MergedDateGroup } from './board_activity_merge';
 import { todoCard } from './board_card';
+import { ensureBoardCardStyles } from './board_card_styles';
 import { subtaskCountsResource, type SubtaskCount } from './board_children';
 import { wireBoardDnd } from './board_dnd';
 import { boardErrorBanner } from './board_error_banner';
@@ -328,6 +329,7 @@ function refreshIfIdle(target: Resource<unknown>): void {
  */
 export function mount(boardContainer: HTMLElement, options: BoardViewOptions = {}): () => void {
   ensureObStyles();
+  ensureBoardCardStyles();
   const scope = effectScope();
   let state: BoardState | undefined;
   let disposeTemplate: (() => void) | undefined;
