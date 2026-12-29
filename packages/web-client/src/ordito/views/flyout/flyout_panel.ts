@@ -4,10 +4,11 @@
  *
  * The drawer portals into document.body (React parity: the flyout escaped
  * the page layout via createPortal). The body rebuilds when the open todo
- * id or the mode changes — each build lives in its own kernel scope, so
- * switching todos disposes the previous editor form. Revalidation of the
- * todo resource never rebuilds the body: the rebuild key is id + mode
- * only, so in-progress edits survive background refreshes.
+ * id, the mode, or (view mode) the todo revision changes — each build
+ * lives in its own kernel scope, so switching todos disposes the previous
+ * editor form. View-mode rebuilds on a revision bump keep in-flyout
+ * mutations (notes, attachments) visible; edit-mode rebuild keys exclude
+ * the revision so in-progress edits survive background refreshes.
  */
 
 import {
@@ -218,7 +219,7 @@ function rebuildBody(
     }
     const todo = todoByIdResource(id)().data;
     if (todo === undefined) return;
-    const key = `${id}|${mode}`;
+    const key = mode === 'view' ? `${id}|${mode}|${todo._rev ?? ''}` : `${id}|${mode}`;
     if (key === lifecycle.rebuildKey) return;
     lifecycle.bodyDispose?.();
     bodyEl.textContent = '';
