@@ -29,11 +29,28 @@ import {
 import { activitiesResource } from './activities';
 import { buildMergedBoardColumns, type MergedColumn } from './board_activity_merge';
 import { subtaskCountsResource, type SubtaskCount } from './board_children';
-import { weekRange, type CompletionStatus, type DateRange } from './board_columns';
+import {
+  weekRange,
+  type CompletionStatus,
+  type DateRange,
+  type TimeTrackingStatus,
+} from './board_columns';
 import { applyDrop, type BoardDropTarget } from './board_dnd';
 import { createBoardErrorStore, type BoardErrorStore } from './board_errors';
 import { openSubtasksPopover } from './board_subtasks_popover';
 import { toggleTimeTrackingMutation } from './time_tracking';
+
+/** Host filter signals the board reacts to (empty selections mean "no filter"). */
+export interface BoardFilterSources {
+  /** Completion status filter signal; defaults to 'all'. */
+  readonly status?: Signal<CompletionStatus>;
+  /** Selected-context filter signal; empty means every context. */
+  readonly contexts?: Signal<readonly string[]>;
+  /** Selected-tag filter signal; empty means every tag combination. */
+  readonly tags?: Signal<readonly string[]>;
+  /** Time-tracking filter signal; defaults to 'all'. */
+  readonly timeTracking?: Signal<TimeTrackingStatus>;
+}
 
 /** Options for the board view mount. */
 export interface BoardViewOptions {
@@ -45,6 +62,8 @@ export interface BoardViewOptions {
   timeZone?: string;
   /** Connect the live changes feed; disable in tests without a server. */
   live?: boolean;
+  /** Toolbar filter signals the board applies; defaults to no filtering. */
+  filters?: BoardFilterSources;
 }
 
 /** Reactive state and actions shared by every part of the board template. */
@@ -55,8 +74,9 @@ export interface BoardState {
   readonly active: Resource<string[]>;
   readonly errors: BoardErrorStore;
   readonly status: Signal<CompletionStatus>;
-  readonly selectedContexts: Signal<string[]>;
-  readonly selectedTags: Signal<string[]>;
+  readonly selectedContexts: Signal<readonly string[]>;
+  readonly selectedTags: Signal<readonly string[]>;
+  readonly timeTracking: Signal<TimeTrackingStatus>;
   readonly columns: Computed<MergedColumn[]>;
   readonly activeIds: Computed<ReadonlySet<string>>;
   readonly countsById: Computed<Map<string, SubtaskCount>>;
@@ -96,6 +116,17 @@ function applyTodoMove(
     });
 }
 
+/** Picks provided filter signals or fresh unfiltered defaults. */
+function createFilterSignals(options: BoardViewOptions) {
+  const filters = options.filters;
+  return {
+    status: filters?.status ?? signal<CompletionStatus>('all'),
+    selectedContexts: filters?.contexts ?? signal<readonly string[]>([]),
+    selectedTags: filters?.tags ?? signal<readonly string[]>([]),
+    timeTracking: filters?.timeTracking ?? signal<TimeTrackingStatus>('all'),
+  };
+}
+
 /** Creates the board's range and resource signals. */
 function createBoardSignals(options: BoardViewOptions) {
   const now = options.now ?? new Date();
@@ -109,9 +140,7 @@ function createBoardSignals(options: BoardViewOptions) {
     subtaskCounts: signal<Resource<Map<string, SubtaskCount>>>(subtaskCountsResource([])),
     active: activeTodoIdsResource(),
     errors: createBoardErrorStore(),
-    status: signal<CompletionStatus>('all'),
-    selectedContexts: signal<string[]>([]),
-    selectedTags: signal<string[]>([]),
+    ...createFilterSignals(options),
   };
 }
 
@@ -119,14 +148,16 @@ function createBoardSignals(options: BoardViewOptions) {
 function createBoardComputeds(signals: ReturnType<typeof createBoardSignals>) {
   const todosState = computed<ResourceState<Todo[]>>(() => signals.todos()());
   const activitiesState = computed<ResourceState<Activity[]>>(() => signals.activities()());
+  const activeIds = computed<ReadonlySet<string>>(() => new Set(signals.active().data ?? []));
   const columns = computed<MergedColumn[]>(() =>
     buildMergedBoardColumns(todosState().data ?? [], activitiesState().data ?? [], {
       contexts: signals.selectedContexts(),
       tags: signals.selectedTags(),
       status: signals.status(),
+      timeTracking: signals.timeTracking(),
+      trackingActiveIds: [...activeIds()],
     }),
   );
-  const activeIds = computed<ReadonlySet<string>>(() => new Set(signals.active().data ?? []));
   // The signal holds a Resource; calling it again reads its state.
   const countsById = computed<Map<string, SubtaskCount>>(() => {
     return new Map(signals.subtaskCounts()().data ?? []);
@@ -178,6 +209,7 @@ export function createBoardState(options: BoardViewOptions): BoardState {
     status: signals.status,
     selectedContexts: signals.selectedContexts,
     selectedTags: signals.selectedTags,
+    timeTracking: signals.timeTracking,
     columns: computeds.columns,
     activeIds: computeds.activeIds,
     countsById: computeds.countsById,

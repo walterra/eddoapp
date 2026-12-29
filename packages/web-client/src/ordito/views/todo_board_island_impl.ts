@@ -4,8 +4,12 @@
  * Paints the board into the marker element with the host settings snapshot:
  * the host reference date anchors the periods, the query range derives from
  * the host time-range selection, and the live changes feed stays connected.
- * Loaded only through `todo_board_island.ts`.
+ * The toolbar filter bar's signals feed the board's filtering so context,
+ * tag, completion and tracking filters apply live. Loaded only through
+ * `todo_board_island.ts`.
  */
+
+import { filterBar } from './filter_bar/filter_bar_state';
 
 import { mount as mountBoard } from './board/board_view';
 import { rangeForSelection } from './board/time_range';
@@ -25,5 +29,11 @@ export function todoBoardIslandView(el: Element, settings: OrditoIslandSettings)
     now: settings.now,
     range,
     timeZone: settings.timeZone,
+    filters: {
+      status: filterBar.status,
+      contexts: filterBar.selectedContexts,
+      tags: filterBar.selectedTags,
+      timeTracking: filterBar.timeTracking,
+    },
   });
 }

@@ -17,6 +17,9 @@ export { weekRange } from './time_range';
 /** Completion filter shared by the toolbar filter and grouping logic. */
 export type CompletionStatus = 'all' | 'completed' | 'incomplete';
 
+/** Time-tracking filter shared by the toolbar filter and grouping logic. */
+export type TimeTrackingStatus = 'all' | 'tracking' | 'not-tracking';
+
 /** Date-only (YYYY-MM-DD) query range for the board. */
 export interface DateRange {
   /** Inclusive first day. */
@@ -33,6 +36,10 @@ export interface BoardFilter {
   readonly tags: readonly string[];
   /** Completion status filter. */
   readonly status: CompletionStatus;
+  /** Time-tracking filter; defaults to 'all' when absent. */
+  readonly timeTracking?: TimeTrackingStatus;
+  /** Ids of todos whose time tracker is running (for the tracking filter). */
+  readonly trackingActiveIds?: readonly string[];
 }
 
 /** Todos sharing one context column and one due date. */
@@ -58,22 +65,33 @@ export function shiftRange(range: DateRange, weeks: number): DateRange {
 }
 
 /** Checks whether a todo's context passes the filter. */
-function passesContext(todo: Todo, contexts: readonly string[]): boolean {
+export function passesContext(todo: Todo, contexts: readonly string[]): boolean {
   if (contexts.length === 0) return true;
   return contexts.includes(todo.context || CONTEXT_DEFAULT);
 }
 
 /** Checks whether a todo's completion status passes the filter. */
-function passesStatus(todo: Todo, status: CompletionStatus): boolean {
+export function passesStatus(todo: Todo, status: CompletionStatus): boolean {
   if (status === 'completed') return todo.completed !== null;
   if (status === 'incomplete') return todo.completed === null;
   return true;
 }
 
 /** Checks whether a todo carries at least one selected tag. */
-function passesTags(todo: Todo, tags: readonly string[]): boolean {
+export function passesTags(todo: Todo, tags: readonly string[]): boolean {
   if (tags.length === 0) return true;
   return tags.some((tag) => todo.tags.includes(tag));
+}
+
+/** Checks whether a todo's tracking state passes the tracking filter. */
+export function passesTracking(
+  todo: Todo,
+  status: TimeTrackingStatus | undefined,
+  activeIds: readonly string[] | undefined,
+): boolean {
+  if (status === undefined || status === 'all') return true;
+  const isTracking = (activeIds ?? []).includes(todo._id);
+  return status === 'tracking' ? isTracking : !isTracking;
 }
 
 /** Filters todos for board display: children dropped, criteria applied. */
@@ -83,7 +101,8 @@ export function filterBoardTodos(todos: readonly Todo[], filter: BoardFilter): T
       !todo.parentId &&
       passesContext(todo, filter.contexts) &&
       passesStatus(todo, filter.status) &&
-      passesTags(todo, filter.tags),
+      passesTags(todo, filter.tags) &&
+      passesTracking(todo, filter.timeTracking, filter.trackingActiveIds),
   );
 }
 

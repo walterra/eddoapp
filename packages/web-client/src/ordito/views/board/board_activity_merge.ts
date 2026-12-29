@@ -11,7 +11,14 @@
 import { type Activity, type Todo, getFormattedDurationForActivities } from '@eddo/core-shared';
 
 import { CONTEXT_DEFAULT } from '../../../constants';
-import { type BoardFilter, filterBoardTodos } from './board_columns';
+import {
+  type BoardFilter,
+  filterBoardTodos,
+  passesContext,
+  passesStatus,
+  passesTags,
+  passesTracking,
+} from './board_columns';
 
 /** One rendered row inside a date group: a todo or an activity-only row. */
 export interface BoardEntry {
@@ -52,15 +59,12 @@ interface GroupBucket {
 /** Checks whether an activity's todo passes the shared filter criteria. */
 function activityPassesFilter(activity: Activity, filter: BoardFilter): boolean {
   const todo = activity.doc;
-  if (filter.contexts.length > 0 && !filter.contexts.includes(todo.context || CONTEXT_DEFAULT)) {
-    return false;
-  }
-  if (filter.status === 'completed' && todo.completed === null) return false;
-  if (filter.status === 'incomplete' && todo.completed !== null) return false;
-  if (filter.tags.length > 0 && !filter.tags.some((tag) => todo.tags.includes(tag))) {
-    return false;
-  }
-  return true;
+  return (
+    passesContext(todo, filter.contexts) &&
+    passesStatus(todo, filter.status) &&
+    passesTags(todo, filter.tags) &&
+    passesTracking(todo, filter.timeTracking, filter.trackingActiveIds)
+  );
 }
 
 /** Builds the context+date buckets from filtered todos and activities. */

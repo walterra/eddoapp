@@ -113,6 +113,28 @@ describe('buildMergedBoardColumns', () => {
     expect(columns).toHaveLength(0);
   });
 
+  it('applies the time-tracking filter to todos and activities alike', () => {
+    const tracking = makeTodo('a1', { context: 'work' });
+    const idle = makeTodo('a2', { context: 'work' });
+    const filter: BoardFilter = {
+      contexts: [],
+      tags: [],
+      status: 'all',
+      timeTracking: 'tracking',
+      trackingActiveIds: ['a1'],
+    };
+    const columns = buildMergedBoardColumns(
+      [tracking, idle],
+      [
+        makeActivity(tracking, '2026-12-21T09:00:00.000Z', null),
+        makeActivity(idle, '2026-12-21T09:00:00.000Z', null),
+      ],
+      filter,
+    );
+    const entries = columns[0]!.groups[0]!.entries;
+    expect(entries.map((entry) => entry.todo._id)).toEqual(['a1']);
+  });
+
   it('creates a column for activity-only contexts', () => {
     const todo = makeTodo('z1', { context: 'errands' });
     const columns = buildMergedBoardColumns(

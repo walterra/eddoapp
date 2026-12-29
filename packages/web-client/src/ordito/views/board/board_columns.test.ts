@@ -101,6 +101,34 @@ describe('filterBoardTodos', () => {
     const filtered = filterBoardTodos([tagged, plain], { ...NO_FILTER, tags: ['urgent'] });
     expect(filtered.map((todo) => todo._id)).toEqual(['t1']);
   });
+
+  it('filters by running time tracker', () => {
+    const tracking = makeTodo('a1');
+    const idle = makeTodo('a2');
+    const filter = { ...NO_FILTER, timeTracking: 'tracking' as const, trackingActiveIds: ['a1'] };
+    expect(filterBoardTodos([tracking, idle], filter).map((todo) => todo._id)).toEqual(['a1']);
+  });
+
+  it('filters out running time trackers', () => {
+    const tracking = makeTodo('a1');
+    const idle = makeTodo('a2');
+    const filter = {
+      ...NO_FILTER,
+      timeTracking: 'not-tracking' as const,
+      trackingActiveIds: ['a1'],
+    };
+    expect(filterBoardTodos([tracking, idle], filter).map((todo) => todo._id)).toEqual(['a2']);
+  });
+
+  it('ignores the tracking filter when set to all', () => {
+    const tracking = makeTodo('a1');
+    const idle = makeTodo('a2');
+    const filter = { ...NO_FILTER, timeTracking: 'all' as const, trackingActiveIds: ['a1'] };
+    expect(filterBoardTodos([tracking, idle], filter).map((todo) => todo._id)).toEqual([
+      'a1',
+      'a2',
+    ]);
+  });
 });
 
 describe('buildBoardColumns', () => {
