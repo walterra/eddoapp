@@ -12,6 +12,10 @@
  * the buckets signal. Entry clicks open the todo in the flyout. The React
  * hover-highlight bridge is intentionally not ported (the ordito graph
  * does not consume the highlight context yet).
+ *
+ * Colors resolve through the shared `--ob-*` palette variables (see
+ * views/ob_styles.ts) that flip with the app's `.dark` class, so the
+ * sidebar follows dark mode like every other ported view.
  */
 
 import {
@@ -30,6 +34,7 @@ import {
   mergeInitialAuditBuckets,
   type AuditEntriesBySource,
 } from '../../audit_stream_store';
+import { iconTemplate } from '../app_shell/icons';
 import { authState } from '../auth/auth_state';
 import { flyout } from '../flyout/flyout_state';
 import {
@@ -46,6 +51,55 @@ const MAX_DISPLAY_ENTRIES = 20;
 /** Initial fetch cap per source bucket. */
 const LIMIT_PER_SOURCE = 20;
 
+/** Id of the injected sidebar <style> element; the idempotency key. */
+const AUDIT_STYLE_ID = 'ordito-audit-styles';
+
+/**
+ * Sidebar surface rules keyed by element id, in the ob_styles.ts pattern.
+ * Colors use the shared `--ob-*` palette variables, which flip with the
+ * app's `.dark` class, so dark mode applies without tailwind `dark:`
+ * variants.
+ */
+const AUDIT_STYLE = `
+.ob-audit { display: flex; width: 320px; min-width: 320px; flex-direction: column; position: sticky; top: 0; height: 100vh; border-left: 1px solid var(--ob-border); background: var(--ob-surface); }
+.ob-audit button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+.ob-audit__header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--ob-border); padding: 8px 12px; }
+.ob-audit__heading { display: flex; align-items: center; gap: 8px; }
+.ob-audit__title { margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--ob-text); }
+.ob-audit__dot { width: 8px; height: 8px; border-radius: 9999px; background: var(--ob-text-muted); }
+.ob-audit__dot--live { background: #22c55e; }
+.ob-audit__collapse { display: inline-flex; border: none; background: transparent; padding: 4px; color: var(--ob-text-muted); cursor: pointer; }
+.ob-audit__collapse:hover { color: var(--ob-text); }
+.ob-audit__filters { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--ob-border); padding: 8px 12px; }
+.ob-audit__filter { border: none; border-radius: 4px; background: var(--ob-surface-hover); padding: 2px 8px; font-size: 0.75rem; color: var(--ob-text-muted); cursor: pointer; transition: background-color 200ms, color 200ms; }
+.ob-audit__filter:hover { background: var(--ob-border); color: var(--ob-text); }
+.ob-audit__filter--active { background: var(--ob-active-bg); color: var(--ob-active-fg); font-weight: 500; }
+.ob-audit__entries { flex: 1; overflow-y: auto; }
+.ob-audit__entry { display: block; width: 100%; border: none; border-bottom: 1px solid var(--ob-border); background: transparent; padding: 8px 12px; text-align: left; cursor: pointer; transition: background-color 100ms; }
+.ob-audit__entry:hover { background: var(--ob-surface-hover); }
+.ob-audit__entry--disabled { cursor: default; opacity: 0.6; }
+.ob-audit__entry--disabled:hover { background: transparent; }
+.ob-audit__entry-title { margin: 0; overflow: hidden; font-size: 0.875rem; font-weight: 500; color: var(--ob-text); text-overflow: ellipsis; white-space: nowrap; }
+.ob-audit__entry-message { margin: 0; overflow: hidden; font-size: 0.75rem; font-style: italic; color: var(--ob-text-muted); text-overflow: ellipsis; white-space: nowrap; }
+.ob-audit__entry-meta { display: flex; align-items: center; gap: 4px; margin: 0; font-size: 0.75rem; color: var(--ob-text-muted); }
+.ob-audit__empty { padding: 12px; text-align: center; font-size: 0.875rem; color: var(--ob-text-muted); }
+.ob-audit__footer { border-top: 1px solid var(--ob-border); padding: 8px 12px; text-align: center; font-size: 0.75rem; color: var(--ob-text-muted); }
+.ob-audit__collapsed { position: fixed; top: 50%; right: 0; z-index: 10; display: inline-flex; transform: translateY(-50%); border: 1px solid var(--ob-border); border-right: none; border-radius: 6px 0 0 6px; background: var(--ob-surface); color: var(--ob-text-muted); padding: 12px 4px; box-shadow: 0 1px 2px rgb(0 0 0 / 0.05); cursor: pointer; }
+.ob-audit__collapsed:hover { background: var(--ob-surface-hover); color: var(--ob-text); }
+`;
+
+/**
+ * Injects the sidebar stylesheet into <head> once; a no-op while the
+ * style tag is present.
+ */
+export function ensureAuditStyles(): void {
+  if (document.getElementById(AUDIT_STYLE_ID) !== null) return;
+  const style = document.createElement('style');
+  style.id = AUDIT_STYLE_ID;
+  style.textContent = AUDIT_STYLE;
+  document.head.append(style);
+}
+
 /** Source filter buttons in display order. */
 const SOURCE_FILTERS: readonly { readonly source: AuditSourceFilter; readonly label: string }[] = [
   { source: 'all', label: 'All' },
@@ -59,57 +113,45 @@ const SOURCE_FILTERS: readonly { readonly source: AuditSourceFilter; readonly la
 /** One entry row: title, optional message, action · source · time. */
 function entryRow(entry: AuditLogAlpha1, deletedIds: Set<string>): TemplateResult {
   const clickable = !deletedIds.has(entry.entityId);
+  const className = computed(() =>
+    clickable ? 'ob-audit__entry' : 'ob-audit__entry ob-audit__entry--disabled',
+  );
   return html`<button
     type="button"
-    class=${computed(
-      () =>
-        `w-full border-b border-neutral-200 px-3 py-2 text-left dark:border-neutral-700 ${
-          clickable
-            ? 'cursor-pointer hover:bg-neutral-100 dark:hover:bg-neutral-700'
-            : 'cursor-default opacity-60'
-        }`,
-    )}
+    class=${className}
     disabled=${computed(() => (clickable ? undefined : 'true'))}
     onclick=${(): void => {
       if (clickable) flyout.openTodoById(entry.entityId);
     }}
-    ><p class="truncate text-sm font-medium text-neutral-900 dark:text-neutral-100"
-      >${getEntryTitle(entry)}</p
-    >${
-      entry.message
-        ? html`<p class="truncate text-xs text-neutral-600 italic dark:text-neutral-300">
-            ${entry.message}
-          </p>`
-        : ''
-    }
-    <p class="flex items-center gap-1 text-xs text-neutral-500 dark:text-neutral-400"
-      >${entry.action} · ${entry.source} · ${formatRelativeTime(entry.timestamp)}</p
-    ></button>
+  >
+    <p class="ob-audit__entry-title">${getEntryTitle(entry)}</p>
+    ${entry.message ? html`<p class="ob-audit__entry-message">${entry.message}</p>` : ''}
+    <p class="ob-audit__entry-meta">
+      ${entry.action} · ${entry.source} · ${formatRelativeTime(entry.timestamp)}
+    </p>
   </button>`;
 }
 
 /** The sidebar header: title, connection dot, collapse button. */
 function sidebarHeader(): TemplateResult {
-  return html`<header
-    class="flex items-center justify-between border-b border-neutral-200 px-3 py-2 dark:border-neutral-700"
-  >
-    <div class="flex items-center gap-2">
-      <h2 class="text-sm font-semibold text-neutral-900 dark:text-neutral-100">Activity</h2>
+  return html`<header class="ob-audit__header">
+    <div class="ob-audit__heading">
+      <h2 class="ob-audit__title">Activity</h2>
       <span
         class=${computed(
-          () => `h-2 w-2 rounded-full ${authStreamConnected() ? 'bg-green-500' : 'bg-neutral-400'}`,
+          () => `ob-audit__dot${authStreamConnected() ? ' ob-audit__dot--live' : ''}`,
         )}
         title=${computed(() => (authStreamConnected() ? 'Connected' : 'Disconnected'))}
       ></span>
     </div>
     <button
       type="button"
-      class="p-1 text-neutral-500 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-200"
+      class="ob-audit__collapse"
       data-testid="audit-collapse"
       title="Collapse sidebar"
       onclick=${(): void => auditSidebar.setExpanded(false)}
     >
-      ✕
+      ${iconTemplate('close', '')}
     </button>
   </header>`;
 }
@@ -118,13 +160,10 @@ function sidebarHeader(): TemplateResult {
 function sourceFilterChip(source: AuditSourceFilter, label: string): TemplateResult {
   return html`<button
     type="button"
-    class=${computed(
-      () =>
-        `rounded px-2 py-0.5 text-xs ${
-          auditSidebar.sourceFilter() === source
-            ? 'bg-primary-100 text-primary-700 dark:bg-primary-900 dark:text-primary-300'
-            : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-700'
-        }`,
+    class=${computed(() =>
+      auditSidebar.sourceFilter() === source
+        ? 'ob-audit__filter ob-audit__filter--active'
+        : 'ob-audit__filter',
     )}
     data-testid=${`audit-filter-${source}`}
     onclick=${(): void => auditSidebar.setSourceFilter(source)}
@@ -135,8 +174,7 @@ function sourceFilterChip(source: AuditSourceFilter, label: string): TemplateRes
 
 /** The source filter button row. */
 function sourceFilterBar(): TemplateResult {
-  return html`<div
-    class="flex flex-wrap gap-1 border-b border-neutral-200 px-3 py-2 dark:border-neutral-700"
+  return html`<div class="ob-audit__filters"
     >${SOURCE_FILTERS.map(({ source, label }) => sourceFilterChip(source, label))}</div>
   </div>`;
 }
@@ -146,13 +184,9 @@ function sidebarTemplate(
   entries: () => AuditLogAlpha1[],
   deletedIds: () => Set<string>,
 ): TemplateResult {
-  return html`<aside
-    class="sticky top-0 flex h-screen flex-col border-l border-neutral-200 bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-800"
-    data-testid="audit-sidebar"
-    style="width: 320px; min-width: 320px"
-  >
+  return html`<aside class="ob-audit" data-testid="audit-sidebar">
     ${sidebarHeader()} ${sourceFilterBar()}
-    <div class="flex-1 overflow-y-auto" data-testid="audit-entries">
+    <div class="ob-audit__entries" data-testid="audit-entries">
       ${computed<readonly TemplateResult[]>(() => {
         const list = entries();
         if (list.length === 0) {
@@ -160,13 +194,13 @@ function sidebarTemplate(
             auditSidebar.sourceFilter() === 'all'
               ? 'No activity yet'
               : `No ${auditSidebar.sourceFilter()} activity`;
-          return [html`<div class="p-3 text-center text-sm text-neutral-500">${message}</div>`];
+          return [html`<div class="ob-audit__empty">${message}</div>`];
         }
         return list.map((entry) => entryRow(entry, deletedIds()));
       })}
     </div>
     <div
-      class="border-t border-neutral-200 px-3 py-2 text-center text-xs text-neutral-500 dark:border-neutral-700 dark:text-neutral-400"
+      class="ob-audit__footer"
       data-testid="audit-footer"
       hidden=${computed(() =>
         Math.min(entries().length, MAX_DISPLAY_ENTRIES) > 0 ? undefined : 'true',
@@ -181,12 +215,12 @@ function sidebarTemplate(
 function collapsedToggle(): TemplateResult {
   return html`<button
     type="button"
-    class="fixed top-1/2 right-0 z-10 -translate-y-1/2 rounded-l-md border border-r-0 border-neutral-200 bg-white px-1 py-3 text-neutral-600 shadow-sm hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700"
+    class="ob-audit__collapsed"
     data-testid="audit-collapsed-toggle"
     title="Show activity log"
     onclick=${(): void => auditSidebar.setExpanded(true)}
   >
-    📋
+    ${iconTemplate('clipboard', '')}
   </button>`;
 }
 
@@ -241,6 +275,7 @@ function entriesList(): AuditLogAlpha1[] {
  * @return the full teardown
  */
 export function mountAuditSidebar(slot: HTMLElement): () => void {
+  ensureAuditStyles();
   const lifecycle: StreamLifecycle = { client: undefined, initialFetched: false };
   const entries = computed<AuditLogAlpha1[]>(entriesList);
 

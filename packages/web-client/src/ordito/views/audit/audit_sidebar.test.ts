@@ -15,7 +15,7 @@ import {
 } from '../../audit_stream_store';
 import { authState } from '../auth/auth_state';
 import { flyout } from '../flyout/flyout_state';
-import { mountAuditSidebar } from './audit_sidebar';
+import { ensureAuditStyles, mountAuditSidebar } from './audit_sidebar';
 import { auditSidebar } from './audit_sidebar_state';
 
 /** Minimal audit entry fixture. */
@@ -70,7 +70,24 @@ function mountSidebar(): { slot: HTMLElement; dispose: () => void } {
   return { slot, dispose };
 }
 
+/** In-memory localStorage stub: Node 26's built-in global is unavailable
+ * without --localstorage-file and shadows the jsdom one. */
+const localStorageMock = {
+  store: {} as Record<string, string>,
+  getItem: (key: string): string | null => localStorageMock.store[key] ?? null,
+  setItem: (key: string, value: string): void => {
+    localStorageMock.store[key] = value;
+  },
+  removeItem: (key: string): void => {
+    delete localStorageMock.store[key];
+  },
+  clear: (): void => {
+    localStorageMock.store = {};
+  },
+};
+
 beforeEach(() => {
+  vi.stubGlobal('localStorage', localStorageMock);
   FakeEventSource.instances = [];
   vi.stubGlobal('EventSource', FakeEventSource);
   vi.stubGlobal(
@@ -95,9 +112,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  vi.unstubAllGlobals();
-  localStorage.clear();
   authState.logout();
+  localStorage.clear();
+  vi.unstubAllGlobals();
 });
 
 /** Resets the flyout open id between tests. */
@@ -200,5 +217,25 @@ describe('audit sidebar', () => {
     expect(source.closed).toBe(false);
     dispose();
     expect(source.closed).toBe(true);
+  });
+
+  it('injects the audit stylesheet exactly once', () => {
+    ensureAuditStyles();
+    ensureAuditStyles();
+    expect(document.querySelectorAll('#ordito-audit-styles')).toHaveLength(1);
+    const style = document.getElementById('ordito-audit-styles');
+    expect(style?.textContent).toContain('ob-audit');
+    expect(style?.textContent).toContain('var(--ob-surface)');
+    style?.remove();
+  });
+
+  it('renders palette-driven classes instead of tailwind dark variants', async () => {
+    auditSidebar.setExpanded(true);
+    const { slot, dispose } = mountSidebar();
+    await settle();
+    const aside = slot.querySelector('[data-testid="audit-sidebar"]');
+    expect(aside?.classList.contains('ob-audit')).toBe(true);
+    expect(slot.innerHTML).not.toContain('dark:');
+    dispose();
   });
 });

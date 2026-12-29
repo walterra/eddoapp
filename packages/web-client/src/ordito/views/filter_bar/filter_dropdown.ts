@@ -6,6 +6,10 @@
  * counterpart of the React filters' "button + fixed-inset click catcher +
  * dropdown panel" pattern (src/components/status_filter.tsx and friends).
  * The panel is a caller-supplied template.
+ *
+ * Escape closes an open dropdown and returns focus to its trigger; the
+ * keydown listener lives on the document while mounted so Escape works
+ * from anywhere inside (or outside) the panel.
  */
 
 import { computed, html, signal, type Computed, type TemplateResult } from '@orditojs/core';
@@ -35,22 +39,40 @@ export function filterDropdown(options: FilterDropdownOptions): TemplateResult {
   const rootClass = computed(() =>
     options.active?.() ? 'ob-filter ob-filter--active' : 'ob-filter',
   );
+  let trigger: HTMLButtonElement | null = null;
+  /** Escape closes the open dropdown and refocuses the trigger button. */
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || !open()) return;
+    close();
+    trigger?.focus();
+  };
+  document.addEventListener('keydown', onKeyDown);
   const badge = options.count
     ? html`<span class="ob-filter__count" hidden=${computed(() => options.count!() === 0)}
         >${options.count}</span
       >`
     : html``;
-  return html`<div class=${rootClass}>
+  const template = html`<div class=${rootClass}>
     <button
       type="button"
       class="ob-filter__trigger"
       aria-haspopup="true"
       aria-expanded=${computed(() => String(open()))}
       onclick=${() => open.update((value) => !value)}
+      ref=${(element: Element | null): void => {
+        trigger = element as HTMLButtonElement | null;
+      }}
     >
       <span>${options.label}</span>${badge}
     </button>
     <div class="ob-filter__backdrop" hidden=${panelHidden} onclick=${close}></div>
     <div class="ob-filter__panel" hidden=${panelHidden}>${options.panel}</div>
   </div>`;
+  return {
+    fragment: template.fragment,
+    dispose: (): void => {
+      document.removeEventListener('keydown', onKeyDown);
+      template.dispose();
+    },
+  };
 }

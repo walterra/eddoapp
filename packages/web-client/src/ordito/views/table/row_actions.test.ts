@@ -2,7 +2,7 @@
  * Tests for the row action widgets.
  */
 import { clearResourceCache, html } from '@orditojs/core';
-import { render, settle, userEvent, waitFor, type RenderResult } from '@orditojs/core/testing';
+import { render, settle, userEvent, type RenderResult } from '@orditojs/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Todo } from '@eddo/core-shared';
@@ -153,24 +153,37 @@ describe('completionToggleButton', () => {
     expect(JSON.parse(String(lastBody)).completed).not.toBeNull();
   });
 
-  it('shows the checked glyph for completed todos', () => {
+  it('renders the square icon for pending todos', () => {
+    result = render(() => html`${completionToggleButton(makeTodo())}`);
+    const svg = result.container.querySelector('.table-complete svg');
+    expect(svg).not.toBeNull();
+    expect(svg?.querySelector('rect')).not.toBeNull();
+    expect(svg?.querySelector('path')).toBeNull();
+  });
+
+  it('renders the checked icon for completed todos', () => {
     const done = makeTodo({ completed: '2026-12-27' });
     result = render(() => html`${completionToggleButton(done)}`);
-
-    expect(result.container.querySelector('.table-complete')?.textContent).toContain('\u2611');
+    const svg = result.container.querySelector('.table-complete svg');
+    expect(svg).not.toBeNull();
+    expect(svg?.querySelector('path')?.getAttribute('d')).toBe('m9 12 2 2 4-4');
+    expect(svg?.querySelector('rect')).not.toBeNull();
   });
 });
 
 describe('copyIdButton', () => {
-  it('copies the id and shows feedback', async () => {
+  it('copies the id and swaps to the check icon', async () => {
     const writeText = vi.fn(async () => undefined);
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     result = render(() => html`${copyIdButton('todo-1')}`);
 
-    await userEvent.click(result.container.querySelector<HTMLElement>('.table-copy')!);
-    await waitFor(
-      () => result?.container.querySelector('.table-copy')?.textContent?.trim() === '\u2713',
-    );
+    const button = result.container.querySelector<HTMLElement>('.table-copy')!;
+    const visibleIconPath = (): string | null =>
+      button.querySelector('span:not([hidden]) svg path')?.getAttribute('d') ?? null;
+    expect(visibleIconPath()).toContain('M4 16c-1.1');
+    await userEvent.click(button);
+    await settle();
+    expect(visibleIconPath()).toBe('M20 6 9 17l-5-5');
 
     expect(writeText).toHaveBeenCalledWith('todo-1');
   });

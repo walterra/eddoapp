@@ -21,6 +21,48 @@ import {
 import { hasRunningTracker } from './table_columns';
 
 /**
+ * Row icon SVG body markup, in lucide path form.
+ *
+ * The status checkbox, copy button and copy feedback previously used
+ * Unicode glyphs (U+2610/U+2611, U+2398) that render as tofu boxes in the
+ * app font; these stroked SVGs replace them and inherit `currentColor`,
+ * so the ob_styles.ts palette colors still apply.
+ */
+const ROW_ICON_BODIES = {
+  check: '<path d="M20 6 9 17l-5-5"></path>',
+  copy:
+    '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>' +
+    '<path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>',
+  square: '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect>',
+  squareCheck:
+    '<path d="m9 12 2 2 4-4"></path>' +
+    '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect>',
+} as const;
+
+/** The icon names the row widgets render. */
+export type RowIconName = keyof typeof ROW_ICON_BODIES;
+
+/**
+ * Builds a row icon as a nested TemplateResult (the app_shell/icons.ts
+ * pattern: parse the markup through a <template> element).
+ *
+ * @param name icon to render
+ * @return template result whose fragment carries the parsed <svg>
+ */
+export function rowIconTemplate(name: RowIconName): TemplateResult {
+  const template = document.createElement('template');
+  template.innerHTML =
+    '<svg stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" ' +
+    'stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true" height="1em" ' +
+    `width="1em" xmlns="http://www.w3.org/2000/svg">${ROW_ICON_BODIES[name]}</svg>`;
+  const first = template.content.firstElementChild;
+  if (first === null) throw new Error(`row-actions: icon "${name}" failed to parse`);
+  const fragment = document.createDocumentFragment();
+  fragment.append(first);
+  return { fragment, dispose: (): void => undefined };
+}
+
+/**
  * Copies text to the clipboard with an execCommand fallback.
  *
  * @param text text to copy
@@ -106,7 +148,7 @@ export function completionToggleButton(todo: Todo): TemplateResult {
     disabled=${pending}
     onclick=${() => void toggle.run({ todo })}
   >
-    ${todo.completed !== null ? '\u2611' : '\u2610'}
+    ${rowIconTemplate(todo.completed !== null ? 'squareCheck' : 'square')}
   </button>`;
 }
 
@@ -118,7 +160,6 @@ export function completionToggleButton(todo: Todo): TemplateResult {
  */
 export function copyIdButton(todoId: string): TemplateResult {
   const copied = signal(false);
-  const glyph = computed(() => (copied() ? '\u2713' : '\u2398'));
   const handleCopy = (): void => {
     void copyToClipboard(todoId).then((success) => {
       if (!success) return;
@@ -127,7 +168,8 @@ export function copyIdButton(todoId: string): TemplateResult {
     });
   };
   return html`<button type="button" class="table-copy" title="Copy ID" onclick=${handleCopy}>
-    ${glyph}
+    <span hidden=${computed(() => copied())}>${rowIconTemplate('copy')}</span
+    ><span hidden=${computed(() => !copied())}>${rowIconTemplate('check')}</span>
   </button>`;
 }
 
