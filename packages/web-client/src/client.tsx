@@ -4,10 +4,10 @@ import { createRoot } from 'react-dom/client';
 
 import { effect, effectScope } from '@orditojs/core';
 
-import { ThemeInit } from '../../../.flowbite-react/init';
 import { Eddo } from './eddo';
 import './eddo.css';
 import { customFlowbiteTheme } from './flowbite_theme';
+import { initializeTheme } from './hooks/use_theme_helpers';
 import { injectUiStyles } from './ordito/shell/style_injection';
 import { authState, type AuthToken } from './ordito/views/auth/auth_state';
 import { mountAuthView } from './ordito/views/auth/auth_view';
@@ -18,6 +18,10 @@ initTelemetry();
 
 // Style the ordito views (oc-* classes) before the auth screen mounts.
 injectUiStyles();
+
+// Apply the stored theme before anything renders (plain TS, not a React
+// rendered <script>, which never executes): prevents the wrong-theme flash.
+initializeTheme();
 
 // Ensure the root element exists
 const rootElement = document.getElementById('root');
@@ -36,10 +40,9 @@ function OrditoAuthScreen() {
 }
 
 /**
- * Mirrors the auth-state token signal into React state (eddo.tsx's
- * useFilterBarSnapshot idiom): the ordito auth state owns the token; this
- * hook re-renders on every committed write, and the scope disposes the
- * effect on unmount.
+ * Mirrors the auth-state token signal into React state: the ordito auth
+ * state owns the token; this hook re-renders on every committed write, and
+ * the scope disposes the effect on unmount.
  */
 function useAuthToken(): AuthToken | null {
   const [token, setToken] = useState<AuthToken | null>(() => authState.token.peek());
@@ -57,7 +60,7 @@ function useAuthToken(): AuthToken | null {
 
 /**
  * Auth gate: renders the ordito auth view until a token is present, then
- * the authenticated app. Hydrates the stored token once per mount; the
+ * the ordito app shell. Hydrates the stored token once per mount; the
  * hydration itself is idempotent (StrictMode re-runs are safe).
  */
 function AppGate() {
@@ -71,12 +74,12 @@ function AppGate() {
   return <Eddo />;
 }
 
-// Create and render the React app
+// Create and render the app; the shell (ordito) takes over once a token
+// is present.
 const root = createRoot(rootElement);
 root.render(
   <StrictMode>
     <ThemeProvider theme={customFlowbiteTheme}>
-      <ThemeInit />
       <AppGate />
     </ThemeProvider>
   </StrictMode>,
