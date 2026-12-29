@@ -266,6 +266,10 @@ export function openSearchPopover(anchor: Element, deps: SearchPopoverDeps): Sea
     dismissOnEscape: true,
     onDismiss: (): void => close(),
   });
+  // The kit's overlay wrapper is position:fixed with z-index auto, so the
+  // app's sticky table header (z-index 5) paints over the panel. Raise the
+  // wrapper to the kit's dropdown layer (--oc-z-dropdown: 1010).
+  (overlay.element as HTMLElement).style.zIndex = 'var(--oc-z-dropdown, 1010)';
   close = (): void => {
     if (overlay.disposed) return;
     overlay.dispose();
