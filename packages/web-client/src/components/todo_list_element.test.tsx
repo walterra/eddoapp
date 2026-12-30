@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createTestTodo, renderWithProviders, testTodos } from '../test-utils';
+import { GlobalTodoFlyout } from './global_todo_flyout';
 import { TodoListElement } from './todo_list_element';
 
 // Mock child components to avoid complex dependencies
@@ -429,18 +430,25 @@ describe('TodoListElement', () => {
   });
 
   describe('View Flyout', () => {
-    it('opens view flyout when title is clicked', async () => {
+    it('opens exactly one flyout when title is clicked', async () => {
       const user = userEvent.setup();
 
+      // Mirrors the app: the card has no own flyout, GlobalTodoFlyout owns it.
+      // Regression test for #728: kanban cards used to render a second flyout.
       renderWithProviders(
-        <TodoListElement {...defaultProps} todo={testTodos.active as TodoAlpha4} />,
+        <>
+          <TodoListElement {...defaultProps} todo={testTodos.active as TodoAlpha4} />
+          <GlobalTodoFlyout />
+        </>,
       );
+
+      expect(screen.queryByTestId('todo-flyout')).not.toBeInTheDocument();
 
       const titleButton = screen.getByRole('button', { name: 'Active Todo' });
       await user.click(titleButton);
 
       await waitFor(() => {
-        expect(screen.getByTestId('todo-flyout')).toBeInTheDocument();
+        expect(screen.getAllByTestId('todo-flyout')).toHaveLength(1);
       });
     });
 
