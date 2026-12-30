@@ -11,7 +11,8 @@ packages/telegram_bot/logs/
 logs/
 backups/
 .testcontainer-url
-e2e/.output/
+e2e/.output*
+e2e/test-results/
 e2e/test-results/
 e2e/playwright-report/
 -e

@@ -19,8 +19,8 @@ For iterative work (and parallel runs), keep one stack up and point Playwright
 at it. Ports are configurable via `E2E_API_PORT` and `E2E_VITE_PORT`.
 
 ```bash
-# CouchDB (any free port; default here: 15984)
-docker run -d --name eddo-e2e-db -p 15984:5984 \
+# CouchDB (unique container name avoids clashing with other sessions)
+docker run -d --name eddo-e2e-coverage-db -p 15984:5984 \
   -e COUCHDB_USER=admin -e COUCHDB_PASSWORD=testpassword couchdb:3
 
 # web-api on 3100

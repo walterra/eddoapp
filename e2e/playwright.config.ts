@@ -27,7 +27,7 @@ export default defineConfig({
   timeout: 60_000,
   retries: isCI ? 1 : 0,
   reporter: isCI ? [['list'], ['html', { open: 'never' }]] : [['list']],
-  outputDir: './.output',
+  outputDir: process.env.E2E_OUTPUT_DIR ?? './.output',
   use: {
     baseURL: `http://localhost:${webApiPort}`,
     trace: 'retain-on-failure',
