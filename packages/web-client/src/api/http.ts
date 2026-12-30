@@ -163,16 +163,19 @@ export async function fetchTodo(id: string): Promise<Todo> {
 }
 
 /**
- * Creates a todo.
+ * Creates a todo. Identity fields (_id, _rev) are stripped: the server assigns
+ * the document id and rejects unknown keys.
  *
- * @param newTodo todo without _id/_rev
+ * @param newTodo todo payload
  * @return the created todo with _id and _rev
  */
 export async function createTodo(newTodo: NewTodo): Promise<Todo> {
+  const { _id, ...fields } = newTodo;
+  void _id;
   return apiRequest<Todo>('/api/todos', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(newTodo),
+    body: JSON.stringify(fields),
   });
 }
 
