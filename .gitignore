@@ -14,6 +14,7 @@ backups/
 e2e/.output*
 e2e/test-results/
 e2e/test-results/
+playwright-report/
 e2e/playwright-report/
 -e
 # Compiled testcontainer setup
