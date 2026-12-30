@@ -124,9 +124,10 @@ if (!isDevelopment) {
     return c.text('Application not built. Run build first.', 404);
   });
 } else {
-  // Development: Proxy non-API routes to Vite dev server
+  // Development: Proxy non-API routes to the Vite dev server
+  // VITE_DEV_SERVER_URL overrides the target (e2e runs on non-default ports)
+  const viteDevServerUrl = process.env.VITE_DEV_SERVER_URL ?? 'http://localhost:5173';
   app.get('/*', async (c) => {
-    const viteDevServerUrl = 'http://localhost:5173';
     const requestPath = c.req.path;
 
     try {
