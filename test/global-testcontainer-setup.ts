@@ -64,6 +64,7 @@ export async function setupTestcontainer(): Promise<void> {
       .withUsername('admin')
       .withPassword('testpassword')
       .withExposedPorts(5984)
+      .withUlimits({ nofile: { soft: 65536, hard: 65536 } })
       .start();
 
     const url = `http://${container.getHost()}:${container.getMappedPort(5984)}`;
