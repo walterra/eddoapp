@@ -32,7 +32,7 @@ async function createTestUserWithRetry(
 
 /** Builds a unique username (3-20 chars, letters/numbers, starts with a letter). */
 function uniqueUsername(prefix: string): string {
-  return `${prefix}${Date.now().toString(36)}${Math.floor(Math.random() * 10000)}`
+  return `${prefix}${Date.now().toString(36)}${crypto.getRandomValues(new Uint16Array(1))[0]}`
     .slice(0, 20)
     .toLowerCase();
 }

@@ -224,11 +224,14 @@ test('search popover finds a seeded todo by title', async ({ page, request }) =>
   await expect(page.getByText('Type at least 2 characters to search')).toBeVisible();
 
   await searchInput.fill('needle');
-  await expect(page.getByRole('button', { name: /Search needle item/ })).toBeVisible();
+  // The result item's accessible name includes context and due; the table
+  // behind the popover also shows the title, so scope to the fuller name.
+  const resultButton = page.getByRole('button', { name: /^Search needle item work/ });
+  await expect(resultButton).toBeVisible();
   await expect(page.getByText('1 result • Powered by ES|QL')).toBeVisible();
 
   // Selecting a result opens the todo flyout with the real todo.
-  await page.getByRole('button', { name: /Search needle item/ }).click();
+  await resultButton.click();
   await expect(page.getByRole('heading', { name: 'Search needle item' }).first()).toBeVisible();
 });
 

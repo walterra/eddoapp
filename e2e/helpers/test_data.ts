@@ -39,7 +39,9 @@ let userCounter = 0;
 /** Builds a unique test username (max 20 chars, min 3). */
 function uniqueUsername(): string {
   userCounter += 1;
-  return `e2e${Date.now().toString(36)}${userCounter}${Math.floor(Math.random() * 1000)}`
+  return `e2e${Date.now().toString(36)}${userCounter}${
+    crypto.getRandomValues(new Uint16Array(1))[0]
+  }`
     .slice(0, 20)
     .toLowerCase();
 }
