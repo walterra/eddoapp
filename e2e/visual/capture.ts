@@ -175,6 +175,7 @@ export class VisualCaptureSession {
       animations: 'disabled' as const,
       caret: 'hide' as const,
       fullPage: false,
+      scale: 'css' as const,
       mask,
       type: 'png' as const,
     };
