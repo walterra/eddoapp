@@ -1,9 +1,8 @@
 /**
  * Tests for the bulk todo mutation hook.
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { clearResourceCache, peekResource, resource, resourceKey } from '@orditojs/core';
 import { renderHook, waitFor } from '@testing-library/react';
-import { type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Todo } from '@eddo/core-shared';
@@ -37,17 +36,23 @@ function makeTodo(overrides: Partial<Todo> = {}): Todo {
   };
 }
 
-/** Builds a wrapper component providing a fresh QueryClient. */
-function createWrapper(queryClient: QueryClient) {
-  return function Wrapper({ children }: { children: ReactNode }) {
-    return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
-  };
+/**
+ * Seeds a settled date-range resource with the given todos.
+ *
+ * @param todos initial cached todos for the seeded range
+ * @return the seed fetcher and its resource key
+ */
+async function seedRangeResource(todos: Todo[]) {
+  const fetcher = vi.fn(async () => todos);
+  const key = resourceKey('todos', 'byDueDate', '2026-01-01', '2026-01-07');
+  const source = resource(fetcher, { key });
+  await source.refresh();
+  return { fetcher, key };
 }
-
-const QUERY_KEY = ['todos', 'byDueDate', '2026-01-01', '2026-01-07'] as const;
 
 describe('useBulkTodoMutation', () => {
   beforeEach(() => {
+    clearResourceCache();
     vi.clearAllMocks();
     recentMutations.clear();
   });
@@ -55,10 +60,7 @@ describe('useBulkTodoMutation', () => {
   it('sends all todos in one bulkUpdateTodos call', async () => {
     const todos = [makeTodo(), makeTodo({ _id: 'todo-2', title: 'Second' })];
     mockedBulkUpdateTodos.mockResolvedValue({ updated: todos, failed: [] });
-    const queryClient = new QueryClient();
-    const { result } = renderHook(() => useBulkTodoMutation(), {
-      wrapper: createWrapper(queryClient),
-    });
+    const { result } = renderHook(() => useBulkTodoMutation());
 
     const outcome = await result.current.mutateAsync(todos);
 
@@ -76,10 +78,7 @@ describe('useBulkTodoMutation', () => {
       updated: [todos[0]],
       failed: [{ id: 'todo-2', error: 'server rejected' }],
     });
-    const queryClient = new QueryClient();
-    const { result } = renderHook(() => useBulkTodoMutation(), {
-      wrapper: createWrapper(queryClient),
-    });
+    const { result } = renderHook(() => useBulkTodoMutation());
 
     const outcome = await result.current.mutateAsync(todos);
 
@@ -91,20 +90,17 @@ describe('useBulkTodoMutation', () => {
 
   it('rolls back optimistic cache updates when the request fails', async () => {
     mockedBulkUpdateTodos.mockRejectedValue(new Error('network down'));
-    const queryClient = new QueryClient();
     const original = makeTodo();
-    queryClient.setQueryData([...QUERY_KEY], [original]);
+    const { fetcher, key } = await seedRangeResource([original]);
 
-    const { result } = renderHook(() => useBulkTodoMutation(), {
-      wrapper: createWrapper(queryClient),
-    });
+    const { result } = renderHook(() => useBulkTodoMutation());
 
     await expect(result.current.mutateAsync([makeTodo({ title: 'Renamed' })])).rejects.toThrow(
       'network down',
     );
 
-    await waitFor(() => {
-      expect(queryClient.getQueryData<Todo[]>([...QUERY_KEY])).toEqual([original]);
-    });
+    expect(peekResource<Todo[]>(key)).toEqual([original]);
+    // The rollback revalidates the entry with its own fetcher
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
   });
 });

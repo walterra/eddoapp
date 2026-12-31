@@ -1,13 +1,14 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { clearResourceCache, peekResource } from '@orditojs/core';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { profileKey } from '../ordito/profile_resources';
 
 import { usePreferencesStream } from './use_preferences_stream';
 
-// Mock useAuth hook
-vi.mock('./use_auth', () => ({
-  useAuth: vi.fn(() => ({
+// Mock the auth-state bridge
+vi.mock('../ordito/views/auth/use_auth_state', () => ({
+  useAuthState: vi.fn(() => ({
     authToken: { token: 'test-token', username: 'testuser' },
     isAuthenticated: true,
   })),
@@ -75,18 +76,8 @@ class MockEventSource {
 const originalEventSource = globalThis.EventSource;
 
 describe('usePreferencesStream', () => {
-  let queryClient: QueryClient;
-
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-  );
-
   beforeEach(() => {
-    queryClient = new QueryClient({
-      defaultOptions: {
-        queries: { retry: false },
-      },
-    });
+    clearResourceCache();
     globalThis.EventSource = MockEventSource as unknown as typeof EventSource;
     MockEventSource.reset();
     vi.clearAllMocks();
@@ -94,11 +85,11 @@ describe('usePreferencesStream', () => {
 
   afterEach(() => {
     globalThis.EventSource = originalEventSource;
-    queryClient.clear();
+    clearResourceCache();
   });
 
   it('should connect to SSE endpoint when authenticated', async () => {
-    renderHook(() => usePreferencesStream(), { wrapper });
+    renderHook(() => usePreferencesStream());
 
     await waitFor(() => {
       expect(MockEventSource.instances.length).toBe(1);
@@ -110,7 +101,7 @@ describe('usePreferencesStream', () => {
   });
 
   it('should update connection state on open', async () => {
-    const { result } = renderHook(() => usePreferencesStream(), { wrapper });
+    const { result } = renderHook(() => usePreferencesStream());
 
     await waitFor(() => {
       expect(result.current.isConnected).toBe(true);
@@ -119,7 +110,7 @@ describe('usePreferencesStream', () => {
     expect(result.current.error).toBeNull();
   });
 
-  it('should update React Query cache on preference-update event', async () => {
+  it('should update the profile resource cache on preference-update event', async () => {
     const mockProfile = {
       userId: 'user_testuser',
       username: 'testuser',
@@ -127,7 +118,7 @@ describe('usePreferencesStream', () => {
       preferences: { dailyBriefing: true },
     };
 
-    renderHook(() => usePreferencesStream(), { wrapper });
+    renderHook(() => usePreferencesStream());
 
     await waitFor(() => {
       expect(MockEventSource.instances.length).toBe(1);
@@ -140,17 +131,16 @@ describe('usePreferencesStream', () => {
       eventSource.simulateEvent('preference-update', JSON.stringify(mockProfile), '1');
     });
 
-    // Check that the query cache was updated
+    // Check that the resource cache was updated
     await waitFor(() => {
-      const cachedProfile = queryClient.getQueryData(['profile']);
-      expect(cachedProfile).toEqual(mockProfile);
+      expect(peekResource(profileKey())).toEqual(mockProfile);
     });
   });
 
   it('should call onUpdate callback when provided', async () => {
     const onUpdate = vi.fn();
 
-    renderHook(() => usePreferencesStream({ onUpdate }), { wrapper });
+    renderHook(() => usePreferencesStream({ onUpdate }));
 
     await waitFor(() => {
       expect(MockEventSource.instances.length).toBe(1);
@@ -170,7 +160,6 @@ describe('usePreferencesStream', () => {
 
   it('should close connection when disabled', async () => {
     const { result, rerender } = renderHook(({ enabled }) => usePreferencesStream({ enabled }), {
-      wrapper,
       initialProps: { enabled: true },
     });
 
@@ -192,19 +181,16 @@ describe('usePreferencesStream', () => {
 
   it('should not connect when not authenticated', async () => {
     // Override the mock for this test
-    const useAuthMock = await import('./use_auth');
-    vi.mocked(useAuthMock.useAuth).mockReturnValue({
+    const authStateMock = await import('../ordito/views/auth/use_auth_state');
+    vi.mocked(authStateMock.useAuthState).mockReturnValue({
       authToken: null,
       isAuthenticated: false,
-      authenticate: vi.fn(),
-      register: vi.fn(),
-      logout: vi.fn(),
       isAuthenticating: false,
       username: undefined,
-      checkTokenExpiration: vi.fn(),
+      logout: vi.fn(),
     });
 
-    renderHook(() => usePreferencesStream(), { wrapper });
+    renderHook(() => usePreferencesStream());
 
     // Wait a bit to ensure no connection is made
     await new Promise((resolve) => setTimeout(resolve, 50));

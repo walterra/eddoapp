@@ -1,0 +1,144 @@
+/**
+ * Pure grouping logic for the ordito board view.
+ *
+ * Mirrors the React board's column pipeline: filter todos (children and
+ * filter criteria dropped), group by GTD context into columns, then by due
+ * date inside each column, with cards sorted by title. No ordito or DOM
+ * imports so it stays unit-testable in isolation.
+ */
+
+import { type Todo } from '@eddo/core-shared';
+
+import { CONTEXT_DEFAULT } from '../../../constants';
+import { shiftDays } from './time_range';
+
+export { weekRange } from './time_range';
+
+/** Completion filter shared by the toolbar filter and grouping logic. */
+export type CompletionStatus = 'all' | 'completed' | 'incomplete';
+
+/** Time-tracking filter shared by the toolbar filter and grouping logic. */
+export type TimeTrackingStatus = 'all' | 'tracking' | 'not-tracking';
+
+/** Date-only (YYYY-MM-DD) query range for the board. */
+export interface DateRange {
+  /** Inclusive first day. */
+  start: string;
+  /** Inclusive last day. */
+  end: string;
+}
+
+/** Board filter criteria applied before grouping. */
+export interface BoardFilter {
+  /** Contexts to keep; empty keeps every context. */
+  readonly contexts: readonly string[];
+  /** Tags to keep; empty keeps every tag combination. */
+  readonly tags: readonly string[];
+  /** Completion status filter. */
+  readonly status: CompletionStatus;
+  /** Time-tracking filter; defaults to 'all' when absent. */
+  readonly timeTracking?: TimeTrackingStatus;
+  /** Ids of todos whose time tracker is running (for the tracking filter). */
+  readonly trackingActiveIds?: readonly string[];
+}
+
+/** Todos sharing one context column and one due date. */
+export interface BoardDateGroup {
+  /** Due date (YYYY-MM-DD). */
+  date: string;
+  /** Todos due that date, sorted by title. */
+  todos: Todo[];
+}
+
+/** One context column: date groups sorted by date. */
+export interface BoardColumn {
+  /** GTD context name. */
+  context: string;
+  /** Date groups inside the column. */
+  groups: BoardDateGroup[];
+}
+
+/** Shifts a range by whole weeks (negative values move backwards). */
+export function shiftRange(range: DateRange, weeks: number): DateRange {
+  const days = weeks * 7;
+  return { start: shiftDays(range.start, days), end: shiftDays(range.end, days) };
+}
+
+/** Checks whether a todo's context passes the filter. */
+export function passesContext(todo: Todo, contexts: readonly string[]): boolean {
+  if (contexts.length === 0) return true;
+  return contexts.includes(todo.context || CONTEXT_DEFAULT);
+}
+
+/** Checks whether a todo's completion status passes the filter. */
+export function passesStatus(todo: Todo, status: CompletionStatus): boolean {
+  if (status === 'completed') return todo.completed !== null;
+  if (status === 'incomplete') return todo.completed === null;
+  return true;
+}
+
+/** Checks whether a todo carries at least one selected tag. */
+export function passesTags(todo: Todo, tags: readonly string[]): boolean {
+  if (tags.length === 0) return true;
+  return tags.some((tag) => todo.tags.includes(tag));
+}
+
+/** Checks whether a todo's tracking state passes the tracking filter. */
+export function passesTracking(
+  todo: Todo,
+  status: TimeTrackingStatus | undefined,
+  activeIds: readonly string[] | undefined,
+): boolean {
+  if (status === undefined || status === 'all') return true;
+  const isTracking = (activeIds ?? []).includes(todo._id);
+  return status === 'tracking' ? isTracking : !isTracking;
+}
+
+/** Filters todos for board display: children dropped, criteria applied. */
+export function filterBoardTodos(todos: readonly Todo[], filter: BoardFilter): Todo[] {
+  return todos.filter(
+    (todo) =>
+      !todo.parentId &&
+      passesContext(todo, filter.contexts) &&
+      passesStatus(todo, filter.status) &&
+      passesTags(todo, filter.tags) &&
+      passesTracking(todo, filter.timeTracking, filter.trackingActiveIds),
+  );
+}
+
+/** Groups todos by the date-only portion of their due date, sorted by title. */
+function groupByDate(todos: readonly Todo[]): BoardDateGroup[] {
+  const byDate = new Map<string, Todo[]>();
+  for (const todo of todos) {
+    const date = todo.due.slice(0, 10);
+    const existing = byDate.get(date) ?? [];
+    existing.push(todo);
+    byDate.set(date, existing);
+  }
+  return Array.from(byDate.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, dateTodos]) => ({
+      date,
+      todos: [...dateTodos].sort((a, b) => a.title.localeCompare(b.title)),
+    }));
+}
+
+/**
+ * Groups todos into context columns with due-date groups.
+ *
+ * @param todos todos from the current date-range resource
+ * @param filter context, tag and completion criteria
+ * @return columns sorted by context; groups sorted by date; todos by title
+ */
+export function buildBoardColumns(todos: readonly Todo[], filter: BoardFilter): BoardColumn[] {
+  const byContext = new Map<string, Todo[]>();
+  for (const todo of filterBoardTodos(todos, filter)) {
+    const context = todo.context || CONTEXT_DEFAULT;
+    const existing = byContext.get(context) ?? [];
+    existing.push(todo);
+    byContext.set(context, existing);
+  }
+  return Array.from(byContext.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([context, contextTodos]) => ({ context, groups: groupByDate(contextTodos) }));
+}

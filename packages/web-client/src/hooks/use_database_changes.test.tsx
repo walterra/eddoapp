@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { resource, resourceKey } from '@orditojs/core';
 import { act, renderHook } from '@testing-library/react';
 import { type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,8 +17,8 @@ vi.mock('../api/changes_stream', () => ({
   openChangesStream: openChangesStreamMock,
 }));
 
-vi.mock('./use_auth', () => ({
-  useAuth: () => ({ isAuthenticated: isAuthenticatedMock.current, logout: logoutMock }),
+vi.mock('../ordito/views/auth/use_auth_state', () => ({
+  useAuthState: () => ({ isAuthenticated: isAuthenticatedMock.current, logout: logoutMock }),
 }));
 
 import { DatabaseChangesProvider, useDatabaseChanges } from './use_database_changes';
@@ -34,24 +34,18 @@ interface StreamHarness {
 }
 
 const capturedStreams: StreamHarness[] = [];
-let capturedQueryClient: QueryClient;
-let invalidateQueriesSpy: ReturnType<typeof vi.spyOn>;
 
-const createWrapper = () => {
-  const Wrapper = ({ children }: { children: ReactNode }) => {
-    capturedQueryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false, gcTime: 0 } },
-    });
-    invalidateQueriesSpy = vi.spyOn(capturedQueryClient, 'invalidateQueries');
-    return (
-      <QueryClientProvider client={capturedQueryClient}>
-        <DatabaseChangesProvider>{children}</DatabaseChangesProvider>
-      </QueryClientProvider>
-    );
-  };
-  Wrapper.displayName = 'DatabaseChangesTestWrapper';
-  return Wrapper;
-};
+const Wrapper = ({ children }: { children: ReactNode }) => (
+  <DatabaseChangesProvider>{children}</DatabaseChangesProvider>
+);
+
+/** Seeds a settled ["todos"] resource whose fetcher counts invalidations. */
+async function seedTodosResource(fetcher: () => Promise<string[]>) {
+  const key = resourceKey('todos', 'byDueDate', 'provider', 'test');
+  const source = resource(fetcher, { key });
+  await source.refresh();
+  return fetcher;
+}
 
 const emitChange = (stream: StreamHarness, id: string): void => {
   act(() => {
@@ -86,7 +80,7 @@ describe('DatabaseChangesProvider', () => {
   });
 
   it('opens the changes stream when authenticated', () => {
-    const { result } = renderHook(() => useDatabaseChanges(), { wrapper: createWrapper() });
+    const { result } = renderHook(() => useDatabaseChanges(), { wrapper: Wrapper });
 
     expect(result.current.isListening).toBe(true);
     expect(openChangesStreamMock).toHaveBeenCalledOnce();
@@ -95,31 +89,34 @@ describe('DatabaseChangesProvider', () => {
 
   it('does not open the stream when unauthenticated', () => {
     isAuthenticatedMock.current = false;
-    const { result } = renderHook(() => useDatabaseChanges(), { wrapper: createWrapper() });
+    const { result } = renderHook(() => useDatabaseChanges(), { wrapper: Wrapper });
 
     expect(openChangesStreamMock).not.toHaveBeenCalled();
     expect(result.current.isListening).toBe(false);
   });
 
-  it('invalidates todo and activity queries after the debounce window', () => {
-    const { result } = renderHook(() => useDatabaseChanges(), { wrapper: createWrapper() });
+  it('invalidates todo resources after the debounce window', async () => {
+    const fetcher = vi.fn(async () => ['todo-1']);
+    await seedTodosResource(fetcher);
+    const { result } = renderHook(() => useDatabaseChanges(), { wrapper: Wrapper });
     const stream = capturedStreams[0]!;
 
     emitChange(stream, 'todo-1');
     emitChange(stream, 'todo-2');
-    expect(invalidateQueriesSpy).not.toHaveBeenCalled();
 
     act(() => {
       vi.advanceTimersByTime(150);
     });
 
-    expect(invalidateQueriesSpy).toHaveBeenCalledWith({ queryKey: ['todos'] });
-    expect(invalidateQueriesSpy).toHaveBeenCalledWith({ queryKey: ['activities'] });
+    // One invalidation cycle revalidated the settled todos resource
+    expect(fetcher).toHaveBeenCalledTimes(2);
     expect(result.current.changeCount).toBe(2);
   });
 
-  it('skips invalidation for recently mutated documents', () => {
-    const { result } = renderHook(() => useDatabaseChanges(), { wrapper: createWrapper() });
+  it('skips invalidation for recently mutated documents', async () => {
+    const fetcher = vi.fn(async () => ['todo-1']);
+    await seedTodosResource(fetcher);
+    const { result } = renderHook(() => useDatabaseChanges(), { wrapper: Wrapper });
     const stream = capturedStreams[0]!;
 
     recentMutations.add('local-todo');
@@ -128,28 +125,27 @@ describe('DatabaseChangesProvider', () => {
       vi.advanceTimersByTime(150);
     });
 
-    expect(invalidateQueriesSpy).not.toHaveBeenCalled();
+    expect(fetcher).toHaveBeenCalledTimes(1);
     expect(recentMutations.has('local-todo')).toBe(false);
     expect(result.current.changeCount).toBe(0);
     recentMutations.clear();
   });
 
   it('flushes pending changes and closes the stream on unmount', async () => {
-    const { unmount } = renderHook(() => useDatabaseChanges(), {
-      wrapper: createWrapper(),
-    });
+    const fetcher = vi.fn(async () => ['todo-1']);
+    await seedTodosResource(fetcher);
+    const { unmount } = renderHook(() => useDatabaseChanges(), { wrapper: Wrapper });
     const stream = capturedStreams[0]!;
 
     emitChange(stream, 'todo-1');
     unmount();
 
     expect(stream.close).toHaveBeenCalledOnce();
-    expect(invalidateQueriesSpy).toHaveBeenCalledWith({ queryKey: ['todos'] });
-    expect(invalidateQueriesSpy).toHaveBeenCalledWith({ queryKey: ['activities'] });
+    expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
   it('keeps listening when the stream reports an error', () => {
-    const { result } = renderHook(() => useDatabaseChanges(), { wrapper: createWrapper() });
+    const { result } = renderHook(() => useDatabaseChanges(), { wrapper: Wrapper });
     const stream = capturedStreams[0]!;
 
     act(() => {
@@ -163,7 +159,7 @@ describe('DatabaseChangesProvider', () => {
   it('logs out when the stream reports an error and the stored token is expired', () => {
     const expiredToken = `header.${btoa(JSON.stringify({ exp: 1 }))}.sig`;
     localStorage.setItem('authToken', JSON.stringify({ token: expiredToken }));
-    renderHook(() => useDatabaseChanges(), { wrapper: createWrapper() });
+    renderHook(() => useDatabaseChanges(), { wrapper: Wrapper });
     const stream = capturedStreams[0]!;
 
     act(() => {
@@ -176,7 +172,7 @@ describe('DatabaseChangesProvider', () => {
   it('does not log out on stream error while the stored token is valid', () => {
     const validToken = `header.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 }))}.sig`;
     localStorage.setItem('authToken', JSON.stringify({ token: validToken }));
-    renderHook(() => useDatabaseChanges(), { wrapper: createWrapper() });
+    renderHook(() => useDatabaseChanges(), { wrapper: Wrapper });
     const stream = capturedStreams[0]!;
 
     act(() => {

@@ -1,9 +1,9 @@
 /**
- * Tests for todo mutation hooks backed by the server API layer.
+ * Tests for todo mutation hooks backed by ordito mutations and the server
+ * API layer.
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { clearResourceCache, peekResource, resource, resourceKey } from '@orditojs/core';
 import { renderHook, waitFor } from '@testing-library/react';
-import { type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { NewTodo, Todo } from '@eddo/core-shared';
@@ -48,17 +48,23 @@ function makeTodo(overrides: Partial<Todo> = {}): Todo {
   };
 }
 
-/** Builds a wrapper component providing a fresh QueryClient. */
-function createWrapper(queryClient: QueryClient) {
-  return function Wrapper({ children }: { children: ReactNode }) {
-    return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
-  };
+/**
+ * Seeds a settled date-range resource with the given todos.
+ *
+ * @param todos initial cached todos for the seeded range
+ * @return the seed fetcher, to count revalidations
+ */
+async function seedRangeResource(todos: Todo[]) {
+  const fetcher = vi.fn(async () => todos);
+  const key = resourceKey('todos', 'byDueDate', '2026-01-01', '2026-01-07');
+  const source = resource(fetcher, { key });
+  await source.refresh();
+  return { fetcher, key };
 }
-
-const QUERY_KEY = ['todos', 'byDueDate', '2026-01-01', '2026-01-07'] as const;
 
 describe('useTodoMutation', () => {
   beforeEach(() => {
+    clearResourceCache();
     vi.clearAllMocks();
     recentMutations.clear();
   });
@@ -66,10 +72,7 @@ describe('useTodoMutation', () => {
   it('persists updates through updateTodo', async () => {
     const saved = makeTodo({ title: 'Renamed' });
     mockedUpdateTodo.mockResolvedValue(saved);
-    const queryClient = new QueryClient();
-    const { result } = renderHook(() => useTodoMutation(), {
-      wrapper: createWrapper(queryClient),
-    });
+    const { result } = renderHook(() => useTodoMutation());
 
     const updated = makeTodo({ title: 'Renamed' });
     await result.current.mutateAsync(updated);
@@ -80,26 +83,43 @@ describe('useTodoMutation', () => {
 
   it('rolls back the cache when the server rejects', async () => {
     mockedUpdateTodo.mockRejectedValue(new Error('conflict'));
-    const queryClient = new QueryClient();
     const original = makeTodo();
-    queryClient.setQueryData([...QUERY_KEY], [original]);
+    const { key } = await seedRangeResource([original]);
 
-    const { result } = renderHook(() => useTodoMutation(), {
-      wrapper: createWrapper(queryClient),
-    });
+    const { result } = renderHook(() => useTodoMutation());
 
     await expect(result.current.mutateAsync(makeTodo({ title: 'Renamed' }))).rejects.toThrow(
       'conflict',
     );
 
+    expect(peekResource<Todo[]>(key)).toEqual([original]);
+  });
+
+  it('shows the optimistic update in the cache before the server responds', async () => {
+    let resolveUpdate: ((todo: Todo) => void) | undefined;
+    mockedUpdateTodo.mockReturnValue(
+      new Promise<Todo>((resolve) => {
+        resolveUpdate = resolve;
+      }),
+    );
+    const original = makeTodo();
+    const { key } = await seedRangeResource([original]);
+
+    const { result } = renderHook(() => useTodoMutation());
+
+    const pending = result.current.mutateAsync(makeTodo({ title: 'Renamed' }));
     await waitFor(() => {
-      expect(queryClient.getQueryData<Todo[]>([...QUERY_KEY])).toEqual([original]);
+      expect(peekResource<Todo[]>(key)?.[0]?.title).toBe('Renamed');
     });
+
+    resolveUpdate?.(makeTodo({ title: 'Renamed' }));
+    await pending;
   });
 });
 
 describe('useCreateTodoMutation', () => {
   beforeEach(() => {
+    clearResourceCache();
     vi.clearAllMocks();
     recentMutations.clear();
   });
@@ -109,10 +129,7 @@ describe('useCreateTodoMutation', () => {
     delete (newTodo as Partial<Todo>)._rev;
     const saved = makeTodo();
     mockedCreateTodo.mockResolvedValue(saved);
-    const queryClient = new QueryClient();
-    const { result } = renderHook(() => useCreateTodoMutation(), {
-      wrapper: createWrapper(queryClient),
-    });
+    const { result } = renderHook(() => useCreateTodoMutation());
 
     await result.current.mutateAsync(newTodo);
 
@@ -123,43 +140,42 @@ describe('useCreateTodoMutation', () => {
 
 describe('useDeleteTodoMutation', () => {
   beforeEach(() => {
+    clearResourceCache();
     vi.clearAllMocks();
     recentMutations.clear();
   });
 
   it('deletes through deleteTodo and removes the todo optimistically', async () => {
     mockedDeleteTodo.mockResolvedValue(undefined);
-    const queryClient = new QueryClient();
     const keep = makeTodo({ _id: 'todo-2', title: 'Keep' });
-    queryClient.setQueryData([...QUERY_KEY], [makeTodo(), keep]);
+    const { key } = await seedRangeResource([makeTodo(), keep]);
 
-    const { result } = renderHook(() => useDeleteTodoMutation(), {
-      wrapper: createWrapper(queryClient),
-    });
+    const { result } = renderHook(() => useDeleteTodoMutation());
 
     await result.current.mutateAsync(makeTodo());
 
     expect(mockedDeleteTodo).toHaveBeenCalledWith('todo-1');
-    expect(queryClient.getQueryData<Todo[]>([...QUERY_KEY])).toEqual([keep]);
+    expect(peekResource<Todo[]>(key)).toEqual([keep]);
   });
 
-  it('invalidates queries when deletion fails', async () => {
+  it('restores the cache when deletion fails', async () => {
     mockedDeleteTodo.mockRejectedValue(new Error('not found'));
-    const queryClient = new QueryClient();
-    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
+    const keep = makeTodo({ _id: 'todo-2', title: 'Keep' });
+    const { fetcher, key } = await seedRangeResource([makeTodo(), keep]);
 
-    const { result } = renderHook(() => useDeleteTodoMutation(), {
-      wrapper: createWrapper(queryClient),
-    });
+    const { result } = renderHook(() => useDeleteTodoMutation());
 
     await expect(result.current.mutateAsync(makeTodo())).rejects.toThrow('not found');
-    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['todos'] });
-    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['activities'] });
+    expect(peekResource<Todo[]>(key)).toEqual([makeTodo(), keep]);
+
+    // The rollback revalidates the entry with its own fetcher
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
   });
 });
 
 describe('useSaveTodoMutation', () => {
   beforeEach(() => {
+    clearResourceCache();
     vi.clearAllMocks();
     recentMutations.clear();
   });
@@ -168,10 +184,7 @@ describe('useSaveTodoMutation', () => {
     const saved = makeTodo({ completed: '2026-01-05T10:00:00.000Z' });
     mockedUpdateTodo.mockResolvedValue(saved);
     mockedCreateTodo.mockResolvedValue(saved);
-    const queryClient = new QueryClient();
-    const { result } = renderHook(() => useSaveTodoMutation(), {
-      wrapper: createWrapper(queryClient),
-    });
+    const { result } = renderHook(() => useSaveTodoMutation());
 
     const originalTodo = makeTodo();
     const completedTodo = makeTodo({ completed: '2026-01-05T10:00:00.000Z', repeat: 7 });
@@ -191,10 +204,7 @@ describe('useSaveTodoMutation', () => {
 
   it('skips repeat successor creation when completion is unchanged', async () => {
     mockedUpdateTodo.mockResolvedValue(makeTodo());
-    const queryClient = new QueryClient();
-    const { result } = renderHook(() => useSaveTodoMutation(), {
-      wrapper: createWrapper(queryClient),
-    });
+    const { result } = renderHook(() => useSaveTodoMutation());
 
     const todo = makeTodo({ repeat: 7 });
     await result.current.mutateAsync({ todo, originalTodo: todo });
@@ -206,6 +216,7 @@ describe('useSaveTodoMutation', () => {
 
 describe('useToggleCompletionMutation', () => {
   beforeEach(() => {
+    clearResourceCache();
     vi.clearAllMocks();
     recentMutations.clear();
   });
@@ -213,10 +224,7 @@ describe('useToggleCompletionMutation', () => {
   it('marks a todo complete and creates the repeat successor', async () => {
     mockedUpdateTodo.mockImplementation(async (_id, todo) => todo);
     mockedCreateTodo.mockResolvedValue(makeTodo());
-    const queryClient = new QueryClient();
-    const { result } = renderHook(() => useToggleCompletionMutation(), {
-      wrapper: createWrapper(queryClient),
-    });
+    const { result } = renderHook(() => useToggleCompletionMutation());
 
     const saved = await result.current.mutateAsync(makeTodo({ repeat: 7 }));
 
@@ -226,10 +234,7 @@ describe('useToggleCompletionMutation', () => {
 
   it('uncompletes without creating a repeat successor', async () => {
     mockedUpdateTodo.mockImplementation(async (_id, todo) => todo);
-    const queryClient = new QueryClient();
-    const { result } = renderHook(() => useToggleCompletionMutation(), {
-      wrapper: createWrapper(queryClient),
-    });
+    const { result } = renderHook(() => useToggleCompletionMutation());
 
     const saved = await result.current.mutateAsync(
       makeTodo({ repeat: 7, completed: '2026-01-05T10:00:00.000Z' }),
@@ -242,16 +247,14 @@ describe('useToggleCompletionMutation', () => {
 
 describe('useToggleTimeTrackingMutation', () => {
   beforeEach(() => {
+    clearResourceCache();
     vi.clearAllMocks();
     recentMutations.clear();
   });
 
   it('starts tracking when no entry is running', async () => {
     mockedUpdateTodo.mockImplementation(async (_id, todo) => todo);
-    const queryClient = new QueryClient();
-    const { result } = renderHook(() => useToggleTimeTrackingMutation(), {
-      wrapper: createWrapper(queryClient),
-    });
+    const { result } = renderHook(() => useToggleTimeTrackingMutation());
 
     const todo = makeTodo();
     const saved = await result.current.mutateAsync(todo);
@@ -262,10 +265,7 @@ describe('useToggleTimeTrackingMutation', () => {
 
   it('stops the running entry', async () => {
     mockedUpdateTodo.mockImplementation(async (_id, todo) => todo);
-    const queryClient = new QueryClient();
-    const { result } = renderHook(() => useToggleTimeTrackingMutation(), {
-      wrapper: createWrapper(queryClient),
-    });
+    const { result } = renderHook(() => useToggleTimeTrackingMutation());
 
     const runningAt = '2026-01-05T09:00:00.000Z';
     const saved = await result.current.mutateAsync(makeTodo({ active: { [runningAt]: null } }));

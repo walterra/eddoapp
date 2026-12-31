@@ -1,50 +1,37 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { clearResourceCache } from '@orditojs/core';
 import { renderHook, waitFor } from '@testing-library/react';
-import { type ReactNode, createElement } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { fetchTags } from '../api/http';
+import { apiRequest } from '../api/http';
 import { useTags } from './use_tags';
 
 vi.mock('../api/http', () => ({
-  fetchTags: vi.fn(),
+  apiRequest: vi.fn(),
+  getAuthToken: vi.fn(() => 'token'),
 }));
 
 describe('useTags', () => {
-  let queryClient: QueryClient;
-
   beforeEach(() => {
-    queryClient = new QueryClient({
-      defaultOptions: {
-        queries: { retry: false, gcTime: 0 },
-      },
-    });
+    clearResourceCache();
     vi.clearAllMocks();
   });
 
-  afterEach(() => {
-    queryClient.clear();
-  });
-
-  const wrapper = ({ children }: { children: ReactNode }) =>
-    createElement(QueryClientProvider, { client: queryClient }, children);
-
   it('returns sorted tags from the server', async () => {
-    vi.mocked(fetchTags).mockResolvedValue(['agent', 'gtd:next', 'source:rss']);
+    vi.mocked(apiRequest).mockResolvedValue({ tags: ['agent', 'gtd:next', 'source:rss'] });
 
-    const { result } = renderHook(() => useTags(), { wrapper });
+    const { result } = renderHook(() => useTags());
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
     expect(result.current.allTags).toEqual(['agent', 'gtd:next', 'source:rss']);
     expect(result.current.error).toBeNull();
-    expect(fetchTags).toHaveBeenCalledOnce();
+    expect(apiRequest).toHaveBeenCalledWith('/api/todos/tags', { signal: expect.any(AbortSignal) });
   });
 
   it('returns an empty list when the server has no tags', async () => {
-    vi.mocked(fetchTags).mockResolvedValue([]);
+    vi.mocked(apiRequest).mockResolvedValue({ tags: [] });
 
-    const { result } = renderHook(() => useTags(), { wrapper });
+    const { result } = renderHook(() => useTags());
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
@@ -53,9 +40,9 @@ describe('useTags', () => {
   });
 
   it('exposes errors from the server', async () => {
-    vi.mocked(fetchTags).mockRejectedValue(new Error('Unauthorized'));
+    vi.mocked(apiRequest).mockRejectedValue(new Error('Unauthorized'));
 
-    const { result } = renderHook(() => useTags(), { wrapper });
+    const { result } = renderHook(() => useTags());
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 

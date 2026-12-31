@@ -1,8 +1,24 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+/**
+ * Hook for fetching todos in a date range, backed by the ordito
+ * todosInRange resource.
+ *
+ * Uses date-only strings (YYYY-MM-DD) for comparison to avoid timezone
+ * issues. Cached todos from other ranges render as placeholders while the
+ * exact range loads, and adjacent ranges are prefetched in the background
+ * (requestIdleCallback) with auto-detected range type.
+ *
+ * ordito gap (walterra/ordito): the resource cache has no per-entry
+ * eviction, so the react-query MAX_CACHED_RANGES cleanup is dropped;
+ * navigated ranges accumulate for the session.
+ */
+
+import { peekResource } from '@orditojs/core';
+import { useEffect, useMemo } from 'react';
 
 import type { Todo } from '@eddo/core-shared';
-import { fetchTodosByDateRange } from '../api/http';
+
+import { placeholderTodosForRange, todosInRange, todosRangeKey } from '../ordito/todo_resources';
+import { type ResourceResult, useResourceResult } from './use_resource_result';
 
 interface UseTodosByDateRangeParams {
   /** Start date in YYYY-MM-DD format */
@@ -12,35 +28,8 @@ interface UseTodosByDateRangeParams {
   enabled?: boolean;
 }
 
-/**
- * Extracts todos from cache that fall within the requested date range.
- * Provides instant placeholder data while fresh data loads.
- */
-function getPlaceholderTodos(
-  queryClient: ReturnType<typeof useQueryClient>,
-  startDate: string,
-  endDate: string,
-): Todo[] | undefined {
-  // Get all cached todo data from any date range
-  const cachedQueries = queryClient.getQueriesData<Todo[]>({
-    queryKey: ['todos', 'byDueDate'],
-  });
-
-  // Flatten all cached todos
-  const allCachedTodos = cachedQueries.flatMap(([, data]) => data || []);
-
-  if (allCachedTodos.length === 0) return undefined;
-
-  // Filter to requested date range
-  const filtered = allCachedTodos.filter(
-    (todo) => todo.due && todo.due >= startDate && todo.due <= endDate,
-  );
-
-  // Deduplicate by _id (same todo might be in multiple cached ranges)
-  const unique = [...new Map(filtered.map((t) => [t._id, t])).values()];
-
-  return unique.length > 0 ? unique : undefined;
-}
+/** Result of the todos-by-date-range hook. */
+export type TodosByDateRangeResult = ResourceResult<Todo[]>;
 
 type DateRange = { start: string; end: string };
 
@@ -109,9 +98,9 @@ function getAdjacentMonths(startD: Date, endD: Date): DateRange[] {
 }
 
 /** Gets prev/next year ranges */
-function getAdjacentYears(startD: Date, endD: Date): DateRange[] {
+function getAdjacentYears(startD: Date): DateRange[] {
   const prevYear = startD.getUTCFullYear() - 1;
-  const nextYear = endD.getUTCFullYear() + 1;
+  const nextYear = startD.getUTCFullYear() + 1;
 
   return [
     { start: formatDateOnly(prevYear, 0, 1), end: formatDateOnly(prevYear, 11, 31) },
@@ -133,91 +122,51 @@ function getAdjacentRanges(startDate: string, endDate: string): DateRange[] {
     case 'month':
       return getAdjacentMonths(startD, endD);
     case 'year':
-      return getAdjacentYears(startD, endD);
+      return getAdjacentYears(startD);
     default:
       return []; // Custom ranges: don't prefetch
   }
 }
 
-interface PrefetchConfig {
-  queryClient: ReturnType<typeof useQueryClient>;
-  startDate: string;
-  endDate: string;
-  enabled: boolean;
-  isLoading: boolean;
-}
-
-/** Maximum number of date range queries to keep in cache */
-const MAX_CACHED_RANGES = 5;
-
-/**
- * Cleans up old date range queries to prevent memory bloat.
- * Keeps only the N most recent queries.
- */
-function cleanupOldQueries(queryClient: ReturnType<typeof useQueryClient>): void {
-  const allQueries = queryClient.getQueriesData<Todo[]>({
-    queryKey: ['todos', 'byDueDate'],
-  });
-
-  if (allQueries.length <= MAX_CACHED_RANGES) return;
-
-  // Sort by last updated time (oldest first) and remove excess
-  const queryStates = allQueries
-    .map(([queryKey]) => ({
-      queryKey,
-      state: queryClient.getQueryState(queryKey),
-    }))
-    .filter((q) => q.state)
-    .sort((a, b) => (a.state!.dataUpdatedAt || 0) - (b.state!.dataUpdatedAt || 0));
-
-  const toRemove = queryStates.slice(0, queryStates.length - MAX_CACHED_RANGES);
-  toRemove.forEach(({ queryKey }) => queryClient.removeQueries({ queryKey, exact: true }));
+/** Schedules a callback on idle time; returns the cancel function. */
+function scheduleIdle(callback: () => void): () => void {
+  if (typeof requestIdleCallback !== 'undefined') {
+    const idleId = requestIdleCallback(callback, { timeout: 3000 });
+    return () => cancelIdleCallback(idleId);
+  }
+  const timerId = setTimeout(callback, 100);
+  return () => clearTimeout(timerId);
 }
 
 /**
  * Prefetches adjacent date ranges in the background using requestIdleCallback.
- * Automatically detects range type (day/week/month) and prefetches accordingly.
- * Only prefetches if data is not already cached.
- * Cleans up old cached queries to prevent memory bloat.
+ * Automatically detects range type (day/week/month) and prefetches prev/next.
+ * Skips ranges whose resource already holds data.
  */
-function usePrefetchAdjacentRanges(config: PrefetchConfig): void {
-  const { queryClient, startDate, endDate, enabled, isLoading } = config;
-
+function usePrefetchAdjacentRanges(
+  startDate: string,
+  endDate: string,
+  enabled: boolean,
+  isLoading: boolean,
+): void {
   useEffect(() => {
     if (!enabled || isLoading) return;
-
-    // Clean up old queries to prevent memory bloat
-    cleanupOldQueries(queryClient);
 
     // Track scheduled tasks so unmount cancels pending prefetches
     const cancelTasks: Array<() => void> = [];
 
     const prefetchRange = (start: string, end: string) => {
-      const queryKey = ['todos', 'byDueDate', start, end];
+      // Skip if the range resource already holds data
+      if (peekResource<Todo[]>(todosRangeKey(start, end)) !== undefined) return;
 
-      // Skip if already cached
-      if (queryClient.getQueryData(queryKey)) return;
-
-      const runPrefetch = () => {
-        queryClient
-          .prefetchQuery({
-            queryKey,
-            queryFn: () => fetchTodosByDateRange(start, end),
-            staleTime: Infinity,
-          })
-          .catch(() => {
-            // Ignore prefetch errors - not critical
-          });
-      };
-
-      // Use requestIdleCallback to avoid blocking main thread
-      if (typeof requestIdleCallback !== 'undefined') {
-        const idleId = requestIdleCallback(runPrefetch, { timeout: 3000 });
-        cancelTasks.push(() => cancelIdleCallback(idleId));
-      } else {
-        const timerId = setTimeout(runPrefetch, 100);
-        cancelTasks.push(() => clearTimeout(timerId));
-      }
+      cancelTasks.push(
+        scheduleIdle(() => {
+          // Ignore prefetch errors - not critical
+          void todosInRange(start, end)
+            .refresh()
+            .catch(() => undefined);
+        }),
+      );
     };
 
     // Get adjacent ranges based on current range type (day/week/month)
@@ -225,7 +174,7 @@ function usePrefetchAdjacentRanges(config: PrefetchConfig): void {
     adjacentRanges.forEach((range) => prefetchRange(range.start, range.end));
 
     return () => cancelTasks.forEach((cancel) => cancel());
-  }, [queryClient, startDate, endDate, enabled, isLoading]);
+  }, [startDate, endDate, enabled, isLoading]);
 }
 
 /**
@@ -233,41 +182,33 @@ function usePrefetchAdjacentRanges(config: PrefetchConfig): void {
  * Uses date-only strings (YYYY-MM-DD) for comparison to avoid timezone issues.
  *
  * Features:
- * - placeholderData from cached queries for instant navigation feedback
- * - Background prefetch of adjacent ranges using requestIdleCallback
- * - Auto-detects range type (day/week/month) and prefetches prev/next accordingly
+ * - placeholder data from cached ranges for instant navigation feedback
+ * - background prefetch of adjacent ranges using requestIdleCallback
+ * - auto-detects range type (day/week/month) and prefetches prev/next
  *
  * @param startDate - Start date in YYYY-MM-DD format
  * @param endDate - End date in YYYY-MM-DD format
  * @param enabled - Whether the query should run
- * @returns TanStack Query result with todos data
+ * @return query-result view with todos data
  */
 export function useTodosByDateRange({
   startDate,
   endDate,
   enabled = true,
-}: UseTodosByDateRangeParams) {
-  const queryClient = useQueryClient();
+}: UseTodosByDateRangeParams): TodosByDateRangeResult {
+  const source = useMemo(() => todosInRange(startDate, endDate), [startDate, endDate]);
+  const result = useResourceResult(source, enabled);
 
-  const query = useQuery({
-    queryKey: ['todos', 'byDueDate', startDate, endDate],
-    queryFn: () => fetchTodosByDateRange(startDate, endDate),
-    enabled,
-
-    // Show cached todos from other date ranges as placeholder while loading
-    // This provides instant feedback when navigating between weeks
-    placeholderData: () => getPlaceholderTodos(queryClient, startDate, endDate),
-  });
+  // Show cached todos from other date ranges as placeholder while loading
+  // This provides instant feedback when navigating between weeks
+  const placeholder = useMemo(
+    () => placeholderTodosForRange(startDate, endDate),
+    [startDate, endDate],
+  );
+  const data = result.data ?? placeholder;
 
   // Prefetch adjacent ranges in background after current query settles
-  // Automatically detects day/week/month and prefetches prev/next accordingly
-  usePrefetchAdjacentRanges({
-    queryClient,
-    startDate,
-    endDate,
-    enabled,
-    isLoading: query.isLoading,
-  });
+  usePrefetchAdjacentRanges(startDate, endDate, enabled, result.isLoading);
 
-  return query;
+  return { ...result, data };
 }

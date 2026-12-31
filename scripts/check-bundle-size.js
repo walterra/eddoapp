@@ -16,17 +16,12 @@ const limits = {
   'vendor-icons': 500,
   'vendor-graph': 250,
   'vendor-markdown': 200,
-  'vendor-query': 100,
   'vendor-utils': 110,
   dynamic: 300,
   nodes: 500,
   todo_graph: 100,
-  todo_board: 50,
-  todo_board_state: 50,
-  todo_table: 60,
   chat_page: 400,
   chat_view: 10,
-  subtasks_popover: 20,
 };
 
 /**

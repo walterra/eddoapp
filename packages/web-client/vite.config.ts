@@ -14,7 +14,6 @@ const vendorChunks = {
   'vendor-icons': ['lucide-react'],
   'vendor-graph': ['@xyflow/react', 'd3-force', 'd3-array'],
   'vendor-markdown': ['react-markdown', 'remark-gfm'],
-  'vendor-query': ['@tanstack/react-query', '@tanstack/react-table', '@tanstack/react-virtual'],
   'vendor-utils': ['date-fns', 'lodash-es'],
 };
 

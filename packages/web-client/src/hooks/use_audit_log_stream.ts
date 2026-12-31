@@ -1,14 +1,21 @@
 /**
  * Hook for real-time audit log updates via Server-Sent Events.
- * Listens to the SSE endpoint and maintains audit entries bucketed by source in React Query cache.
+ * Listens to the SSE endpoint and merges entries into the ordito
+ * audit-stream store (a kernel signal bucketed by source).
  */
-import type { QueryClient } from '@tanstack/react-query';
-import { useQueryClient } from '@tanstack/react-query';
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { AuditLogAlpha1, AuditSource } from '@eddo/core-shared';
-
-import { useAuth } from './use_auth';
+import type { AuditSource } from '@eddo/core-shared';
+import {
+  addAuditEntries,
+  auditBucketsSignal,
+  createEmptyBuckets,
+  type AuditEntriesBySource,
+  type AuditEntry,
+} from '../ordito/audit_stream_store';
+import { useAuthState } from '../ordito/views/auth/use_auth_state';
+import { useOrditoSignal } from '../ordito_react';
 
 /** SSE connection state */
 export interface AuditStreamState {
@@ -23,42 +30,11 @@ const INITIAL_STATE: AuditStreamState = {
   error: null,
 };
 
-/** Audit log entry from the API */
-export type AuditEntry = AuditLogAlpha1;
-
-/** Entries grouped by source */
-export type AuditEntriesBySource = Record<AuditSource, AuditEntry[]>;
-
-/** Query key for audit log entries (bucketed by source) */
-export const AUDIT_LOG_QUERY_KEY = ['audit-log'] as const;
-
 /** Default max entries per source bucket */
 const DEFAULT_MAX_ENTRIES_PER_SOURCE = 20;
 
 /** Debounce delay for batching SSE updates (ms) */
 const SSE_UPDATE_DEBOUNCE_MS = 100;
-
-/** All audit sources */
-const AUDIT_SOURCES: readonly AuditSource[] = [
-  'web',
-  'mcp',
-  'telegram',
-  'github-sync',
-  'rss-sync',
-  'email-sync',
-] as const;
-
-/** Create empty buckets for all sources */
-function createEmptyBuckets(): AuditEntriesBySource {
-  return {
-    web: [],
-    mcp: [],
-    telegram: [],
-    'github-sync': [],
-    'rss-sync': [],
-    'email-sync': [],
-  };
-}
 
 interface UseAuditLogStreamOptions {
   /** Enable/disable the stream. Defaults to true when authenticated. */
@@ -74,6 +50,19 @@ function buildAuditSSEUrl(token: string): string {
   return `/api/audit-log/stream?token=${encodeURIComponent(token)}`;
 }
 
+/** Pending entries buffer for debounced updates */
+interface PendingEntriesBuffer {
+  entries: AuditEntry[];
+  lastEventId: string | null;
+  timer: ReturnType<typeof setTimeout> | null;
+}
+
+/** Refs used by the SSE stream hook */
+interface StreamRefs {
+  eventSource: React.MutableRefObject<EventSource | null>;
+  pendingBuffer: React.MutableRefObject<PendingEntriesBuffer>;
+}
+
 /** Create connected event handler */
 function createConnectedHandler(
   setState: React.Dispatch<React.SetStateAction<AuditStreamState>>,
@@ -84,45 +73,17 @@ function createConnectedHandler(
   };
 }
 
-/** Add entry to appropriate bucket, maintaining max size */
-function addEntryToBuckets(
-  buckets: AuditEntriesBySource,
-  entry: AuditEntry,
-  maxPerSource: number,
-): AuditEntriesBySource {
-  const source = entry.source;
-  if (!AUDIT_SOURCES.includes(source)) {
-    return buckets;
-  }
-
-  const currentBucket = buckets[source] || [];
-  const newBucket = [entry, ...currentBucket].slice(0, maxPerSource);
-
-  return {
-    ...buckets,
-    [source]: newBucket,
-  };
-}
-
-/** Pending entries buffer for debounced updates */
-interface PendingEntriesBuffer {
-  entries: AuditEntry[];
-  lastEventId: string | null;
-  timer: ReturnType<typeof setTimeout> | null;
-}
-
 /** Options for flushing pending entries */
 interface FlushOptions {
   buffer: PendingEntriesBuffer;
-  queryClient: QueryClient;
   maxEntriesPerSource: number;
   setState: React.Dispatch<React.SetStateAction<AuditStreamState>>;
   onEntry?: (entry: AuditEntry) => void;
 }
 
-/** Flush pending entries to query cache */
+/** Flush pending entries into the audit stream store */
 function flushPendingEntries(options: FlushOptions): void {
-  const { buffer, queryClient, maxEntriesPerSource, setState, onEntry } = options;
+  const { buffer, maxEntriesPerSource, setState, onEntry } = options;
   if (buffer.entries.length === 0) return;
 
   const entriesToFlush = [...buffer.entries];
@@ -133,13 +94,7 @@ function flushPendingEntries(options: FlushOptions): void {
   buffer.timer = null;
 
   // Apply all pending entries in one batch update
-  queryClient.setQueryData<AuditEntriesBySource>(AUDIT_LOG_QUERY_KEY, (old) => {
-    let currentBuckets = old || createEmptyBuckets();
-    for (const entry of entriesToFlush) {
-      currentBuckets = addEntryToBuckets(currentBuckets, entry, maxEntriesPerSource);
-    }
-    return currentBuckets;
-  });
+  addAuditEntries(entriesToFlush, maxEntriesPerSource);
 
   setState((prev) => ({ ...prev, lastEventId: lastEventId || prev.lastEventId }));
 
@@ -153,7 +108,6 @@ function flushPendingEntries(options: FlushOptions): void {
 
 /** Options for creating entry handler */
 interface EntryHandlerOptions {
-  queryClient: QueryClient;
   maxEntriesPerSource: number;
   setState: React.Dispatch<React.SetStateAction<AuditStreamState>>;
   pendingBuffer: PendingEntriesBuffer;
@@ -162,7 +116,7 @@ interface EntryHandlerOptions {
 
 /** Create debounced audit entry handler that batches updates */
 function createEntryHandler(options: EntryHandlerOptions): (event: MessageEvent) => void {
-  const { queryClient, maxEntriesPerSource, setState, pendingBuffer, onEntry } = options;
+  const { maxEntriesPerSource, setState, pendingBuffer, onEntry } = options;
   return (event) => {
     try {
       const entry = JSON.parse(event.data) as AuditEntry;
@@ -179,7 +133,6 @@ function createEntryHandler(options: EntryHandlerOptions): (event: MessageEvent)
       pendingBuffer.timer = setTimeout(() => {
         flushPendingEntries({
           buffer: pendingBuffer,
-          queryClient,
           maxEntriesPerSource,
           setState,
           onEntry,
@@ -201,23 +154,16 @@ function createErrorHandler(
   };
 }
 
-/** Refs used by the SSE stream hook */
-interface StreamRefs {
-  eventSource: React.MutableRefObject<EventSource | null>;
-  pendingBuffer: React.MutableRefObject<PendingEntriesBuffer>;
-}
-
 /** Options for cleanup function */
 interface CleanupOptions {
   refs: StreamRefs;
-  queryClient: QueryClient;
   maxEntriesPerSource: number;
   setState: React.Dispatch<React.SetStateAction<AuditStreamState>>;
 }
 
 /** Create cleanup function for SSE connection */
 function createCleanup(options: CleanupOptions): () => void {
-  const { refs, queryClient, maxEntriesPerSource, setState } = options;
+  const { refs, maxEntriesPerSource, setState } = options;
   return () => {
     if (refs.eventSource.current) {
       refs.eventSource.current.close();
@@ -230,7 +176,6 @@ function createCleanup(options: CleanupOptions): () => void {
     if (refs.pendingBuffer.current.entries.length > 0) {
       flushPendingEntries({
         buffer: refs.pendingBuffer.current,
-        queryClient,
         maxEntriesPerSource,
         setState,
       });
@@ -247,7 +192,7 @@ interface ConnectOptions extends CleanupOptions {
 
 /** Create connect function for SSE connection */
 function createConnect(options: ConnectOptions): () => void {
-  const { refs, queryClient, maxEntriesPerSource, setState, token, cleanup, onEntry } = options;
+  const { refs, maxEntriesPerSource, setState, token, cleanup, onEntry } = options;
   return () => {
     cleanup();
     refs.pendingBuffer.current = { entries: [], lastEventId: null, timer: null };
@@ -257,7 +202,6 @@ function createConnect(options: ConnectOptions): () => void {
     eventSource.addEventListener(
       'audit-entry',
       createEntryHandler({
-        queryClient,
         maxEntriesPerSource,
         setState,
         pendingBuffer: refs.pendingBuffer.current,
@@ -272,12 +216,11 @@ function createConnect(options: ConnectOptions): () => void {
 
 /**
  * Subscribes to real-time audit log updates via SSE.
- * Maintains entries bucketed by source in React Query cache under ['audit-log'].
+ * Merges entries into the audit stream store bucketed by source.
  */
 export function useAuditLogStream(options: UseAuditLogStreamOptions = {}) {
   const { enabled = true, maxEntriesPerSource = DEFAULT_MAX_ENTRIES_PER_SOURCE, onEntry } = options;
-  const { authToken, isAuthenticated } = useAuth();
-  const queryClient = useQueryClient();
+  const { authToken, isAuthenticated } = useAuthState();
   const [state, setState] = useState<AuditStreamState>(INITIAL_STATE);
 
   const refs: StreamRefs = {
@@ -285,16 +228,13 @@ export function useAuditLogStream(options: UseAuditLogStreamOptions = {}) {
     pendingBuffer: useRef<PendingEntriesBuffer>({ entries: [], lastEventId: null, timer: null }),
   };
 
-  const cleanupOpts: CleanupOptions = { refs, queryClient, maxEntriesPerSource, setState };
-  const cleanup = useCallback(
-    () => createCleanup(cleanupOpts)(),
-    [queryClient, maxEntriesPerSource],
-  );
+  const cleanupOpts: CleanupOptions = { refs, maxEntriesPerSource, setState };
+  const cleanup = useCallback(() => createCleanup(cleanupOpts)(), [maxEntriesPerSource]);
 
   const connect = useCallback(() => {
     if (!authToken?.token || !enabled) return;
     createConnect({ ...cleanupOpts, token: authToken.token, cleanup, onEntry })();
-  }, [authToken?.token, enabled, cleanup, queryClient, maxEntriesPerSource, onEntry]);
+  }, [authToken?.token, enabled, cleanup, maxEntriesPerSource, onEntry]);
 
   useEffect(() => {
     if (isAuthenticated && enabled) connect();
@@ -309,13 +249,10 @@ export function useAuditLogStream(options: UseAuditLogStreamOptions = {}) {
 }
 
 /**
- * Hook to get audit log entries bucketed by source from cache.
+ * Hook to get audit log entries bucketed by source from the stream store.
  */
 export function useAuditLogEntriesBySource(): AuditEntriesBySource {
-  const queryClient = useQueryClient();
-  return (
-    queryClient.getQueryData<AuditEntriesBySource>(AUDIT_LOG_QUERY_KEY) || createEmptyBuckets()
-  );
+  return useOrditoSignal(auditBucketsSignal());
 }
 
 /**
@@ -346,5 +283,7 @@ export function filterEntriesBySource(
   return (buckets[source] || []).slice(0, limit);
 }
 
-// Re-export for backward compatibility
+// Types and empty-buckets factory live in the stream store; re-exported here
+// for backward compatibility.
 export { createEmptyBuckets };
+export type { AuditEntriesBySource, AuditEntry, AuditSource };

@@ -1,145 +1,85 @@
 /**
- * Context for managing which todo's flyout is open.
- * Lifting this state up prevents flyout from closing on todo updates.
+ * React adapter for the ordito flyout state.
+ *
+ * The flyout lives in ordito (ordito/views/flyout/flyout_state.ts). This
+ * module keeps the historical React context surface (TodoFlyoutProvider /
+ * useTodoFlyoutContext / useTodoFlyout) as a thin bridge so the not-yet
+ * migrated consumers — the graph view, its row-actions menu, the search
+ * result list — keep working while the ordito flyout owns the state.
  */
-import { type Todo } from '@eddo/core-client';
-import {
-  type Dispatch,
-  type FC,
-  type ReactNode,
-  type SetStateAction,
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useState,
-} from 'react';
 
-import { fetchTodo } from '../api/http';
+import { type FC, type ReactNode, useCallback } from 'react';
 
+import type { Todo } from '@eddo/core-client';
+
+import { todoByIdResource } from '../ordito/parent_child_resources';
+import { flyout } from '../ordito/views/flyout/flyout_state';
+import { useOrditoSignal } from '../ordito_react';
+
+/** Flyout context surface (historical shape, ordito-backed actions). */
 interface TodoFlyoutContextValue {
-  openTodoId: string | null;
-  openTodo: (todo: Todo) => void;
-  openTodoInEdit: (todo: Todo) => void;
-  openTodoById: (todoId: string) => Promise<void>;
-  closeFlyout: () => void;
-  updateTodo: (todo: Todo) => void;
   currentTodo: Todo | null;
   flyoutMode: 'view' | 'edit';
+  openTodoId: string | null;
+  closeFlyout: () => void;
+  openTodo: (todo: Todo) => void;
+  openTodoById: (todoId: string) => Promise<void>;
+  openTodoInEdit: (todo: Todo) => void;
+  updateTodo: (todo: Todo) => void;
 }
 
-const TodoFlyoutContext = createContext<TodoFlyoutContextValue | null>(null);
+/** Builds the context value from the ordito singleton's actions. */
+function useFlyoutContextValue(): TodoFlyoutContextValue {
+  const openTodoId = useOrditoSignal(flyout.openTodoId);
+  const flyoutMode = useOrditoSignal(flyout.mode);
 
-interface TodoFlyoutProviderProps {
-  children: ReactNode;
-}
-
-type FlyoutMode = 'view' | 'edit';
-
-type SetState<T> = Dispatch<SetStateAction<T>>;
-
-interface FlyoutSetters {
-  setCurrentTodo: SetState<Todo | null>;
-  setFlyoutMode: SetState<FlyoutMode>;
-  setOpenTodoId: SetState<string | null>;
-}
-
-const useOpenTodoById = (setters: FlyoutSetters) =>
-  useCallback(
-    async (todoId: string) => {
-      try {
-        const todo = await fetchTodo(todoId);
-        setters.setFlyoutMode('view');
-        setters.setOpenTodoId(todo._id);
-        setters.setCurrentTodo(todo);
-      } catch (error) {
-        console.error('Failed to open todo by ID:', error);
-      }
-    },
-    [setters],
-  );
-
-const useTodoFlyoutProviderState = (): TodoFlyoutContextValue => {
-  const [openTodoId, setOpenTodoId] = useState<string | null>(null);
-  const [currentTodo, setCurrentTodo] = useState<Todo | null>(null);
-  const [flyoutMode, setFlyoutMode] = useState<FlyoutMode>('view');
-
-  const openTodo = useCallback((todo: Todo) => {
-    setFlyoutMode('view');
-    setOpenTodoId(todo._id);
-    setCurrentTodo(todo);
+  const openTodo = useCallback((todo: Todo): void => flyout.openTodo(todo), []);
+  const openTodoInEdit = useCallback((todo: Todo): void => flyout.openTodoInEdit(todo), []);
+  const closeFlyout = useCallback((): void => flyout.closeFlyout(), []);
+  const openTodoById = useCallback(async (todoId: string): Promise<void> => {
+    flyout.openTodoById(todoId);
   }, []);
-
-  const openTodoInEdit = useCallback((todo: Todo) => {
-    setFlyoutMode('edit');
-    setOpenTodoId(todo._id);
-    setCurrentTodo(todo);
-  }, []);
-
-  const openTodoById = useOpenTodoById({
-    setCurrentTodo,
-    setFlyoutMode,
-    setOpenTodoId,
-  });
-
-  const closeFlyout = useCallback(() => {
-    setOpenTodoId(null);
-    setCurrentTodo(null);
-    setFlyoutMode('view');
-  }, []);
-
-  const updateTodo = useCallback(
-    (todo: Todo) => {
-      if (todo._id === openTodoId) {
-        setCurrentTodo(todo);
-      }
-    },
-    [openTodoId],
-  );
+  // The ordito flyout reads the todo-by-id resource directly; the changes
+  // bridge keeps it fresh, so list-side sync is a no-op.
+  const updateTodo = useCallback((_todo: Todo): void => undefined, []);
 
   return {
-    openTodoId,
-    openTodo,
-    openTodoInEdit,
-    openTodoById,
     closeFlyout,
-    updateTodo,
-    currentTodo,
+    currentTodo: openTodoId === null ? null : (todoByIdResource(openTodoId).peek().data ?? null),
     flyoutMode,
+    openTodo,
+    openTodoById,
+    openTodoInEdit,
+    openTodoId,
+    updateTodo,
   };
-};
-
-export const TodoFlyoutProvider: FC<TodoFlyoutProviderProps> = ({ children }) => {
-  const value = useTodoFlyoutProviderState();
-
-  return <TodoFlyoutContext.Provider value={value}>{children}</TodoFlyoutContext.Provider>;
-};
-
-export const useTodoFlyoutContext = (): TodoFlyoutContextValue => {
-  const context = useContext(TodoFlyoutContext);
-  if (!context) {
-    throw new Error('useTodoFlyoutContext must be used within TodoFlyoutProvider');
-  }
-  return context;
-};
+}
 
 /**
- * Hook for individual todo items to control flyout.
- * Also keeps the flyout's todo in sync when the underlying todo updates.
- * @param todo - The todo this component represents
+ * Legacy pass-through provider.
+ *
+ * Kept so existing React trees (eddo.tsx, test-utils) compile; the ordito
+ * flyout singleton does not need a provider.
+ */
+export const TodoFlyoutProvider: FC<{ children: ReactNode }> = ({ children }) => <>{children}</>;
+
+/**
+ * Hook for React components to control the ordito flyout.
+ *
+ * @return the flyout context surface backed by the ordito state
+ */
+export const useTodoFlyoutContext = (): TodoFlyoutContextValue => useFlyoutContextValue();
+
+/**
+ * Hook for individual todo items to control the flyout.
+ *
+ * @param todo the todo this component represents
+ * @return open/close/isOpen plus the current flyout mode
  */
 export const useTodoFlyout = (todo: Todo) => {
-  const { openTodoId, openTodo, closeFlyout, updateTodo, flyoutMode } = useTodoFlyoutContext();
+  const openTodoId = useOrditoSignal(flyout.openTodoId);
+  const mode = useOrditoSignal(flyout.mode);
+  const open = useCallback((): void => flyout.openTodo(todo), [todo]);
 
-  // Keep flyout's todo in sync when this todo updates
-  useEffect(() => {
-    if (openTodoId === todo._id) {
-      updateTodo(todo);
-    }
-  }, [openTodoId, todo, updateTodo]);
-
-  const isOpen = openTodoId === todo._id;
-  const open = useCallback(() => openTodo(todo), [openTodo, todo]);
-
-  return { isOpen, open, close: closeFlyout, mode: flyoutMode };
+  return { close: flyout.closeFlyout, isOpen: openTodoId === todo._id, mode, open };
 };

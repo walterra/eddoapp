@@ -1,9 +1,7 @@
 /**
  * Tests for the attachment hook backed by the server attachments API.
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook } from '@testing-library/react';
-import { type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AttachmentDoc } from '@eddo/core-shared';
@@ -54,13 +52,6 @@ function makeFile(name = 'photo.png', type = 'image/png'): File {
   return new File([new Uint8Array([1, 2, 3, 4])], name, { type });
 }
 
-/** Builds a wrapper component providing a fresh QueryClient. */
-function createWrapper(queryClient: QueryClient) {
-  return function Wrapper({ children }: { children: ReactNode }) {
-    return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
-  };
-}
-
 describe('useAttachment upload', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -68,10 +59,7 @@ describe('useAttachment upload', () => {
 
   it('compresses, hashes, and uploads through the API', async () => {
     mockedUpload.mockResolvedValue({ docId: 'todo-1/desc/a1b2c3d4.png', rev: '2-x' });
-    const queryClient = new QueryClient();
-    const { result } = renderHook(() => useAttachment(), {
-      wrapper: createWrapper(queryClient),
-    });
+    const { result } = renderHook(() => useAttachment());
 
     const upload = await result.current.uploadAttachment.mutateAsync({
       todoId: 'todo-1',
@@ -93,10 +81,7 @@ describe('useAttachment upload', () => {
   });
 
   it('rejects invalid files before uploading', async () => {
-    const queryClient = new QueryClient();
-    const { result } = renderHook(() => useAttachment(), {
-      wrapper: createWrapper(queryClient),
-    });
+    const { result } = renderHook(() => useAttachment());
 
     await expect(
       result.current.uploadAttachment.mutateAsync({
@@ -117,10 +102,7 @@ describe('useAttachment delete', () => {
 
   it('deletes through the API', async () => {
     mockedDelete.mockResolvedValue(undefined);
-    const queryClient = new QueryClient();
-    const { result } = renderHook(() => useAttachment(), {
-      wrapper: createWrapper(queryClient),
-    });
+    const { result } = renderHook(() => useAttachment());
 
     await result.current.deleteAttachment.mutateAsync({ docId: 'todo-1/desc/a.png' });
 
@@ -133,10 +115,7 @@ describe('useAttachment delete', () => {
       makeAttachmentDoc('todo-1/desc/b.png'),
     ]);
     mockedDelete.mockRejectedValueOnce(new Error('gone'));
-    const queryClient = new QueryClient();
-    const { result } = renderHook(() => useAttachment(), {
-      wrapper: createWrapper(queryClient),
-    });
+    const { result } = renderHook(() => useAttachment());
 
     await result.current.deleteAllForTodo('todo-1');
 
@@ -152,10 +131,7 @@ describe('useAttachment reads', () => {
   it('getAttachment downloads the blob through the API', async () => {
     const blob = new Blob(['data'], { type: 'image/png' });
     mockedFetchFile.mockResolvedValue(blob);
-    const queryClient = new QueryClient();
-    const { result } = renderHook(() => useAttachment(), {
-      wrapper: createWrapper(queryClient),
-    });
+    const { result } = renderHook(() => useAttachment());
 
     const downloaded = await result.current.getAttachment({ docId: 'todo-1/desc/a.png' });
 
@@ -168,20 +144,14 @@ describe('useAttachment reads', () => {
       makeAttachmentDoc('todo-1/desc/a.png'),
       makeAttachmentDoc('todo-1/desc/b.png'),
     ]);
-    const queryClient = new QueryClient();
-    const { result } = renderHook(() => useAttachment(), {
-      wrapper: createWrapper(queryClient),
-    });
+    const { result } = renderHook(() => useAttachment());
 
     const ids = await result.current.listAttachments('todo-1');
     expect(ids).toEqual(['todo-1/desc/a.png', 'todo-1/desc/b.png']);
   });
 
   it('validate delegates to the shared validator', () => {
-    const queryClient = new QueryClient();
-    const { result } = renderHook(() => useAttachment(), {
-      wrapper: createWrapper(queryClient),
-    });
+    const { result } = renderHook(() => useAttachment());
 
     expect(result.current.validate(makeFile())).toEqual({ valid: true });
     expect(result.current.validate(makeFile('x.exe', 'application/x-msdownload')).valid).toBe(
