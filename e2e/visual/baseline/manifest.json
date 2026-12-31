@@ -1,0 +1,853 @@
+{
+  "version": 1,
+  "tests": [
+    {
+      "testId": "e2e-ui-auth-spec-ts-blocks-registration-with-invalid-input-before-hitting-the-server-chromium-04c551d4",
+      "file": "e2e/ui/auth.spec.ts",
+      "title": "blocks registration with invalid input before hitting the server",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-auth-spec-ts-blocks-registration-with-invalid-input-before-hitting-the-server-chromium-04c551d4.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-auth-spec-ts-blocks-registration-with-invalid-input-before-hitting-the-server-chromium-04c551d4.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-auth-spec-ts-logout-returns-to-the-login-screen-removes-the-token-and-stays-logged-out-chromi-f71d75c7",
+      "file": "e2e/ui/auth.spec.ts",
+      "title": "logout returns to the login screen, removes the token, and stays logged out",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-auth-spec-ts-logout-returns-to-the-login-screen-removes-the-token-and-stays-logged-out-chromi-f71d75c7.png"
+        },
+        {
+          "name": "reload-2",
+          "path": "sheets/e2e-ui-auth-spec-ts-logout-returns-to-the-login-screen-removes-the-token-and-stays-logged-out-chromi-f71d75c7.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-auth-spec-ts-logs-in-with-valid-credentials-through-the-login-form-chromium-853951b1",
+      "file": "e2e/ui/auth.spec.ts",
+      "title": "logs in with valid credentials through the login form",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-auth-spec-ts-logs-in-with-valid-credentials-through-the-login-form-chromium-853951b1.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-auth-spec-ts-logs-in-with-valid-credentials-through-the-login-form-chromium-853951b1.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-auth-spec-ts-registers-a-new-user-through-the-register-form-and-lands-in-the-app-chromium-11d4bbf8",
+      "file": "e2e/ui/auth.spec.ts",
+      "title": "registers a new user through the register form and lands in the app",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-auth-spec-ts-registers-a-new-user-through-the-register-form-and-lands-in-the-app-chromium-11d4bbf8.png"
+        },
+        {
+          "name": "registered-board",
+          "path": "sheets/e2e-ui-auth-spec-ts-registers-a-new-user-through-the-register-form-and-lands-in-the-app-chromium-11d4bbf8.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-auth-spec-ts-reload-keeps-a-logged-in-user-authenticated-via-the-stored-token-chromium-37e049c0",
+      "file": "e2e/ui/auth.spec.ts",
+      "title": "reload keeps a logged-in user authenticated via the stored token",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-auth-spec-ts-reload-keeps-a-logged-in-user-authenticated-via-the-stored-token-chromium-37e049c0.png"
+        },
+        {
+          "name": "reload-2",
+          "path": "sheets/e2e-ui-auth-spec-ts-reload-keeps-a-logged-in-user-authenticated-via-the-stored-token-chromium-37e049c0.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-auth-spec-ts-shows-an-error-and-stores-no-session-for-a-wrong-password-chromium-6406cd17",
+      "file": "e2e/ui/auth.spec.ts",
+      "title": "shows an error and stores no session for a wrong password",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-auth-spec-ts-shows-an-error-and-stores-no-session-for-a-wrong-password-chromium-6406cd17.png"
+        },
+        {
+          "name": "invalid-credentials",
+          "path": "sheets/e2e-ui-auth-spec-ts-shows-an-error-and-stores-no-session-for-a-wrong-password-chromium-6406cd17.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-auth-spec-ts-shows-an-error-and-stores-no-session-for-an-unknown-user-chromium-c68fa15d",
+      "file": "e2e/ui/auth.spec.ts",
+      "title": "shows an error and stores no session for an unknown user",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-auth-spec-ts-shows-an-error-and-stores-no-session-for-an-unknown-user-chromium-c68fa15d.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-auth-spec-ts-shows-an-error-and-stores-no-session-for-an-unknown-user-chromium-c68fa15d.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-auth-spec-ts-surfaces-the-server-error-when-the-email-is-already-registered-chromium-2d69ed32",
+      "file": "e2e/ui/auth.spec.ts",
+      "title": "surfaces the server error when the email is already registered",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-auth-spec-ts-surfaces-the-server-error-when-the-email-is-already-registered-chromium-2d69ed32.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-auth-spec-ts-surfaces-the-server-error-when-the-email-is-already-registered-chromium-2d69ed32.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-auth-spec-ts-surfaces-the-server-error-when-the-password-is-weak-but-passes-client-checks-chr-425a16c3",
+      "file": "e2e/ui/auth.spec.ts",
+      "title": "surfaces the server error when the password is weak but passes client checks",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-auth-spec-ts-surfaces-the-server-error-when-the-password-is-weak-but-passes-client-checks-chr-425a16c3.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-auth-spec-ts-surfaces-the-server-error-when-the-password-is-weak-but-passes-client-checks-chr-425a16c3.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-auth-spec-ts-surfaces-the-server-error-when-the-username-is-already-taken-chromium-8510b393",
+      "file": "e2e/ui/auth.spec.ts",
+      "title": "surfaces the server error when the username is already taken",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-auth-spec-ts-surfaces-the-server-error-when-the-username-is-already-taken-chromium-8510b393.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-auth-spec-ts-surfaces-the-server-error-when-the-username-is-already-taken-chromium-8510b393.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-seeded-board-spec-ts-board-renders-seeded-todos-chromium-87fdf089",
+      "file": "e2e/ui/seeded_board.spec.ts",
+      "title": "board renders seeded todos",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-seeded-board-spec-ts-board-renders-seeded-todos-chromium-87fdf089.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-smoke-spec-ts-api-health-endpoint-responds-chromium-eead4d7a",
+      "file": "e2e/ui/smoke.spec.ts",
+      "title": "api health endpoint responds",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-smoke-spec-ts-api-health-endpoint-responds-chromium-eead4d7a.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-smoke-spec-ts-login-screen-renders-chromium-6c46083b",
+      "file": "e2e/ui/smoke.spec.ts",
+      "title": "login screen renders",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-smoke-spec-ts-login-screen-renders-chromium-6c46083b.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-smoke-spec-ts-navigates-from-login-to-register-chromium-b7031f9e",
+      "file": "e2e/ui/smoke.spec.ts",
+      "title": "navigates from login to register",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-smoke-spec-ts-navigates-from-login-to-register-chromium-b7031f9e.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-smoke-spec-ts-navigates-from-login-to-register-chromium-b7031f9e.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-time-tracking-spec-ts-flyout-shows-the-running-session-while-tracking-chromium-29ef4e4b",
+      "file": "e2e/ui/time_tracking.spec.ts",
+      "title": "flyout shows the running session while tracking",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-time-tracking-spec-ts-flyout-shows-the-running-session-while-tracking-chromium-29ef4e4b.png"
+        },
+        {
+          "name": "running-flyout",
+          "path": "sheets/e2e-ui-time-tracking-spec-ts-flyout-shows-the-running-session-while-tracking-chromium-29ef4e4b.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-time-tracking-spec-ts-flyout-shows-the-running-session-while-tracking-chromium-29ef4e4b.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-time-tracking-spec-ts-hides-the-play-button-on-other-cards-while-a-timer-runs-chromium-885f01d6",
+      "file": "e2e/ui/time_tracking.spec.ts",
+      "title": "hides the play button on other cards while a timer runs",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-time-tracking-spec-ts-hides-the-play-button-on-other-cards-while-a-timer-runs-chromium-885f01d6.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-time-tracking-spec-ts-hides-the-play-button-on-other-cards-while-a-timer-runs-chromium-885f01d6.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-time-tracking-spec-ts-scheduled-time-badge-renders-on-the-card-and-in-the-flyout-chromium-83b18a8e",
+      "file": "e2e/ui/time_tracking.spec.ts",
+      "title": "scheduled time badge renders on the card and in the flyout",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-time-tracking-spec-ts-scheduled-time-badge-renders-on-the-card-and-in-the-flyout-chromium-83b18a8e.png"
+        },
+        {
+          "name": "scheduled-flyout",
+          "path": "sheets/e2e-ui-time-tracking-spec-ts-scheduled-time-badge-renders-on-the-card-and-in-the-flyout-chromium-83b18a8e.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-time-tracking-spec-ts-starts-a-timer-from-the-card-and-persists-a-running-entry-chromium-01e7b384",
+      "file": "e2e/ui/time_tracking.spec.ts",
+      "title": "starts a timer from the card and persists a running entry",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-time-tracking-spec-ts-starts-a-timer-from-the-card-and-persists-a-running-entry-chromium-01e7b384.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-time-tracking-spec-ts-starts-a-timer-from-the-card-and-persists-a-running-entry-chromium-01e7b384.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-time-tracking-spec-ts-stops-a-running-timer-and-closes-the-entry-in-storage-chromium-f1586fe3",
+      "file": "e2e/ui/time_tracking.spec.ts",
+      "title": "stops a running timer and closes the entry in storage",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-time-tracking-spec-ts-stops-a-running-timer-and-closes-the-entry-in-storage-chromium-f1586fe3.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-time-tracking-spec-ts-stops-a-running-timer-and-closes-the-entry-in-storage-chromium-f1586fe3.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-time-tracking-spec-ts-time-tracking-filter-shows-only-matching-todos-chromium-91cd3b9d",
+      "file": "e2e/ui/time_tracking.spec.ts",
+      "title": "time tracking filter shows only matching todos",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-time-tracking-spec-ts-time-tracking-filter-shows-only-matching-todos-chromium-91cd3b9d.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-time-tracking-spec-ts-time-tracking-filter-shows-only-matching-todos-chromium-91cd3b9d.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-todo-crud-spec-ts-todo-crud-add-popover-rejects-an-invalid-due-date-and-recovers-after-fixing-86cffcb2",
+      "file": "e2e/ui/todo_crud.spec.ts",
+      "title": "todo CRUD > add popover rejects an invalid due date and recovers after fixing it",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-todo-crud-spec-ts-todo-crud-add-popover-rejects-an-invalid-due-date-and-recovers-after-fixing-86cffcb2.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-todo-crud-spec-ts-todo-crud-add-popover-rejects-an-invalid-due-date-and-recovers-after-fixing-86cffcb2.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-todo-crud-spec-ts-todo-crud-completes-and-uncompletes-a-todo-persisting-across-reload-chromiu-8cd915f3",
+      "file": "e2e/ui/todo_crud.spec.ts",
+      "title": "todo CRUD > completes and uncompletes a todo, persisting across reload",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-todo-crud-spec-ts-todo-crud-completes-and-uncompletes-a-todo-persisting-across-reload-chromiu-8cd915f3.png"
+        },
+        {
+          "name": "reload-2",
+          "path": "sheets/e2e-ui-todo-crud-spec-ts-todo-crud-completes-and-uncompletes-a-todo-persisting-across-reload-chromiu-8cd915f3.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-todo-crud-spec-ts-todo-crud-completes-and-uncompletes-a-todo-persisting-across-reload-chromiu-8cd915f3.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-todo-crud-spec-ts-todo-crud-creates-a-subtask-from-the-row-actions-menu-and-lists-it-under-th-aa12b690",
+      "file": "e2e/ui/todo_crud.spec.ts",
+      "title": "todo CRUD > creates a subtask from the row actions menu and lists it under the parent",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-todo-crud-spec-ts-todo-crud-creates-a-subtask-from-the-row-actions-menu-and-lists-it-under-th-aa12b690.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-todo-crud-spec-ts-todo-crud-creates-a-subtask-from-the-row-actions-menu-and-lists-it-under-th-aa12b690.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-todo-crud-spec-ts-todo-crud-creates-a-todo-through-the-add-popover-and-shows-it-on-the-board--7544f829",
+      "file": "e2e/ui/todo_crud.spec.ts",
+      "title": "todo CRUD > creates a todo through the add popover and shows it on the board",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-todo-crud-spec-ts-todo-crud-creates-a-todo-through-the-add-popover-and-shows-it-on-the-board--7544f829.png"
+        },
+        {
+          "name": "add-todo-popover",
+          "path": "sheets/e2e-ui-todo-crud-spec-ts-todo-crud-creates-a-todo-through-the-add-popover-and-shows-it-on-the-board--7544f829.png"
+        },
+        {
+          "name": "created-todo",
+          "path": "sheets/e2e-ui-todo-crud-spec-ts-todo-crud-creates-a-todo-through-the-add-popover-and-shows-it-on-the-board--7544f829.png"
+        },
+        {
+          "name": "reload-2",
+          "path": "sheets/e2e-ui-todo-crud-spec-ts-todo-crud-creates-a-todo-through-the-add-popover-and-shows-it-on-the-board--7544f829.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-todo-crud-spec-ts-todo-crud-deletes-a-todo-after-confirmation-and-keeps-it-when-cancelled-chr-57c5d879",
+      "file": "e2e/ui/todo_crud.spec.ts",
+      "title": "todo CRUD > deletes a todo after confirmation and keeps it when cancelled",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-todo-crud-spec-ts-todo-crud-deletes-a-todo-after-confirmation-and-keeps-it-when-cancelled-chr-57c5d879.png"
+        },
+        {
+          "name": "delete-confirmation",
+          "path": "sheets/e2e-ui-todo-crud-spec-ts-todo-crud-deletes-a-todo-after-confirmation-and-keeps-it-when-cancelled-chr-57c5d879.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-todo-crud-spec-ts-todo-crud-deletes-a-todo-after-confirmation-and-keeps-it-when-cancelled-chr-57c5d879.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-todo-crud-spec-ts-todo-crud-edits-a-todo-title-inline-and-keeps-the-change-after-reload-chrom-e0f9297b",
+      "file": "e2e/ui/todo_crud.spec.ts",
+      "title": "todo CRUD > edits a todo title inline and keeps the change after reload",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-todo-crud-spec-ts-todo-crud-edits-a-todo-title-inline-and-keeps-the-change-after-reload-chrom-e0f9297b.png"
+        },
+        {
+          "name": "reload-2",
+          "path": "sheets/e2e-ui-todo-crud-spec-ts-todo-crud-edits-a-todo-title-inline-and-keeps-the-change-after-reload-chrom-e0f9297b.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-todo-crud-spec-ts-todo-crud-escape-cancels-an-inline-title-edit-without-changing-the-todo-chr-75b6d289",
+      "file": "e2e/ui/todo_crud.spec.ts",
+      "title": "todo CRUD > Escape cancels an inline title edit without changing the todo",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-todo-crud-spec-ts-todo-crud-escape-cancels-an-inline-title-edit-without-changing-the-todo-chr-75b6d289.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-todo-crud-spec-ts-todo-crud-escape-cancels-an-inline-title-edit-without-changing-the-todo-chr-75b6d289.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-todo-details-spec-ts-adds-a-note-saves-it-and-persists-it-after-reload-chromium-64144d93",
+      "file": "e2e/ui/todo_details.spec.ts",
+      "title": "adds a note, saves it, and persists it after reload",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-todo-details-spec-ts-adds-a-note-saves-it-and-persists-it-after-reload-chromium-64144d93.png"
+        },
+        {
+          "name": "note-saved",
+          "path": "sheets/e2e-ui-todo-details-spec-ts-adds-a-note-saves-it-and-persists-it-after-reload-chromium-64144d93.png"
+        },
+        {
+          "name": "reload-2",
+          "path": "sheets/e2e-ui-todo-details-spec-ts-adds-a-note-saves-it-and-persists-it-after-reload-chromium-64144d93.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-todo-details-spec-ts-adds-a-note-saves-it-and-persists-it-after-reload-chromium-64144d93.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-todo-details-spec-ts-cancels-an-empty-note-composer-without-adding-a-note-chromium-a9af8ac3",
+      "file": "e2e/ui/todo_details.spec.ts",
+      "title": "cancels an empty note composer without adding a note",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-todo-details-spec-ts-cancels-an-empty-note-composer-without-adding-a-note-chromium-a9af8ac3.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-todo-details-spec-ts-cancels-an-empty-note-composer-without-adding-a-note-chromium-a9af8ac3.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-todo-details-spec-ts-deletes-a-todo-from-view-mode-chromium-47311d5c",
+      "file": "e2e/ui/todo_details.spec.ts",
+      "title": "deletes a todo from view mode",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-todo-details-spec-ts-deletes-a-todo-from-view-mode-chromium-47311d5c.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-todo-details-spec-ts-deletes-a-todo-from-view-mode-chromium-47311d5c.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-todo-details-spec-ts-marks-a-todo-blocked-by-another-and-shows-the-dependency-chromium-da7b6574",
+      "file": "e2e/ui/todo_details.spec.ts",
+      "title": "marks a todo blocked by another and shows the dependency",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-todo-details-spec-ts-marks-a-todo-blocked-by-another-and-shows-the-dependency-chromium-da7b6574.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-todo-details-spec-ts-marks-a-todo-blocked-by-another-and-shows-the-dependency-chromium-da7b6574.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-todo-details-spec-ts-opening-a-todo-shows-its-details-in-view-mode-chromium-4f41e651",
+      "file": "e2e/ui/todo_details.spec.ts",
+      "title": "opening a todo shows its details in view mode",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-todo-details-spec-ts-opening-a-todo-shows-its-details-in-view-mode-chromium-4f41e651.png"
+        },
+        {
+          "name": "todo-details",
+          "path": "sheets/e2e-ui-todo-details-spec-ts-opening-a-todo-shows-its-details-in-view-mode-chromium-4f41e651.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-todo-details-spec-ts-sets-a-due-date-via-the-table-due-date-popover-quick-actions-chromium-48258fea",
+      "file": "e2e/ui/todo_details.spec.ts",
+      "title": "sets a due date via the table due-date popover quick actions",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-todo-details-spec-ts-sets-a-due-date-via-the-table-due-date-popover-quick-actions-chromium-48258fea.png"
+        },
+        {
+          "name": "due-date-quick-actions",
+          "path": "sheets/e2e-ui-todo-details-spec-ts-sets-a-due-date-via-the-table-due-date-popover-quick-actions-chromium-48258fea.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-todo-details-spec-ts-sets-a-due-date-via-the-table-due-date-popover-quick-actions-chromium-48258fea.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-todo-details-spec-ts-sets-a-repeat-interval-on-a-todo-chromium-cf97ef52",
+      "file": "e2e/ui/todo_details.spec.ts",
+      "title": "sets a repeat interval on a todo",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-todo-details-spec-ts-sets-a-repeat-interval-on-a-todo-chromium-cf97ef52.png"
+        },
+        {
+          "name": "reload-2",
+          "path": "sheets/e2e-ui-todo-details-spec-ts-sets-a-repeat-interval-on-a-todo-chromium-cf97ef52.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-todo-details-spec-ts-sets-a-repeat-interval-on-a-todo-chromium-cf97ef52.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-todo-details-spec-ts-sets-and-then-edits-a-link-on-a-todo-chromium-e9396b3a",
+      "file": "e2e/ui/todo_details.spec.ts",
+      "title": "sets and then edits a link on a todo",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-todo-details-spec-ts-sets-and-then-edits-a-link-on-a-todo-chromium-e9396b3a.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-todo-details-spec-ts-sets-and-then-edits-a-link-on-a-todo-chromium-e9396b3a.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-todo-details-spec-ts-unsaved-changes-dialog-keeps-edits-or-discards-them-chromium-cc743aa6",
+      "file": "e2e/ui/todo_details.spec.ts",
+      "title": "unsaved changes dialog keeps edits or discards them",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-todo-details-spec-ts-unsaved-changes-dialog-keeps-edits-or-discards-them-chromium-cc743aa6.png"
+        },
+        {
+          "name": "unsaved-changes",
+          "path": "sheets/e2e-ui-todo-details-spec-ts-unsaved-changes-dialog-keeps-edits-or-discards-them-chromium-cc743aa6.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-todo-details-spec-ts-unsaved-changes-dialog-keeps-edits-or-discards-them-chromium-cc743aa6.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-views-filters-spec-ts-context-filter-shows-only-todos-from-the-selected-context-chromium-33df6b71",
+      "file": "e2e/ui/views_filters.spec.ts",
+      "title": "context filter shows only todos from the selected context",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-views-filters-spec-ts-context-filter-shows-only-todos-from-the-selected-context-chromium-33df6b71.png"
+        },
+        {
+          "name": "reload-2",
+          "path": "sheets/e2e-ui-views-filters-spec-ts-context-filter-shows-only-todos-from-the-selected-context-chromium-33df6b71.png"
+        },
+        {
+          "name": "context-filtered",
+          "path": "sheets/e2e-ui-views-filters-spec-ts-context-filter-shows-only-todos-from-the-selected-context-chromium-33df6b71.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-views-filters-spec-ts-context-filter-shows-only-todos-from-the-selected-context-chromium-33df6b71.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-views-filters-spec-ts-kanban-view-renders-seeded-todos-in-context-columns-chromium-b1f366d5",
+      "file": "e2e/ui/views_filters.spec.ts",
+      "title": "kanban view renders seeded todos in context columns",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-views-filters-spec-ts-kanban-view-renders-seeded-todos-in-context-columns-chromium-b1f366d5.png"
+        },
+        {
+          "name": "reload-2",
+          "path": "sheets/e2e-ui-views-filters-spec-ts-kanban-view-renders-seeded-todos-in-context-columns-chromium-b1f366d5.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-views-filters-spec-ts-search-popover-finds-a-seeded-todo-by-title-chromium-cb07e94e",
+      "file": "e2e/ui/views_filters.spec.ts",
+      "title": "search popover finds a seeded todo by title",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-views-filters-spec-ts-search-popover-finds-a-seeded-todo-by-title-chromium-cb07e94e.png"
+        },
+        {
+          "name": "search-results",
+          "path": "sheets/e2e-ui-views-filters-spec-ts-search-popover-finds-a-seeded-todo-by-title-chromium-cb07e94e.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-views-filters-spec-ts-search-popover-finds-a-seeded-todo-by-title-chromium-cb07e94e.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-views-filters-spec-ts-search-popover-surfaces-search-failures-chromium-7fd69235",
+      "file": "e2e/ui/views_filters.spec.ts",
+      "title": "search popover surfaces search failures",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-views-filters-spec-ts-search-popover-surfaces-search-failures-chromium-7fd69235.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-views-filters-spec-ts-search-popover-surfaces-search-failures-chromium-7fd69235.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-views-filters-spec-ts-status-filter-separates-completed-and-incomplete-todos-chromium-ff59f003",
+      "file": "e2e/ui/views_filters.spec.ts",
+      "title": "status filter separates completed and incomplete todos",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-views-filters-spec-ts-status-filter-separates-completed-and-incomplete-todos-chromium-ff59f003.png"
+        },
+        {
+          "name": "reload-2",
+          "path": "sheets/e2e-ui-views-filters-spec-ts-status-filter-separates-completed-and-incomplete-todos-chromium-ff59f003.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-views-filters-spec-ts-tag-filter-narrows-todos-to-the-selected-tag-chromium-de934c3b",
+      "file": "e2e/ui/views_filters.spec.ts",
+      "title": "tag filter narrows todos to the selected tag",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-views-filters-spec-ts-tag-filter-narrows-todos-to-the-selected-tag-chromium-de934c3b.png"
+        },
+        {
+          "name": "reload-2",
+          "path": "sheets/e2e-ui-views-filters-spec-ts-tag-filter-narrows-todos-to-the-selected-tag-chromium-de934c3b.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-views-filters-spec-ts-view-settings-switch-between-kanban-table-and-graph-chromium-01f80c7f",
+      "file": "e2e/ui/views_filters.spec.ts",
+      "title": "view settings switch between kanban, table, and graph",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-views-filters-spec-ts-view-settings-switch-between-kanban-table-and-graph-chromium-01f80c7f.png"
+        },
+        {
+          "name": "reload-2",
+          "path": "sheets/e2e-ui-views-filters-spec-ts-view-settings-switch-between-kanban-table-and-graph-chromium-01f80c7f.png"
+        },
+        {
+          "name": "table-view",
+          "path": "sheets/e2e-ui-views-filters-spec-ts-view-settings-switch-between-kanban-table-and-graph-chromium-01f80c7f.png"
+        },
+        {
+          "name": "graph-view",
+          "path": "sheets/e2e-ui-views-filters-spec-ts-view-settings-switch-between-kanban-table-and-graph-chromium-01f80c7f.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-views-filters-spec-ts-view-settings-switch-between-kanban-table-and-graph-chromium-01f80c7f.png"
+        }
+      ]
+    },
+    {
+      "testId": "e2e-ui-views-filters-spec-ts-week-navigation-hides-and-reveals-todos-outside-the-current-week-chromi-81329f52",
+      "file": "e2e/ui/views_filters.spec.ts",
+      "title": "week navigation hides and reveals todos outside the current week",
+      "project": "chromium",
+      "retry": 0,
+      "status": "passed",
+      "screens": [
+        {
+          "name": "navigation-1",
+          "path": "sheets/e2e-ui-views-filters-spec-ts-week-navigation-hides-and-reveals-todos-outside-the-current-week-chromi-81329f52.png"
+        },
+        {
+          "name": "reload-2",
+          "path": "sheets/e2e-ui-views-filters-spec-ts-week-navigation-hides-and-reveals-todos-outside-the-current-week-chromi-81329f52.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-views-filters-spec-ts-week-navigation-hides-and-reveals-todos-outside-the-current-week-chromi-81329f52.png"
+        }
+      ]
+    }
+  ]
+}
