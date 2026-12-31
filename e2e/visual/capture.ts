@@ -133,7 +133,7 @@ export class VisualCaptureSession {
   private async screenshotOnce(): Promise<Buffer> {
     const mask = [
       this.page.locator(
-        '[data-visual-ignore], .react-flow, .animate-pulse, input[type="date"], input[type="time"]',
+        '[data-visual-ignore], [data-counter], .react-flow, .animate-pulse, input[type="date"], input[type="time"]',
       ),
     ];
     const options = {
