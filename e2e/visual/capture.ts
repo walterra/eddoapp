@@ -15,6 +15,7 @@ export class VisualCaptureSession {
   private readonly page: Page;
   private readonly testInfo: TestInfo;
   private readonly testId: string;
+  private readonly title: string;
   private readonly screens: VisualScreen[] = [];
   private navigationCount = 0;
   private lastBuffer: Buffer | null = null;
@@ -24,7 +25,8 @@ export class VisualCaptureSession {
   constructor(page: Page, testInfo: TestInfo) {
     this.page = page;
     this.testInfo = testInfo;
-    this.testId = makeTestId(testInfo.file, testInfo.titlePath.join(' > '), testInfo.project.name);
+    this.title = testInfo.titlePath.slice(1).join(' > ') || testInfo.title;
+    this.testId = makeTestId(testInfo.file, this.title, testInfo.project.name);
     this.originalGoto = page.goto.bind(page);
     this.originalReload = page.reload.bind(page);
   }
@@ -83,7 +85,7 @@ export class VisualCaptureSession {
     const run: VisualTestRun = {
       testId: this.testId,
       file: path.relative(repoRoot, path.resolve(this.testInfo.file)).split(path.sep).join('/'),
-      title: this.testInfo.titlePath.join(' > '),
+      title: this.title,
       project: this.testInfo.project.name,
       retry: this.testInfo.retry,
       status: this.testInfo.errors.length > 0 ? 'failed' : (this.testInfo.status ?? 'failed'),
