@@ -1,5 +1,16 @@
 # @eddo/telegram-bot
 
+## 0.13.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @eddo/assistant-server@0.13.1
+  - @eddo/core-server@0.13.1
+  - @eddo/core-shared@0.13.1
+  - @eddo/printer-service@0.13.1
+  - @eddo/web-api@0.13.1
+
 ## 0.13.0
 
 ### Patch Changes

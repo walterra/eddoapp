@@ -1,5 +1,13 @@
 # @eddo/printer-service
 
+## 0.13.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @eddo/core-server@0.13.1
+  - @eddo/core-shared@0.13.1
+
 ## 0.13.0
 
 ### Patch Changes
