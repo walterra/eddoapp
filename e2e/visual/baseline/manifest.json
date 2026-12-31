@@ -34,6 +34,10 @@
         {
           "name": "reload-2",
           "path": "sheets/e2e-ui-auth-spec-ts-logout-returns-to-the-login-screen-removes-the-token-and-stays-logged-out-chromi-f71d75c7.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-auth-spec-ts-logout-returns-to-the-login-screen-removes-the-token-and-stays-logged-out-chromi-f71d75c7.png"
         }
       ]
     },
@@ -70,6 +74,10 @@
         {
           "name": "registered-board",
           "path": "sheets/e2e-ui-auth-spec-ts-registers-a-new-user-through-the-register-form-and-lands-in-the-app-chromium-11d4bbf8.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-auth-spec-ts-registers-a-new-user-through-the-register-form-and-lands-in-the-app-chromium-11d4bbf8.png"
         }
       ]
     },
@@ -88,6 +96,10 @@
         {
           "name": "reload-2",
           "path": "sheets/e2e-ui-auth-spec-ts-reload-keeps-a-logged-in-user-authenticated-via-the-stored-token-chromium-37e049c0.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-auth-spec-ts-reload-keeps-a-logged-in-user-authenticated-via-the-stored-token-chromium-37e049c0.png"
         }
       ]
     },
@@ -105,6 +117,10 @@
         },
         {
           "name": "invalid-credentials",
+          "path": "sheets/e2e-ui-auth-spec-ts-shows-an-error-and-stores-no-session-for-a-wrong-password-chromium-6406cd17.png"
+        },
+        {
+          "name": "final",
           "path": "sheets/e2e-ui-auth-spec-ts-shows-an-error-and-stores-no-session-for-a-wrong-password-chromium-6406cd17.png"
         }
       ]
@@ -192,6 +208,10 @@
         {
           "name": "navigation-1",
           "path": "sheets/e2e-ui-seeded-board-spec-ts-board-renders-seeded-todos-chromium-87fdf089.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-seeded-board-spec-ts-board-renders-seeded-todos-chromium-87fdf089.png"
         }
       ]
     },
@@ -206,6 +226,10 @@
         {
           "name": "navigation-1",
           "path": "sheets/e2e-ui-smoke-spec-ts-api-health-endpoint-responds-chromium-eead4d7a.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-smoke-spec-ts-api-health-endpoint-responds-chromium-eead4d7a.png"
         }
       ]
     },
@@ -219,6 +243,10 @@
       "screens": [
         {
           "name": "navigation-1",
+          "path": "sheets/e2e-ui-smoke-spec-ts-login-screen-renders-chromium-6c46083b.png"
+        },
+        {
+          "name": "final",
           "path": "sheets/e2e-ui-smoke-spec-ts-login-screen-renders-chromium-6c46083b.png"
         }
       ]
@@ -256,6 +284,10 @@
         {
           "name": "running-flyout",
           "path": "sheets/e2e-ui-time-tracking-spec-ts-flyout-shows-the-running-session-while-tracking-chromium-29ef4e4b.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-time-tracking-spec-ts-flyout-shows-the-running-session-while-tracking-chromium-29ef4e4b.png"
         }
       ]
     },
@@ -291,6 +323,10 @@
         },
         {
           "name": "scheduled-flyout",
+          "path": "sheets/e2e-ui-time-tracking-spec-ts-scheduled-time-badge-renders-on-the-card-and-in-the-flyout-chromium-83b18a8e.png"
+        },
+        {
+          "name": "final",
           "path": "sheets/e2e-ui-time-tracking-spec-ts-scheduled-time-badge-renders-on-the-card-and-in-the-flyout-chromium-83b18a8e.png"
         }
       ]
@@ -342,6 +378,10 @@
         {
           "name": "navigation-1",
           "path": "sheets/e2e-ui-time-tracking-spec-ts-time-tracking-filter-shows-only-matching-todos-chromium-91cd3b9d.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-time-tracking-spec-ts-time-tracking-filter-shows-only-matching-todos-chromium-91cd3b9d.png"
         }
       ]
     },
@@ -368,7 +408,7 @@
       "file": "e2e/ui/todo_crud.spec.ts",
       "title": "todo CRUD > completes and uncompletes a todo, persisting across reload",
       "project": "chromium",
-      "retry": 0,
+      "retry": 1,
       "status": "passed",
       "screens": [
         {
@@ -426,6 +466,10 @@
         {
           "name": "reload-2",
           "path": "sheets/e2e-ui-todo-crud-spec-ts-todo-crud-creates-a-todo-through-the-add-popover-and-shows-it-on-the-board--7544f829.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-todo-crud-spec-ts-todo-crud-creates-a-todo-through-the-add-popover-and-shows-it-on-the-board--7544f829.png"
         }
       ]
     },
@@ -465,6 +509,10 @@
         },
         {
           "name": "reload-2",
+          "path": "sheets/e2e-ui-todo-crud-spec-ts-todo-crud-edits-a-todo-title-inline-and-keeps-the-change-after-reload-chrom-e0f9297b.png"
+        },
+        {
+          "name": "final",
           "path": "sheets/e2e-ui-todo-crud-spec-ts-todo-crud-edits-a-todo-title-inline-and-keeps-the-change-after-reload-chrom-e0f9297b.png"
         }
       ]
@@ -581,6 +629,10 @@
         },
         {
           "name": "todo-details",
+          "path": "sheets/e2e-ui-todo-details-spec-ts-opening-a-todo-shows-its-details-in-view-mode-chromium-4f41e651.png"
+        },
+        {
+          "name": "final",
           "path": "sheets/e2e-ui-todo-details-spec-ts-opening-a-todo-shows-its-details-in-view-mode-chromium-4f41e651.png"
         }
       ]
@@ -710,6 +762,10 @@
         {
           "name": "reload-2",
           "path": "sheets/e2e-ui-views-filters-spec-ts-kanban-view-renders-seeded-todos-in-context-columns-chromium-b1f366d5.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-views-filters-spec-ts-kanban-view-renders-seeded-todos-in-context-columns-chromium-b1f366d5.png"
         }
       ]
     },
@@ -768,6 +824,10 @@
         {
           "name": "reload-2",
           "path": "sheets/e2e-ui-views-filters-spec-ts-status-filter-separates-completed-and-incomplete-todos-chromium-ff59f003.png"
+        },
+        {
+          "name": "final",
+          "path": "sheets/e2e-ui-views-filters-spec-ts-status-filter-separates-completed-and-incomplete-todos-chromium-ff59f003.png"
         }
       ]
     },
@@ -785,6 +845,10 @@
         },
         {
           "name": "reload-2",
+          "path": "sheets/e2e-ui-views-filters-spec-ts-tag-filter-narrows-todos-to-the-selected-tag-chromium-de934c3b.png"
+        },
+        {
+          "name": "final",
           "path": "sheets/e2e-ui-views-filters-spec-ts-tag-filter-narrows-todos-to-the-selected-tag-chromium-de934c3b.png"
         }
       ]
