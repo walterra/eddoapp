@@ -20,6 +20,24 @@ describe('injectUiStyles', () => {
     expect(style?.textContent).toContain('.oc-btn');
   });
 
+  it('hides dirty markers without hiding field errors', () => {
+    injectUiStyles();
+    const host = document.createElement('div');
+    host.innerHTML =
+      '<div class="oc-field oc-field--dirty"><label class="oc-field__label">Email</label><span class="oc-field__dirty">edited</span><span class="oc-field__error">Invalid email</span></div>';
+    document.body.append(host);
+
+    const dirty = host.querySelector<HTMLElement>('.oc-field__dirty')!;
+    const error = host.querySelector<HTMLElement>('.oc-field__error')!;
+    expect(getComputedStyle(dirty).display).toBe('none');
+    expect(getComputedStyle(error).display).not.toBe('none');
+    expect(error.textContent).toBe('Invalid email');
+    expect(document.getElementById(UI_STYLE_ID)?.textContent).toContain(
+      '.oc-field--dirty .oc-field__label::after { content: none; }',
+    );
+    host.remove();
+  });
+
   it('never duplicates the style tag', () => {
     injectUiStyles();
     injectUiStyles();
