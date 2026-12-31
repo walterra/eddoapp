@@ -6,7 +6,8 @@ import type { VisualScreen, VisualTestRun } from './types';
 
 const sessions = new WeakMap<Page, VisualCaptureSession>();
 
-const CAPTURE_STYLE = '*, *::before, *::after { transition: none !important; }';
+const CAPTURE_STYLE =
+  '*, *::before, *::after { animation: none !important; transition: none !important; }';
 
 /**
  * Captures deterministic viewport screenshots and records them per test.
@@ -151,15 +152,17 @@ export class VisualCaptureSession {
             requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
           }),
       );
-      let previous = await this.screenshotOnce();
-      // A short stability check avoids capturing lazy loading or animations.
-      for (let attempt = 0; attempt < 3; attempt += 1) {
-        await this.page.waitForTimeout(150);
-        const current = await this.screenshotOnce();
-        if (current.equals(previous)) return current;
-        previous = current;
-      }
-      return previous;
+      return await this.withDynamicTextMasks(async () => {
+        let previous = await this.screenshotOnce();
+        // A short stability check avoids capturing lazy loading or animations.
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          await this.page.waitForTimeout(150);
+          const current = await this.screenshotOnce();
+          if (current.equals(previous)) return current;
+          previous = current;
+        }
+        return previous;
+      });
     } finally {
       await style.evaluate((element) => element.remove()).catch(() => undefined);
     }
@@ -178,7 +181,7 @@ export class VisualCaptureSession {
       mask,
       type: 'png' as const,
     };
-    return this.withDynamicTextMasks(() => this.page.screenshot(options));
+    return this.page.screenshot(options);
   }
 
   /** Normalizes run-varying text with fixed-width wrappers restored after capture. */
