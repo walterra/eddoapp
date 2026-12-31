@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.1
+
+### Patch Changes
+
+- [#729](https://github.com/walterra/eddoapp/pull/729) [`e85089b`](https://github.com/walterra/eddoapp/commit/e85089b540b412d753f9b5e989181755e2327b0b) - Fix double-stacked todo flyout in kanban board view; the global flyout is now the single owner of the todo flyout
+
 ## 0.13.0
 
 ### Minor Changes
