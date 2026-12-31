@@ -408,7 +408,7 @@
       "file": "e2e/ui/todo_crud.spec.ts",
       "title": "todo CRUD > completes and uncompletes a todo, persisting across reload",
       "project": "chromium",
-      "retry": 1,
+      "retry": 0,
       "status": "passed",
       "screens": [
         {
