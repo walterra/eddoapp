@@ -110,8 +110,32 @@ export class VisualCaptureSession {
         await document.fonts.ready;
       })
       .catch(() => undefined);
+    await this.waitForStableScroll();
     // Let lazy React views and CSS transitions reach a stable frame.
     await this.page.waitForTimeout(250);
+  }
+
+  private async waitForStableScroll(): Promise<void> {
+    await this.page.evaluate(async () => {
+      await new Promise<void>((resolve) => {
+        let previous = window.scrollY;
+        let stableFrames = 0;
+        const check = (): void => {
+          if (window.scrollY === previous) {
+            stableFrames += 1;
+          } else {
+            previous = window.scrollY;
+            stableFrames = 0;
+          }
+          if (stableFrames >= 5) {
+            resolve();
+            return;
+          }
+          requestAnimationFrame(check);
+        };
+        requestAnimationFrame(check);
+      });
+    });
   }
 
   private async screenshot(): Promise<Buffer> {
