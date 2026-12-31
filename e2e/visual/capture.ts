@@ -151,26 +151,29 @@ export class VisualCaptureSession {
     const pattern = [
       String.raw`\d{4}-\d{2}-\d{2}`,
       String.raw`\d{1,2}\/\d{1,2}\/\d{4}`,
-      String.raw`[A-Z][a-z]{2} \d{1,2}(?:, \d{4})?`,
-      String.raw`\d{1,2}:\d{2}(?::\d{2})?`,
+      String.raw`[A-Z][a-z]{2} \d{1,2}(?:[/-]\d{1,2}(?:[/-]\d{4})?)?(?:, \d{4})?`,
+      String.raw`\d{1,2}:\d{2}(?::\d{2})?(?:\s?[AP]M)?`,
       String.raw`^CW\d+$`,
       String.raw`^(?:\d+[hdm]\s*)+$`,
     ].join('|');
     await this.page.evaluate((source) => {
       const state = window as unknown as {
-        __eddoVisualMasks?: { wrapper: HTMLSpanElement; original: Text }[];
+        __eddoVisualMasks?: { container: HTMLSpanElement; original: Text }[];
       };
-      state.__eddoVisualMasks?.forEach(({ wrapper, original }) => {
-        if (wrapper.parentNode) wrapper.replaceWith(original);
+      state.__eddoVisualMasks?.forEach(({ container, original }) => {
+        if (container.parentNode) container.replaceWith(original);
       });
       state.__eddoVisualMasks = [];
       if (!document.body) return;
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       const textNodes: Text[] = [];
       while (walker.nextNode()) textNodes.push(walker.currentNode as Text);
-      const expression = new RegExp(source);
+      const expression = new RegExp(source, 'g');
       for (const node of textNodes) {
-        if (!expression.test(node.data)) continue;
+        const text = node.data;
+        expression.lastIndex = 0;
+        const matches = Array.from(text.matchAll(expression));
+        if (matches.length === 0) continue;
         const parent = node.parentElement;
         if (!parent || ['SCRIPT', 'STYLE', 'NOSCRIPT'].includes(parent.tagName)) continue;
         if (parent.namespaceURI !== 'http://www.w3.org/1999/xhtml') continue;
@@ -178,22 +181,33 @@ export class VisualCaptureSession {
         range.selectNodeContents(node);
         const rectangle = range.getBoundingClientRect();
         if (rectangle.width === 0 || rectangle.height === 0) continue;
-        const text = node.data;
-        const width = /^Start:|^End:/.test(text)
-          ? 300
-          : /\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4}|[A-Z][a-z]{2} \d{1,2}/.test(text)
+        const container = document.createElement('span');
+        container.setAttribute('data-visual-dynamic-mask', 'true');
+        let cursor = 0;
+        for (const match of matches) {
+          const index = match.index ?? 0;
+          if (index > cursor)
+            container.appendChild(document.createTextNode(text.slice(cursor, index)));
+          const value = match[0];
+          const width = /\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4}|[A-Z][a-z]{2} \d{1,2}/.test(
+            value,
+          )
             ? 180
-            : /\d{1,2}:\d{2}/.test(text)
+            : /\d{1,2}:\d{2}/.test(value)
               ? 100
-              : /^CW\d+$/.test(text)
+              : /^CW\d+$/.test(value)
                 ? 70
                 : 80;
-        const wrapper = document.createElement('span');
-        wrapper.setAttribute('data-visual-dynamic-mask', 'true');
-        wrapper.style.cssText = `display:inline-block;box-sizing:border-box;width:${width}px;max-width:${width}px;overflow:hidden;white-space:nowrap;background:#ff00ff;color:transparent;line-height:inherit`;
-        wrapper.textContent = text;
-        node.replaceWith(wrapper);
-        state.__eddoVisualMasks.push({ wrapper, original: node });
+          const mask = document.createElement('span');
+          mask.style.cssText = `display:inline-block;box-sizing:border-box;width:${width}px;max-width:${width}px;overflow:hidden;white-space:nowrap;background:#ff00ff;color:transparent;line-height:inherit`;
+          mask.textContent = value;
+          container.appendChild(mask);
+          cursor = index + value.length;
+        }
+        if (cursor < text.length)
+          container.appendChild(document.createTextNode(text.slice(cursor)));
+        node.replaceWith(container);
+        state.__eddoVisualMasks.push({ container, original: node });
       }
     }, pattern);
     try {
@@ -202,10 +216,10 @@ export class VisualCaptureSession {
       await this.page
         .evaluate(() => {
           const state = window as unknown as {
-            __eddoVisualMasks?: { wrapper: HTMLSpanElement; original: Text }[];
+            __eddoVisualMasks?: { container: HTMLSpanElement; original: Text }[];
           };
-          state.__eddoVisualMasks?.forEach(({ wrapper, original }) => {
-            if (wrapper.parentNode) wrapper.replaceWith(original);
+          state.__eddoVisualMasks?.forEach(({ container, original }) => {
+            if (container.parentNode) container.replaceWith(original);
           });
           state.__eddoVisualMasks = [];
         })
