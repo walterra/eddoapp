@@ -51,6 +51,17 @@ async function findTodoByTitle(
   return body.todos.find((todo) => todo.title === title) ?? null;
 }
 
+/** Reads the persisted completion timestamp for a todo. */
+async function fetchedCompleted(
+  request: APIRequestContext,
+  user: TestUser,
+  todoId: string,
+): Promise<string | null> {
+  const response = await request.get(`/api/todos/${todoId}`, authHeaders(user));
+  expect(response.ok()).toBeTruthy();
+  return ((await response.json()) as { completed: string | null }).completed;
+}
+
 /**
  * Timeout for the first board/table render: Vite lazy-loads and compiles the
  * view module tree on first hit, which can exceed the default 5s expect.
@@ -145,14 +156,7 @@ test.describe('todo CRUD', () => {
     const row = page.locator('tr').filter({ hasText: 'Finish quarterly report' });
     await row.getByTitle('Mark complete').click();
     await expect(row.getByTitle('Mark incomplete')).toBeVisible();
-    expect(
-      (
-        (await (await request.get(`/api/todos/${seeded._id}`, authHeaders(user))).json()) as Record<
-          string,
-          unknown
-        >
-      ).completed,
-    ).not.toBeNull();
+    await expect.poll(() => fetchedCompleted(request, user, seeded._id)).not.toBeNull();
 
     await page.reload();
     await expect(
@@ -165,14 +169,7 @@ test.describe('todo CRUD', () => {
     const completedRow = page.locator('tr').filter({ hasText: 'Finish quarterly report' });
     await completedRow.getByTitle('Mark incomplete').click();
     await expect(completedRow.getByTitle('Mark complete')).toBeVisible();
-    expect(
-      (
-        (await (await request.get(`/api/todos/${seeded._id}`, authHeaders(user))).json()) as Record<
-          string,
-          unknown
-        >
-      ).completed,
-    ).toBeNull();
+    await expect.poll(() => fetchedCompleted(request, user, seeded._id)).toBeNull();
   });
 
   test('edits a todo title inline and keeps the change after reload', async ({ page, request }) => {
