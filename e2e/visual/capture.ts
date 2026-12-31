@@ -6,6 +6,8 @@ import type { VisualScreen, VisualTestRun } from './types';
 
 const sessions = new WeakMap<Page, VisualCaptureSession>();
 
+const CAPTURE_STYLE = '*, *::before, *::after { transition: none !important; }';
+
 /**
  * Captures deterministic viewport screenshots and records them per test.
  * Navigation and reload screens are automatic; tests can add named screens
@@ -139,15 +141,28 @@ export class VisualCaptureSession {
   }
 
   private async screenshot(): Promise<Buffer> {
-    let previous = await this.screenshotOnce();
-    // A short stability check avoids capturing lazy loading or animations.
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      await this.page.waitForTimeout(150);
-      const current = await this.screenshotOnce();
-      if (current.equals(previous)) return current;
-      previous = current;
+    // Color transitions can finish at different rasterization states even after
+    // Playwright disables animations. Freeze them for the whole stability check.
+    const style = await this.page.addStyleTag({ content: CAPTURE_STYLE });
+    try {
+      await this.page.evaluate(
+        () =>
+          new Promise<void>((resolve) => {
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+          }),
+      );
+      let previous = await this.screenshotOnce();
+      // A short stability check avoids capturing lazy loading or animations.
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        await this.page.waitForTimeout(150);
+        const current = await this.screenshotOnce();
+        if (current.equals(previous)) return current;
+        previous = current;
+      }
+      return previous;
+    } finally {
+      await style.evaluate((element) => element.remove()).catch(() => undefined);
     }
-    return previous;
   }
 
   private async screenshotOnce(): Promise<Buffer> {
