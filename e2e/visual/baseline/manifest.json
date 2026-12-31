@@ -256,10 +256,6 @@
         {
           "name": "running-flyout",
           "path": "sheets/e2e-ui-time-tracking-spec-ts-flyout-shows-the-running-session-while-tracking-chromium-29ef4e4b.png"
-        },
-        {
-          "name": "final",
-          "path": "sheets/e2e-ui-time-tracking-spec-ts-flyout-shows-the-running-session-while-tracking-chromium-29ef4e4b.png"
         }
       ]
     },
@@ -345,10 +341,6 @@
       "screens": [
         {
           "name": "navigation-1",
-          "path": "sheets/e2e-ui-time-tracking-spec-ts-time-tracking-filter-shows-only-matching-todos-chromium-91cd3b9d.png"
-        },
-        {
-          "name": "final",
           "path": "sheets/e2e-ui-time-tracking-spec-ts-time-tracking-filter-shows-only-matching-todos-chromium-91cd3b9d.png"
         }
       ]
