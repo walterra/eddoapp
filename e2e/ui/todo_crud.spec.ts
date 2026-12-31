@@ -5,8 +5,14 @@
  * from a parent row. Board mutations are verified on the kanban board;
  * table interactions run in table view (set through the preferences API).
  */
-import { expect, test, type APIRequestContext } from '@playwright/test';
-import { authenticatedPage, createTestUser, seedTodo, type TestUser } from '../helpers/test_data';
+import { captureScreen, expect, test, type APIRequestContext } from '../helpers/test';
+import {
+  authenticatedPage,
+  createTestUser,
+  fixedDateOnly,
+  seedTodo,
+  type TestUser,
+} from '../helpers/test_data';
 
 /** Auth headers for direct REST assertions. */
 const authHeaders = (user: TestUser): { headers: Record<string, string> } => ({
@@ -35,15 +41,25 @@ async function findTodoByTitle(
   user: TestUser,
   title: string,
 ): Promise<Record<string, unknown> | null> {
-  const today = new Date();
-  const start = new Date(today.getTime() - 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const end = new Date(today.getTime() + 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const start = fixedDateOnly(-3);
+  const end = fixedDateOnly(3);
   const response = await request.get(`/api/todos?start=${start}&end=${end}`, authHeaders(user));
   if (!response.ok()) {
     throw new Error(`Todo list fetch failed: ${response.status()} ${await response.text()}`);
   }
   const body = (await response.json()) as { todos: Array<Record<string, unknown>> };
   return body.todos.find((todo) => todo.title === title) ?? null;
+}
+
+/** Reads the persisted completion timestamp for a todo. */
+async function fetchedCompleted(
+  request: APIRequestContext,
+  user: TestUser,
+  todoId: string,
+): Promise<string | null> {
+  const response = await request.get(`/api/todos/${todoId}`, authHeaders(user));
+  expect(response.ok()).toBeTruthy();
+  return ((await response.json()) as { completed: string | null }).completed;
 }
 
 /**
@@ -74,6 +90,7 @@ test.describe('todo CRUD', () => {
     });
 
     await openAddTodoPopover(page);
+    await captureScreen(page, 'add-todo-popover');
     // The Add button stays disabled until a title is entered.
     await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeDisabled();
     await page.getByLabel('Title').fill('Ship release checklist');
@@ -84,6 +101,7 @@ test.describe('todo CRUD', () => {
     await expect(page.getByText('Ship release checklist')).toBeVisible({
       timeout: VIEW_READY_TIMEOUT,
     });
+    await captureScreen(page, 'created-todo');
 
     // The created todo persists and carries the chosen context.
     await page.reload();
@@ -117,7 +135,7 @@ test.describe('todo CRUD', () => {
     await expect(page.getByText('Bad date task')).toBeHidden();
     expect(await findTodoByTitle(request, user, 'Bad date task')).toBeNull();
 
-    await page.getByLabel('Due date').fill(new Date().toISOString().slice(0, 10));
+    await page.getByLabel('Due date').fill(fixedDateOnly());
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.getByText('Bad date task')).toBeVisible();
     const created = await findTodoByTitle(request, user, 'Bad date task');
@@ -138,14 +156,7 @@ test.describe('todo CRUD', () => {
     const row = page.locator('tr').filter({ hasText: 'Finish quarterly report' });
     await row.getByTitle('Mark complete').click();
     await expect(row.getByTitle('Mark incomplete')).toBeVisible();
-    expect(
-      (
-        (await (await request.get(`/api/todos/${seeded._id}`, authHeaders(user))).json()) as Record<
-          string,
-          unknown
-        >
-      ).completed,
-    ).not.toBeNull();
+    await expect.poll(() => fetchedCompleted(request, user, seeded._id)).not.toBeNull();
 
     await page.reload();
     await expect(
@@ -158,14 +169,7 @@ test.describe('todo CRUD', () => {
     const completedRow = page.locator('tr').filter({ hasText: 'Finish quarterly report' });
     await completedRow.getByTitle('Mark incomplete').click();
     await expect(completedRow.getByTitle('Mark complete')).toBeVisible();
-    expect(
-      (
-        (await (await request.get(`/api/todos/${seeded._id}`, authHeaders(user))).json()) as Record<
-          string,
-          unknown
-        >
-      ).completed,
-    ).toBeNull();
+    await expect.poll(() => fetchedCompleted(request, user, seeded._id)).toBeNull();
   });
 
   test('edits a todo title inline and keeps the change after reload', async ({ page, request }) => {
@@ -255,6 +259,7 @@ test.describe('todo CRUD', () => {
     await doomedRow.getByRole('button', { name: 'Row actions' }).click();
     await page.getByRole('button', { name: 'Delete todo', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Delete todo' })).toBeVisible();
+    await captureScreen(page, 'delete-confirmation');
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(doomedRow).toBeVisible();
 

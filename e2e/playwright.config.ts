@@ -15,6 +15,7 @@
  */
 import { defineConfig, devices } from '@playwright/test';
 import path from 'node:path';
+import { deterministicBrowserArgs } from './visual/browser';
 
 const isCI = Boolean(process.env.CI);
 const repoRoot = path.resolve(import.meta.dirname, '..');
@@ -26,7 +27,9 @@ export default defineConfig({
   testDir: './ui',
   timeout: 60_000,
   retries: isCI ? 1 : 0,
-  reporter: isCI ? [['list'], ['html', { open: 'never' }]] : [['list']],
+  reporter: isCI
+    ? [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]]
+    : [['list']],
   outputDir: process.env.E2E_OUTPUT_DIR ?? './.output',
   use: {
     baseURL: `http://localhost:${webApiPort}`,
@@ -36,7 +39,16 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1280, height: 720 },
+        deviceScaleFactor: 1,
+        colorScheme: 'light',
+        reducedMotion: 'reduce',
+        locale: 'en-US',
+        timezoneId: 'UTC',
+        launchOptions: { args: [...deterministicBrowserArgs] },
+      },
     },
   ],
   webServer: [

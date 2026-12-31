@@ -4,7 +4,7 @@
  * session persistence across reloads. Extends the smoke coverage of the
  * login screen with real auth behavior.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { captureScreen, expect, test, type Page } from '../helpers/test';
 import { createTestUser, type TestUser } from '../helpers/test_data';
 
 const LOGGED_IN_BUTTON = 'Logout';
@@ -90,6 +90,7 @@ test('registers a new user through the register form and lands in the app', asyn
   await expect(page.getByRole('button', { name: LOGGED_IN_BUTTON })).toBeVisible({
     timeout: 15_000,
   });
+  await captureScreen(page, 'registered-board');
   const token = await storedToken(page);
   expect(token?.username).toBe(username);
   expect(typeof token?.token).toBe('string');
@@ -116,6 +117,7 @@ test('shows an error and stores no session for a wrong password', async ({ page,
 
   await expect(page.getByText('Invalid credentials')).toBeVisible();
   await expect(page.getByRole('heading', { name: LOGIN_HEADING })).toBeVisible();
+  await captureScreen(page, 'invalid-credentials');
   expect(await storedToken(page)).toBeNull();
 });
 

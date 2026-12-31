@@ -4,10 +4,16 @@
  * table view), play-button suppression while any timer runs, and the
  * scheduled-time badge on todo cards.
  */
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { captureScreen, expect, test, type APIRequestContext, type Page } from '../helpers/test';
 
 import type { TestUser, TodoBody } from '../helpers/test_data';
-import { authenticatedPage, createTestUser, seedTodo } from '../helpers/test_data';
+import {
+  authenticatedPage,
+  createTestUser,
+  fixedDateOnly,
+  fixedIso,
+  seedTodo,
+} from '../helpers/test_data';
 
 interface FetchedTodo {
   _id: string;
@@ -15,7 +21,7 @@ interface FetchedTodo {
   title: string;
 }
 
-const today = (): string => new Date().toISOString().slice(0, 10);
+const today = (): string => fixedDateOnly();
 
 // Boards render lazily and the shared dev stack can be slow; give content
 // assertions more than the 5s default.
@@ -121,12 +127,13 @@ test('flyout shows the running session while tracking', async ({ page, request }
   await expect(flyout.getByText('Active', { exact: true })).toBeVisible(wait);
   await expect(flyout.getByText('In progress')).toBeVisible(wait);
   await expect(flyout.getByText(/Start:/)).toBeVisible(wait);
+  await captureScreen(page, 'running-flyout');
 });
 
 test('time tracking filter shows only matching todos', async ({ page, request }) => {
   const user = await createTestUser(request);
   await seedTodo(request, user, {
-    active: { [new Date().toISOString()]: null },
+    active: { [fixedIso()]: null },
     title: 'Tracked seed todo',
   });
   await seedTodo(request, user, { title: 'Idle seed todo' });
@@ -183,6 +190,7 @@ test('scheduled time badge renders on the card and in the flyout', async ({ page
   const flyout = page.getByTestId('todo-flyout').last();
   await expect(flyout.getByText('Scheduled Time')).toBeVisible(wait);
   await expect(flyout.getByText('09:30')).toBeVisible(wait);
+  await captureScreen(page, 'scheduled-flyout');
 });
 
 test('hides the play button on other cards while a timer runs', async ({ page, request }) => {

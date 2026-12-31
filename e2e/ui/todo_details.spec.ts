@@ -4,15 +4,19 @@
  * blocked-by dependencies, repeat intervals, the unsaved-changes dialog,
  * and deleting a todo from view mode.
  */
-import { expect, type Page, test } from '@playwright/test';
-import { authenticatedPage, createTestUser, seedTodo, type TestUser } from '../helpers/test_data';
+import { captureScreen, expect, type Page, test } from '../helpers/test';
+import {
+  authenticatedPage,
+  createTestUser,
+  fixedDate,
+  fixedNow,
+  seedTodo,
+  type TestUser,
+} from '../helpers/test_data';
 
-/** Formats a local date as yyyy-MM-dd (matches date-fns format used by the UI). */
+/** Formats a UTC date as yyyy-MM-dd (matches the fixed browser timezone). */
 function formatDateOnly(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+  return date.toISOString().slice(0, 10);
 }
 
 /** Registers a test user, retrying transient server warmup errors. */
@@ -85,6 +89,7 @@ test('opening a todo shows its details in view mode', async ({ page, request }) 
   await expect(drawer.getByText('planning')).toBeVisible();
   // Edit mode fields must not be present in view mode.
   await expect(drawer.getByLabel('Context')).toBeHidden();
+  await captureScreen(page, 'todo-details');
 });
 
 test('adds a note, saves it, and persists it after reload', async ({ page, request }) => {
@@ -116,6 +121,7 @@ test('adds a note, saves it, and persists it after reload', async ({ page, reque
   await expect(page.getByText('Todo Details')).toBeVisible();
   await expect(drawer.getByText('Notes (1)')).toBeVisible();
   await expect(drawer.getByText('E2E note: verified the flyout')).toBeVisible();
+  await captureScreen(page, 'note-saved');
 
   // Reload: the note survives and shows in view mode.
   await page.reload();
@@ -160,20 +166,20 @@ test('sets a due date via the table due-date popover quick actions', async ({ pa
   await switchToTableView(page);
   await expect(page.getByRole('button', { name: 'Due task' })).toBeVisible();
 
-  const today = formatDateOnly(new Date());
+  const today = formatDateOnly(fixedNow());
   const dueTrigger = page.getByTitle('Change due date', { exact: true });
   await expect(dueTrigger).toHaveText(today);
 
   // Escape dismisses the menu without changing the date.
   await dueTrigger.click();
   await expect(page.getByRole('button', { name: /Tomorrow/ })).toBeVisible();
+  await captureScreen(page, 'due-date-quick-actions');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: /Tomorrow/ })).toBeHidden();
   await expect(dueTrigger).toHaveText(today);
 
   // Tomorrow quick action updates the due date immediately.
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
+  const tomorrow = fixedDate(1);
   await dueTrigger.click();
   await page.getByRole('button', { name: /Tomorrow/ }).click();
 
@@ -275,6 +281,7 @@ test('unsaved changes dialog keeps edits or discards them', async ({ page, reque
   // Cancel with changes opens the unsaved-changes dialog.
   await drawer.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByRole('heading', { name: 'Unsaved Changes' })).toBeVisible();
+  await captureScreen(page, 'unsaved-changes');
 
   // Keep Editing returns to the form with the edit intact.
   await page.getByRole('button', { name: 'Keep Editing' }).click();

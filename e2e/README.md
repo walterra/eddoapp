@@ -49,3 +49,48 @@ on a shared instance.
 - Authenticate pages with `authenticatedPage` (pre-seeded token) unless the
   auth flow is under test.
 - Assert on user-visible text and roles, not implementation details.
+
+## Visual regression tracking (CI only)
+
+Every UI e2e test imports `test` and `expect` from `e2e/helpers/test.ts`.
+On CI, the extended fixture captures:
+
+- a screen after each `page.goto` and `page.reload`;
+- a final screen after the test;
+- additional named screens through `captureScreen(page, 'name')` when a test
+  needs a specific intermediate state.
+
+Each test's screens are composed into one lossless PNG contact sheet. CI
+compares the sheets with `e2e/visual/baseline/` using `pixelmatch` with a zero
+threshold and writes diff images and `report.json`/`report.md` under
+`e2e/.visual/current/`. Any changed pixel, missing baseline, or removed test
+fails the UI e2e job. Failed tests remain in artifacts but are not used to
+update baselines.
+
+UI tests fix the browser clock to `2026-01-15T12:00:00.000Z` with
+`clock.setFixedTime`, and use UTC with the `en-US` locale. The Node-side
+`e2e/helpers/test_data.ts` fixtures use the same instant for seeded todos, so
+week labels, due dates, and completion or time-tracking timestamps are
+reproducible across runs. The browser uses single-thread software rasterization,
+disables partial raster and Skia runtime optimizations, hides scrollbars, and fixes
+the viewport and device pixel ratio for stable screenshots. Smooth scrolling is
+also disabled so captures wait for a stable scroll position. Every test records a
+final tile, even when it duplicates an earlier screen, so contact-sheet dimensions
+do not depend on capture timing.
+Dynamic text (dates, times, durations, and week labels) and the graph canvas are masked during capture as an additional guard.
+Run-varying auth and ID inputs are masked; the health screenshot uses a fixed
+response after the real endpoint is checked. Mark additional run-varying
+regions with `data-visual-ignore`. Local runs do not capture screens or write
+baselines.
+
+### Updating baselines
+
+Dispatch `.github/workflows/visual-baseline.yml` with `publish=true`. The
+workflow runs the suite on `main`, generates contact sheets, and opens a
+baseline update PR. It never pushes directly to `main`. Review the UI change
+and the contact sheets before merging that PR.
+
+For the initial bootstrap, dispatch the same workflow with `publish=false` and
+`ref` set to the branch containing this infrastructure. Download the
+`visual-baseline` artifact and commit `e2e/visual/baseline/` to that branch.
+Afterward, normal CI runs compare against the committed sheets.
