@@ -146,7 +146,7 @@ export class VisualCaptureSession {
     return this.withDynamicTextMasks(() => this.page.screenshot(options));
   }
 
-  /** Masks run-varying text nodes without changing the page layout. */
+  /** Normalizes run-varying text with fixed-width wrappers restored after capture. */
   private async withDynamicTextMasks<T>(callback: () => Promise<T>): Promise<T> {
     const pattern = [
       String.raw`\d{4}-\d{2}-\d{2}`,
@@ -157,10 +157,14 @@ export class VisualCaptureSession {
       String.raw`^(?:\d+[hdm]\s*)+$`,
     ].join('|');
     await this.page.evaluate((source) => {
+      const state = window as unknown as {
+        __eddoVisualMasks?: { wrapper: HTMLSpanElement; original: Text }[];
+      };
+      state.__eddoVisualMasks?.forEach(({ wrapper, original }) => {
+        if (wrapper.parentNode) wrapper.replaceWith(original);
+      });
+      state.__eddoVisualMasks = [];
       if (!document.body) return;
-      document
-        .querySelectorAll('[data-visual-dynamic-mask]')
-        .forEach((element) => element.remove());
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       const textNodes: Text[] = [];
       while (walker.nextNode()) textNodes.push(walker.currentNode as Text);
@@ -168,15 +172,28 @@ export class VisualCaptureSession {
       for (const node of textNodes) {
         if (!expression.test(node.data)) continue;
         const parent = node.parentElement;
-        if (parent && ['SCRIPT', 'STYLE', 'NOSCRIPT'].includes(parent.tagName)) continue;
+        if (!parent || ['SCRIPT', 'STYLE', 'NOSCRIPT'].includes(parent.tagName)) continue;
+        if (parent.namespaceURI !== 'http://www.w3.org/1999/xhtml') continue;
         const range = document.createRange();
         range.selectNodeContents(node);
         const rectangle = range.getBoundingClientRect();
         if (rectangle.width === 0 || rectangle.height === 0) continue;
-        const overlay = document.createElement('div');
-        overlay.setAttribute('data-visual-dynamic-mask', 'true');
-        overlay.style.cssText = `position:fixed;left:${rectangle.left}px;top:${rectangle.top}px;width:${rectangle.width}px;height:${rectangle.height}px;background:#ff00ff;z-index:2147483647;pointer-events:none`;
-        document.body.appendChild(overlay);
+        const text = node.data;
+        const width = /^Start:|^End:/.test(text)
+          ? 300
+          : /\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4}|[A-Z][a-z]{2} \d{1,2}/.test(text)
+            ? 180
+            : /\d{1,2}:\d{2}/.test(text)
+              ? 100
+              : /^CW\d+$/.test(text)
+                ? 70
+                : 80;
+        const wrapper = document.createElement('span');
+        wrapper.setAttribute('data-visual-dynamic-mask', 'true');
+        wrapper.style.cssText = `display:inline-block;box-sizing:border-box;width:${width}px;max-width:${width}px;overflow:hidden;white-space:nowrap;background:#ff00ff;color:transparent;line-height:inherit`;
+        wrapper.textContent = text;
+        node.replaceWith(wrapper);
+        state.__eddoVisualMasks.push({ wrapper, original: node });
       }
     }, pattern);
     try {
@@ -184,9 +201,13 @@ export class VisualCaptureSession {
     } finally {
       await this.page
         .evaluate(() => {
-          document
-            .querySelectorAll('[data-visual-dynamic-mask]')
-            .forEach((element) => element.remove());
+          const state = window as unknown as {
+            __eddoVisualMasks?: { wrapper: HTMLSpanElement; original: Text }[];
+          };
+          state.__eddoVisualMasks?.forEach(({ wrapper, original }) => {
+            if (wrapper.parentNode) wrapper.replaceWith(original);
+          });
+          state.__eddoVisualMasks = [];
         })
         .catch(() => undefined);
     }
