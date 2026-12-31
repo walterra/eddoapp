@@ -126,6 +126,8 @@ export async function generateContactSheets(manifest: VisualManifest): Promise<v
       const context = await browser.newContext({
         viewport: { width: layout.width, height: 720 },
         deviceScaleFactor: 1,
+        locale: 'en-US',
+        timezoneId: 'UTC',
       });
       const page = await context.newPage();
       try {

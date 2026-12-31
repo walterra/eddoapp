@@ -6,7 +6,13 @@
  * table interactions run in table view (set through the preferences API).
  */
 import { captureScreen, expect, test, type APIRequestContext } from '../helpers/test';
-import { authenticatedPage, createTestUser, seedTodo, type TestUser } from '../helpers/test_data';
+import {
+  authenticatedPage,
+  createTestUser,
+  fixedDateOnly,
+  seedTodo,
+  type TestUser,
+} from '../helpers/test_data';
 
 /** Auth headers for direct REST assertions. */
 const authHeaders = (user: TestUser): { headers: Record<string, string> } => ({
@@ -35,9 +41,8 @@ async function findTodoByTitle(
   user: TestUser,
   title: string,
 ): Promise<Record<string, unknown> | null> {
-  const today = new Date();
-  const start = new Date(today.getTime() - 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const end = new Date(today.getTime() + 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const start = fixedDateOnly(-3);
+  const end = fixedDateOnly(3);
   const response = await request.get(`/api/todos?start=${start}&end=${end}`, authHeaders(user));
   if (!response.ok()) {
     throw new Error(`Todo list fetch failed: ${response.status()} ${await response.text()}`);
@@ -119,7 +124,7 @@ test.describe('todo CRUD', () => {
     await expect(page.getByText('Bad date task')).toBeHidden();
     expect(await findTodoByTitle(request, user, 'Bad date task')).toBeNull();
 
-    await page.getByLabel('Due date').fill(new Date().toISOString().slice(0, 10));
+    await page.getByLabel('Due date').fill(fixedDateOnly());
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.getByText('Bad date task')).toBeVisible();
     const created = await findTodoByTitle(request, user, 'Bad date task');

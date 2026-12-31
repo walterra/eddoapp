@@ -7,7 +7,13 @@
 import { captureScreen, expect, test, type APIRequestContext, type Page } from '../helpers/test';
 
 import type { TestUser, TodoBody } from '../helpers/test_data';
-import { authenticatedPage, createTestUser, seedTodo } from '../helpers/test_data';
+import {
+  authenticatedPage,
+  createTestUser,
+  fixedDateOnly,
+  fixedIso,
+  seedTodo,
+} from '../helpers/test_data';
 
 interface FetchedTodo {
   _id: string;
@@ -15,7 +21,7 @@ interface FetchedTodo {
   title: string;
 }
 
-const today = (): string => new Date().toISOString().slice(0, 10);
+const today = (): string => fixedDateOnly();
 
 // Boards render lazily and the shared dev stack can be slow; give content
 // assertions more than the 5s default.
@@ -127,7 +133,7 @@ test('flyout shows the running session while tracking', async ({ page, request }
 test('time tracking filter shows only matching todos', async ({ page, request }) => {
   const user = await createTestUser(request);
   await seedTodo(request, user, {
-    active: { [new Date().toISOString()]: null },
+    active: { [fixedIso()]: null },
     title: 'Tracked seed todo',
   });
   await seedTodo(request, user, { title: 'Idle seed todo' });

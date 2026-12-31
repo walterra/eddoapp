@@ -133,7 +133,7 @@ export class VisualCaptureSession {
   private async screenshotOnce(): Promise<Buffer> {
     const mask = [
       this.page.locator(
-        '[data-visual-ignore], [data-counter], .react-flow, .animate-pulse, input[type="date"], input[type="time"]',
+        '[data-visual-ignore], [data-counter], input#username, input#email, input#password, input#confirmPassword, input#telegramId, input#parentId, .react-flow, .animate-pulse, input[type="date"], input[type="time"]',
       ),
     ];
     const options = {
@@ -149,6 +149,7 @@ export class VisualCaptureSession {
   /** Normalizes run-varying text with fixed-width wrappers restored after capture. */
   private async withDynamicTextMasks<T>(callback: () => Promise<T>): Promise<T> {
     const pattern = [
+      String.raw`\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?`,
       String.raw`\d{4}-\d{2}-\d{2}`,
       String.raw`\d{1,2}\/\d{1,2}\/\d{4}`,
       String.raw`[A-Z][a-z]{2} \d{1,2}(?:[/-]\d{1,2}(?:[/-]\d{4})?)?(?:, \d{4})?`,
@@ -189,15 +190,15 @@ export class VisualCaptureSession {
           if (index > cursor)
             container.appendChild(document.createTextNode(text.slice(cursor, index)));
           const value = match[0];
-          const width = /\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4}|[A-Z][a-z]{2} \d{1,2}/.test(
-            value,
-          )
-            ? 180
-            : /\d{1,2}:\d{2}/.test(value)
-              ? 100
-              : /^CW\d+$/.test(value)
-                ? 70
-                : 80;
+          const width = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(value)
+            ? 240
+            : /\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4}|[A-Z][a-z]{2} \d{1,2}/.test(value)
+              ? 180
+              : /\d{1,2}:\d{2}/.test(value)
+                ? 100
+                : /^CW\d+$/.test(value)
+                  ? 70
+                  : 80;
           const mask = document.createElement('span');
           mask.style.cssText = `display:inline-block;box-sizing:border-box;width:${width}px;max-width:${width}px;overflow:hidden;white-space:nowrap;background:#ff00ff;color:transparent;line-height:inherit`;
           mask.textContent = value;

@@ -5,20 +5,25 @@
  * and drives the real UI with user-visible roles and text.
  */
 import { captureScreen, expect, test, type APIRequestContext, type Page } from '../helpers/test';
-import { authenticatedPage, createTestUser, seedTodo, type TestUser } from '../helpers/test_data';
+import {
+  authenticatedPage,
+  createTestUser,
+  fixedDate,
+  fixedDateOnly,
+  fixedIso,
+  fixedNow,
+  seedTodo,
+  type TestUser,
+} from '../helpers/test_data';
 
-/** Returns a local YYYY-MM-DD date offset by the given number of days. */
+/** Returns a fixed UTC YYYY-MM-DD date offset by the given number of days. */
 function localDueDate(daysOffset: number): string {
-  const date = new Date();
-  date.setDate(date.getDate() + daysOffset);
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${date.getFullYear()}-${month}-${day}`;
+  return fixedDateOnly(daysOffset);
 }
 
 /** Computes the ISO week number for a date (matches date-fns getISOWeek). */
 function isoWeekLabel(date: Date): string {
-  const target = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const target = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
   const dayNumber = target.getUTCDay() || 7;
   target.setUTCDate(target.getUTCDate() + 4 - dayNumber);
   const yearStart = new Date(Date.UTC(target.getUTCFullYear(), 0, 1));
@@ -139,7 +144,7 @@ test('status filter separates completed and incomplete todos', async ({ page, re
   test.setTimeout(120_000);
   const { user } = await openBoard(page, request);
   await seedTodo(request, user, { title: 'Status pending item' });
-  await seedTodo(request, user, { title: 'Status done item', completed: new Date().toISOString() });
+  await seedTodo(request, user, { title: 'Status done item', completed: fixedIso() });
   await page.reload();
   await expect(page.getByText('Status pending item')).toBeVisible({ timeout: LOAD_TIMEOUT_MS });
   await expect(page.getByText('Status done item')).toBeVisible();
@@ -267,8 +272,8 @@ test('week navigation hides and reveals todos outside the current week', async (
   await page.reload();
 
   // The default time range is the current ISO week.
-  const currentLabel = `CW${isoWeekLabel(new Date())}`;
-  const previousLabel = `CW${isoWeekLabel(new Date(Date.now() - 7 * 86_400_000))}`;
+  const currentLabel = `CW${isoWeekLabel(fixedNow())}`;
+  const previousLabel = `CW${isoWeekLabel(fixedDate(-7))}`;
   await expect(page.getByRole('button', { name: currentLabel })).toBeVisible();
   await expect(page.getByText('This week item')).toBeVisible({ timeout: LOAD_TIMEOUT_MS });
   await expect(page.getByText('Last week item')).toBeHidden();

@@ -3,12 +3,21 @@
  * web-api -> CouchDB testcontainer) and the auth entry points render.
  */
 import { expect, test } from '../helpers/test';
+import { FIXED_NOW_ISO } from '../helpers/test_data';
 
-test('api health endpoint responds', async ({ page }) => {
-  const response = await page.goto('/health');
-  expect(response?.ok()).toBeTruthy();
+test('api health endpoint responds', async ({ page, request }) => {
+  const response = await request.get('/health');
+  expect(response.ok()).toBeTruthy();
+  expect(await response.json()).toMatchObject({ status: 'ok' });
+
+  // Keep the visual capture deterministic while testing the real endpoint above.
+  await page.route('**/health', (route) =>
+    route.fulfill({ json: { status: 'ok', timestamp: FIXED_NOW_ISO } }),
+  );
+  const visualResponse = await page.goto('/health');
+  expect(visualResponse?.ok()).toBeTruthy();
   const body = await page.locator('body').textContent();
-  expect(JSON.parse(body ?? '{}')).toMatchObject({ status: 'ok' });
+  expect(JSON.parse(body ?? '{}')).toMatchObject({ status: 'ok', timestamp: FIXED_NOW_ISO });
 });
 
 test('login screen renders', async ({ page }) => {
