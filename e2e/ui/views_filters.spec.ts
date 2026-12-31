@@ -4,7 +4,7 @@
  * Seeds data through the REST API, authenticates pages via pre-seeded tokens,
  * and drives the real UI with user-visible roles and text.
  */
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { captureScreen, expect, test, type APIRequestContext, type Page } from '../helpers/test';
 import { authenticatedPage, createTestUser, seedTodo, type TestUser } from '../helpers/test_data';
 
 /** Returns a local YYYY-MM-DD date offset by the given number of days. */
@@ -87,6 +87,7 @@ test('view settings switch between kanban, table, and graph', async ({ page, req
   await expect(page.getByText('Table Columns')).toBeVisible();
   await expect(page.getByText('Switch alpha item')).toBeVisible();
   await expect(page.getByText('Switch beta item')).toBeVisible();
+  await captureScreen(page, 'table-view');
   await page.keyboard.press('Escape');
 
   // Switch to graph view: seeded todos become react-flow nodes carrying the
@@ -96,6 +97,7 @@ test('view settings switch between kanban, table, and graph', async ({ page, req
   await expect(page.locator('.react-flow__node').first()).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('[title*="Switch alpha item"]')).toHaveCount(1);
   await expect(page.locator('[title*="Switch beta item"]')).toHaveCount(1);
+  await captureScreen(page, 'graph-view');
   await page.keyboard.press('Escape');
 
   // Switch back to kanban view.
@@ -123,6 +125,7 @@ test('context filter shows only todos from the selected context', async ({ page,
   await expect(page.getByRole('button', { name: /Context 1/ })).toBeVisible();
   await expect(page.getByText('Ctx alpha item')).toBeVisible();
   await expect(page.getByText('Ctx beta item')).toBeHidden();
+  await captureScreen(page, 'context-filtered');
 
   // Clearing the filter restores both todos.
   await page.getByRole('button', { name: /Context 1/ }).click();
@@ -229,6 +232,7 @@ test('search popover finds a seeded todo by title', async ({ page, request }) =>
   const resultButton = page.getByRole('button', { name: /^Search needle item work/ });
   await expect(resultButton).toBeVisible();
   await expect(page.getByText('1 result • Powered by ES|QL')).toBeVisible();
+  await captureScreen(page, 'search-results');
 
   // Selecting a result opens the todo flyout with the real todo.
   await resultButton.click();

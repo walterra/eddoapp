@@ -4,7 +4,7 @@
  * create a test user, seed data via API, authenticate the page, then drive
  * the UI.
  */
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../helpers/test';
 import { authenticatedPage, createTestUser, seedTodo } from '../helpers/test_data';
 
 test('board renders seeded todos', async ({ page, request }) => {

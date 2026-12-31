@@ -1,0 +1,126 @@
+name: visual-baseline
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch or tag to run against (use main for a baseline update)
+        required: true
+        default: main
+        type: string
+      publish:
+        description: Open a baseline update PR instead of only uploading artifacts
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: read
+
+jobs:
+  baseline:
+    name: Generate visual baselines
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate GitHub App Token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          token: ${{ steps.app-token.outputs.token }}
+          fetch-depth: 0
+
+      - name: Use Node.js 24.18.0
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24.18.0
+
+      - uses: pnpm/action-setup@v6
+        with:
+          run_install: false
+
+      - name: Get pnpm store directory
+        shell: bash
+        run: |
+          echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_ENV
+
+      - name: Setup pnpm cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
+
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run UI e2e tests and generate baselines
+        env:
+          CI: true
+          E2E_VISUAL_REGRESSION: 'true'
+          E2E_VISUAL_BASELINE: 'update'
+        run: pnpm test:e2e:ui
+
+      - name: Upload baseline artifact
+        if: ${{ success() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-baseline
+          path: e2e/visual/baseline/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload visual run artifacts
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-baseline-run-${{ github.run_id }}
+          path: e2e/.visual/current/
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Open baseline update PR
+        if: ${{ inputs.publish && success() }}
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          if [ "${{ inputs.ref }}" != "main" ]; then
+            echo "Baseline PRs must be generated from main"
+            exit 1
+          fi
+          branch="visual-baseline/${{ github.run_id }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add e2e/visual/baseline
+          if git diff --cached --quiet; then
+            echo "No baseline changes"
+            exit 0
+          fi
+          git commit -m "chore: update visual regression baselines"
+          git push origin "$branch"
+          gh pr create \
+            --base main \
+            --head "$branch" \
+            --title "chore: update visual regression baselines" \
+            --body "Regenerated from the CI visual regression workflow. Review the contact sheets and the UI change before merging."

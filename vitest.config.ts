@@ -17,6 +17,7 @@ export default defineConfig({
     include: [
       'packages/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}',
       'scripts/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}',
+      'e2e/visual/**/*.test.ts',
     ],
     exclude: ['**/*.e2e.test.ts', '**/integration-tests/**'],
     testTimeout: 10000,
@@ -79,6 +80,7 @@ export default defineConfig({
             'scripts/backup-retention.test.ts',
             'scripts/backup-scheduler.test.ts',
             'scripts/create-release-pr.test.js',
+            'e2e/visual/**/*.test.ts',
           ],
           exclude: ['**/node_modules/**', '**/*.e2e.test.ts', '**/integration-tests/**'],
           testTimeout: 10000,

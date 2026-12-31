@@ -49,3 +49,36 @@ on a shared instance.
 - Authenticate pages with `authenticatedPage` (pre-seeded token) unless the
   auth flow is under test.
 - Assert on user-visible text and roles, not implementation details.
+
+## Visual regression tracking (CI only)
+
+Every UI e2e test imports `test` and `expect` from `e2e/helpers/test.ts`.
+On CI, the extended fixture captures:
+
+- a screen after each `page.goto` and `page.reload`;
+- a final screen after the test;
+- additional named screens through `captureScreen(page, 'name')` when a test
+  needs a specific intermediate state.
+
+Each test's screens are composed into one lossless PNG contact sheet. CI
+compares the sheets with `e2e/visual/baseline/` using `pixelmatch` with a zero
+threshold and writes diff images and `report.json`/`report.md` under
+`e2e/.visual/current/`. Any changed pixel, missing baseline, or removed test
+fails the UI e2e job. Failed tests remain in artifacts but are not used to
+update baselines.
+
+Dynamic text (dates, times, durations, and week labels) and the graph canvas
+are masked during capture. Mark additional run-varying regions with
+`data-visual-ignore`. Local runs do not capture screens or write baselines.
+
+### Updating baselines
+
+Dispatch `.github/workflows/visual-baseline.yml` with `publish=true`. The
+workflow runs the suite on `main`, generates contact sheets, and opens a
+baseline update PR. It never pushes directly to `main`. Review the UI change
+and the contact sheets before merging that PR.
+
+For the initial bootstrap, dispatch the same workflow with `publish=false` and
+`ref` set to the branch containing this infrastructure. Download the
+`visual-baseline` artifact and commit `e2e/visual/baseline/` to that branch.
+Afterward, normal CI runs compare against the committed sheets.

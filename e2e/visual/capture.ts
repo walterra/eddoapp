@@ -1,0 +1,191 @@
+import type { Page, TestInfo } from '@playwright/test';
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { makeTestId, relativeToVisualOutput, repoRoot, slugify, visualOutputDir } from './paths';
+import type { VisualScreen, VisualTestRun } from './types';
+
+const sessions = new WeakMap<Page, VisualCaptureSession>();
+
+/**
+ * Captures deterministic viewport screenshots and records them per test.
+ * Navigation and reload screens are automatic; tests can add named screens
+ * with captureScreen().
+ */
+export class VisualCaptureSession {
+  private readonly page: Page;
+  private readonly testInfo: TestInfo;
+  private readonly testId: string;
+  private readonly screens: VisualScreen[] = [];
+  private navigationCount = 0;
+  private lastBuffer: Buffer | null = null;
+  private originalGoto: Page['goto'];
+  private originalReload: Page['reload'];
+
+  constructor(page: Page, testInfo: TestInfo) {
+    this.page = page;
+    this.testInfo = testInfo;
+    this.testId = makeTestId(testInfo.file, testInfo.title, testInfo.project.name);
+    this.originalGoto = page.goto.bind(page);
+    this.originalReload = page.reload.bind(page);
+  }
+
+  async start(): Promise<void> {
+    sessions.set(this.page, this);
+    this.page.goto = (async (...args: Parameters<Page['goto']>) => {
+      const response = await this.originalGoto(...args);
+      this.navigationCount += 1;
+      await this.capture(`navigation-${this.navigationCount}`);
+      return response;
+    }) as Page['goto'];
+    this.page.reload = (async (...args: Parameters<Page['reload']>) => {
+      const response = await this.originalReload(...args);
+      this.navigationCount += 1;
+      await this.capture(`reload-${this.navigationCount}`);
+      return response;
+    }) as Page['reload'];
+  }
+
+  async capture(name: string): Promise<void> {
+    if (this.page.isClosed() || this.page.url() === 'about:blank') return;
+
+    await this.settle();
+    const buffer = await this.screenshot();
+    const isDuplicateFinal = name === 'final' && this.lastBuffer?.equals(buffer);
+    if (isDuplicateFinal) return;
+
+    const safeName = slugify(name) || 'screen';
+    const fileName = `${safeName}-${this.screens.length + 1}.png`;
+    const directory = path.join(
+      visualOutputDir,
+      'screens',
+      this.testId,
+      `retry-${this.testInfo.retry}`,
+    );
+    await mkdir(directory, { recursive: true });
+    const filePath = path.join(directory, fileName);
+    await writeFile(filePath, buffer);
+    this.screens.push({ name: safeName, path: relativeToVisualOutput(filePath) });
+    this.lastBuffer = buffer;
+  }
+
+  async finish(): Promise<void> {
+    let captureError: string | undefined;
+    try {
+      await this.capture('final');
+    } catch (error) {
+      captureError = error instanceof Error ? error.message : String(error);
+    }
+
+    this.page.goto = this.originalGoto;
+    this.page.reload = this.originalReload;
+    sessions.delete(this.page);
+
+    const run: VisualTestRun = {
+      testId: this.testId,
+      file: path.relative(repoRoot, path.resolve(this.testInfo.file)).split(path.sep).join('/'),
+      title: this.testInfo.title,
+      project: this.testInfo.project.name,
+      retry: this.testInfo.retry,
+      status: this.testInfo.errors.length > 0 ? 'failed' : (this.testInfo.status ?? 'failed'),
+      screens: this.screens,
+      ...(captureError ? { captureError } : {}),
+    };
+    const directory = path.join(visualOutputDir, 'runs');
+    await mkdir(directory, { recursive: true });
+    await writeFile(
+      path.join(directory, `${this.testId}-retry-${this.testInfo.retry}.json`),
+      JSON.stringify(run, null, 2),
+    );
+  }
+
+  private async settle(): Promise<void> {
+    await this.page.waitForLoadState('domcontentloaded').catch(() => undefined);
+    await this.page
+      .evaluate(async () => {
+        await document.fonts.ready;
+      })
+      .catch(() => undefined);
+    // Let lazy React views and CSS transitions reach a stable frame.
+    await this.page.waitForTimeout(250);
+  }
+
+  private async screenshot(): Promise<Buffer> {
+    let previous = await this.screenshotOnce();
+    // A short stability check avoids capturing lazy loading or animations.
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      await this.page.waitForTimeout(150);
+      const current = await this.screenshotOnce();
+      if (current.equals(previous)) return current;
+      previous = current;
+    }
+    return previous;
+  }
+
+  private async screenshotOnce(): Promise<Buffer> {
+    const mask = [
+      this.page.locator(
+        '[data-visual-ignore], .react-flow, .animate-pulse, input[type="date"], input[type="time"]',
+      ),
+    ];
+    const options = {
+      animations: 'disabled' as const,
+      caret: 'hide' as const,
+      fullPage: false,
+      mask,
+      type: 'png' as const,
+    };
+    return this.withDynamicTextMasks(() => this.page.screenshot(options));
+  }
+
+  /** Masks run-varying text nodes without changing the page layout. */
+  private async withDynamicTextMasks<T>(callback: () => Promise<T>): Promise<T> {
+    const pattern = [
+      String.raw`\d{4}-\d{2}-\d{2}`,
+      String.raw`\d{1,2}\/\d{1,2}\/\d{4}`,
+      String.raw`[A-Z][a-z]{2} \d{1,2}(?:, \d{4})?`,
+      String.raw`\d{1,2}:\d{2}(?::\d{2})?`,
+      String.raw`^CW\d+$`,
+      String.raw`^(?:\d+[hdm]\s*)+$`,
+    ].join('|');
+    await this.page.evaluate((source) => {
+      document
+        .querySelectorAll('[data-visual-dynamic-mask]')
+        .forEach((element) => element.remove());
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      const textNodes: Text[] = [];
+      while (walker.nextNode()) textNodes.push(walker.currentNode as Text);
+      const expression = new RegExp(source);
+      for (const node of textNodes) {
+        if (!expression.test(node.data)) continue;
+        const parent = node.parentElement;
+        if (parent && ['SCRIPT', 'STYLE', 'NOSCRIPT'].includes(parent.tagName)) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const rectangle = range.getBoundingClientRect();
+        if (rectangle.width === 0 || rectangle.height === 0) continue;
+        const overlay = document.createElement('div');
+        overlay.setAttribute('data-visual-dynamic-mask', 'true');
+        overlay.style.cssText = `position:fixed;left:${rectangle.left}px;top:${rectangle.top}px;width:${rectangle.width}px;height:${rectangle.height}px;background:#ff00ff;z-index:2147483647;pointer-events:none`;
+        document.body.appendChild(overlay);
+      }
+    }, pattern);
+    try {
+      return await callback();
+    } finally {
+      await this.page
+        .evaluate(() => {
+          document
+            .querySelectorAll('[data-visual-dynamic-mask]')
+            .forEach((element) => element.remove());
+        })
+        .catch(() => undefined);
+    }
+  }
+}
+
+/** Adds a named screen to the current test's contact sheet. No-op locally. */
+export async function captureScreen(page: Page, name: string): Promise<void> {
+  const session = sessions.get(page);
+  if (!session) return;
+  await session.capture(name);
+}

@@ -4,7 +4,7 @@
  * table view), play-button suppression while any timer runs, and the
  * scheduled-time badge on todo cards.
  */
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { captureScreen, expect, test, type APIRequestContext, type Page } from '../helpers/test';
 
 import type { TestUser, TodoBody } from '../helpers/test_data';
 import { authenticatedPage, createTestUser, seedTodo } from '../helpers/test_data';
@@ -121,6 +121,7 @@ test('flyout shows the running session while tracking', async ({ page, request }
   await expect(flyout.getByText('Active', { exact: true })).toBeVisible(wait);
   await expect(flyout.getByText('In progress')).toBeVisible(wait);
   await expect(flyout.getByText(/Start:/)).toBeVisible(wait);
+  await captureScreen(page, 'running-flyout');
 });
 
 test('time tracking filter shows only matching todos', async ({ page, request }) => {
@@ -183,6 +184,7 @@ test('scheduled time badge renders on the card and in the flyout', async ({ page
   const flyout = page.getByTestId('todo-flyout').last();
   await expect(flyout.getByText('Scheduled Time')).toBeVisible(wait);
   await expect(flyout.getByText('09:30')).toBeVisible(wait);
+  await captureScreen(page, 'scheduled-flyout');
 });
 
 test('hides the play button on other cards while a timer runs', async ({ page, request }) => {

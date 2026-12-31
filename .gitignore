@@ -12,6 +12,7 @@ logs/
 backups/
 .testcontainer-url
 e2e/.output*
+e2e/.visual/
 e2e/test-results/
 e2e/test-results/
 playwright-report/

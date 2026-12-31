@@ -5,7 +5,7 @@
  * from a parent row. Board mutations are verified on the kanban board;
  * table interactions run in table view (set through the preferences API).
  */
-import { expect, test, type APIRequestContext } from '@playwright/test';
+import { captureScreen, expect, test, type APIRequestContext } from '../helpers/test';
 import { authenticatedPage, createTestUser, seedTodo, type TestUser } from '../helpers/test_data';
 
 /** Auth headers for direct REST assertions. */
@@ -74,6 +74,7 @@ test.describe('todo CRUD', () => {
     });
 
     await openAddTodoPopover(page);
+    await captureScreen(page, 'add-todo-popover');
     // The Add button stays disabled until a title is entered.
     await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeDisabled();
     await page.getByLabel('Title').fill('Ship release checklist');
@@ -84,6 +85,7 @@ test.describe('todo CRUD', () => {
     await expect(page.getByText('Ship release checklist')).toBeVisible({
       timeout: VIEW_READY_TIMEOUT,
     });
+    await captureScreen(page, 'created-todo');
 
     // The created todo persists and carries the chosen context.
     await page.reload();
@@ -255,6 +257,7 @@ test.describe('todo CRUD', () => {
     await doomedRow.getByRole('button', { name: 'Row actions' }).click();
     await page.getByRole('button', { name: 'Delete todo', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Delete todo' })).toBeVisible();
+    await captureScreen(page, 'delete-confirmation');
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(doomedRow).toBeVisible();
 

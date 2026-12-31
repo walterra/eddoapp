@@ -2,13 +2,13 @@
  * UI e2e smoke tests: verify the app boots end to end (Vite dev server ->
  * web-api -> CouchDB testcontainer) and the auth entry points render.
  */
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../helpers/test';
 
-test('api health endpoint responds', async ({ request }) => {
-  const response = await request.get('/health');
-  expect(response.ok()).toBeTruthy();
-  const body = await response.json();
-  expect(body).toMatchObject({ status: 'ok' });
+test('api health endpoint responds', async ({ page }) => {
+  const response = await page.goto('/health');
+  expect(response?.ok()).toBeTruthy();
+  const body = await page.locator('body').textContent();
+  expect(JSON.parse(body ?? '{}')).toMatchObject({ status: 'ok' });
 });
 
 test('login screen renders', async ({ page }) => {
