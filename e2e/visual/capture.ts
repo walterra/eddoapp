@@ -1,4 +1,5 @@
 import type { Page, TestInfo } from '@playwright/test';
+import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { makeTestId, relativeToVisualOutput, repoRoot, slugify, visualOutputDir } from './paths';
@@ -152,10 +153,16 @@ export class VisualCaptureSession {
           }),
       );
       let previous = await this.screenshotOnce();
+      console.log(
+        `VISUAL_FRAME ${this.title} ${createHash('sha256').update(previous).digest('hex').slice(0, 12)}`,
+      );
       // A short stability check avoids capturing lazy loading or animations.
       for (let attempt = 0; attempt < 3; attempt += 1) {
         await this.page.waitForTimeout(150);
         const current = await this.screenshotOnce();
+        console.log(
+          `VISUAL_FRAME ${this.title} ${createHash('sha256').update(current).digest('hex').slice(0, 12)} equal=${current.equals(previous)}`,
+        );
         if (current.equals(previous)) return current;
         previous = current;
       }
@@ -247,6 +254,42 @@ export class VisualCaptureSession {
       }
     }, pattern);
     try {
+      if (
+        this.title.includes('completes and uncompletes') ||
+        this.title.includes('creates a todo through')
+      ) {
+        const state = await this.page.evaluate(() => ({
+          active: document.activeElement?.outerHTML.slice(0, 700),
+          hover: Array.from(document.querySelectorAll(':hover')).map(
+            (element) => `${element.tagName}.${element.className}`,
+          ),
+          scrollY: window.scrollY,
+          masks: Array.from(document.querySelectorAll('[data-visual-dynamic-mask]')).map(
+            (element) => {
+              const rectangle = element.getBoundingClientRect();
+              return {
+                text: element.textContent,
+                x: rectangle.x,
+                y: rectangle.y,
+                width: rectangle.width,
+                height: rectangle.height,
+              };
+            },
+          ),
+          buttons: Array.from(document.querySelectorAll('button')).map((element) => {
+            const rectangle = element.getBoundingClientRect();
+            return {
+              text: element.textContent,
+              title: element.getAttribute('title'),
+              x: rectangle.x,
+              y: rectangle.y,
+              width: rectangle.width,
+              height: rectangle.height,
+            };
+          }),
+        }));
+        console.log(`VISUAL_DEBUG ${this.title} ${JSON.stringify(state)}`);
+      }
       return await callback();
     } finally {
       await this.page
