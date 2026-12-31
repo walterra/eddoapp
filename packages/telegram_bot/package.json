@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "@earendil-works/chord": "1.5.0",
-    "@earendil-works/pi-ai": "1.5.0",
+    "@earendil-works/pi-ai": "1.10.0",
     "@earendil-works/pi-durable": "1.5.0",
     "@eddo/assistant-server": "workspace:*",
     "@eddo/core-instrumentation": "workspace:*",
