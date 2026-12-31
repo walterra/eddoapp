@@ -6,7 +6,7 @@ export const THEME_STORAGE_KEY = 'eddo-theme';
 
 /** Detects system color scheme preference */
 export function getSystemTheme(): ResolvedTheme {
-  if (typeof window === 'undefined') return 'light';
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 'light';
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
