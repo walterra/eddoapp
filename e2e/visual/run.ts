@@ -8,8 +8,9 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { compareVisualRegression, updateVisualBaseline } from './compare';
 import { generateContactSheets } from './contact_sheet';
+import { generateHtmlComparisonReport } from './html_report';
 import { isBaselineUpdateMode, isVisualRegressionEnabled, visualOutputDir } from './paths';
-import type { VisualManifest, VisualTestRun } from './types';
+import type { VisualManifest, VisualReport, VisualTestRun } from './types';
 
 async function collectManifest(): Promise<VisualManifest> {
   const runsDirectory = path.join(visualOutputDir, 'runs');
@@ -34,6 +35,25 @@ async function collectManifest(): Promise<VisualManifest> {
   return manifest;
 }
 
+async function compareAndWriteHtmlReport(manifest: VisualManifest): Promise<VisualReport> {
+  const report = await compareVisualRegression(manifest);
+  await generateHtmlComparisonReport(report);
+  return report;
+}
+
+function exitCodeForReport(report: VisualReport, mode: VisualReport['mode']): number {
+  const failed =
+    report.summary.different +
+    report.summary.missingBaseline +
+    report.summary.removedTests +
+    report.summary.failedTests +
+    report.summary.noScreens;
+  if (mode === 'update' && (report.summary.failedTests > 0 || report.summary.noScreens > 0)) {
+    return 1;
+  }
+  return failed > 0 ? 1 : 0;
+}
+
 export async function runVisualRegression(requestedMode?: 'compare' | 'update'): Promise<number> {
   if (!isVisualRegressionEnabled()) return 0;
 
@@ -47,18 +67,9 @@ export async function runVisualRegression(requestedMode?: 'compare' | 'update'):
   const report =
     mode === 'update'
       ? await updateVisualBaseline(manifest)
-      : await compareVisualRegression(manifest);
+      : await compareAndWriteHtmlReport(manifest);
 
-  const failed =
-    report.summary.different +
-    report.summary.missingBaseline +
-    report.summary.removedTests +
-    report.summary.failedTests +
-    report.summary.noScreens;
-  if (mode === 'update' && (report.summary.failedTests > 0 || report.summary.noScreens > 0)) {
-    return 1;
-  }
-  return failed > 0 ? 1 : 0;
+  return exitCodeForReport(report, mode);
 }
 
 const cliMode = process.argv.includes('--mode')
