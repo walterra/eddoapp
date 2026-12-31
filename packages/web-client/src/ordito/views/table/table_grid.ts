@@ -32,9 +32,20 @@ import type { Todo } from '@eddo/core-shared';
 
 import { todosInRange } from '../../todo_resources';
 import { childTodosResource, countSubtasks, type SubtaskCount } from './children';
-import { applyPersistedColumns, createColumnApi, createColumnWidths } from './table_column_config';
-import type { GridRow } from './table_columns';
-import { TABLE_COLUMN_IDS, gridColumnDefs, hasRunningTracker, todoToRow } from './table_columns';
+import {
+  applyColumnConfig,
+  applyPersistedColumns,
+  createColumnApi,
+  createColumnWidths,
+} from './table_column_config';
+import {
+  DEFAULT_TABLE_COLUMNS,
+  TABLE_COLUMN_IDS,
+  gridColumnDefs,
+  hasRunningTracker,
+  todoToRow,
+  type GridRow,
+} from './table_columns';
 import {
   createRowExpansion,
   expandRenderItems,
@@ -364,6 +375,7 @@ export function createTodoTableController(start: string, end: string): TodoTable
     createTicker(state),
     createChildrenSync(state.expansion),
   ];
+  applyColumnConfig(state.grid.peek(), DEFAULT_TABLE_COLUMNS);
   applyPersistedColumns(state);
 
   const columns = createColumnApi(state);

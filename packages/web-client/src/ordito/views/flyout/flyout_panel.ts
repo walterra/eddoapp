@@ -178,6 +178,7 @@ function editSection(todo: Todo, guards: FlyoutGuards): TemplateResult {
       guards.noteDirty(undefined);
       flyout.mode.set('view');
     },
+    onCancel: (): void => guards.guard('view'),
     timeZone: filterBar.timeZone.peek(),
   });
   guards.noteDirty(editor.isDirty);

@@ -14,6 +14,7 @@
  */
 
 import { apiRequest } from '../../../api/http';
+import { serializeTableColumnIds } from './table_columns';
 
 /** Persisted per-column widths: column id -> width in pixels. */
 export type TableColumnSizes = Readonly<Record<string, number>>;
@@ -48,7 +49,7 @@ export async function saveTableColumnIds(columnIds: readonly string[]): Promise<
   await apiRequest<PreferencesResponse>('/api/users/preferences', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ tableColumns: columnIds }),
+    body: JSON.stringify({ tableColumns: serializeTableColumnIds(columnIds) }),
   });
 }
 

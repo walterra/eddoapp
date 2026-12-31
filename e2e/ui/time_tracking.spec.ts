@@ -29,12 +29,13 @@ const wait = { timeout: 20_000 };
 
 /** Opens the view settings popover and switches to the kanban board view. */
 async function switchToKanban(page: Page): Promise<void> {
-  await page.locator('[aria-label="View settings"]:visible').first().click();
-  await page.getByRole('button', { name: 'Kanban' }).click();
+  // Ordito exposes the view-mode switch directly in the filter bar.
+  await page.getByRole('button', { name: 'Kanban', exact: true }).click();
 }
 
 /** Card root element for a todo with the given title on the kanban board. */
-const todoCard = (page: Page, title: string) => page.locator('div.max-w-md', { hasText: title });
+const todoCard = (page: Page, title: string) =>
+  page.getByTestId('todo-card').filter({ hasText: title });
 
 /** Fetches todos due today via the REST API for persistence assertions. */
 async function fetchTodos(request: APIRequestContext, user: TestUser): Promise<FetchedTodo[]> {
@@ -71,6 +72,7 @@ test('starts a timer from the card and persists a running entry', async ({ page,
   await card.getByTestId('play-button').click();
 
   await expect(card.getByTestId('pause-button')).toBeVisible();
+  await expect(card.getByTestId('pause-button')).toBeEnabled();
   await expect(card.getByTestId('play-button')).toHaveCount(0);
 
   const active = await activeMapFor(request, user, 'Timer start todo');
@@ -91,10 +93,12 @@ test('stops a running timer and closes the entry in storage', async ({ page, req
   await expect(card).toBeVisible(wait);
   await card.getByTestId('play-button').click();
   await expect(card.getByTestId('pause-button')).toBeVisible(wait);
+  await expect(card.getByTestId('pause-button')).toBeEnabled();
 
   await card.getByTestId('pause-button').click();
 
   await expect(card.getByTestId('play-button')).toBeVisible();
+  await expect(card.getByTestId('play-button')).toBeEnabled();
   await expect(card.getByTestId('pause-button')).toHaveCount(0);
 
   const active = await activeMapFor(request, user, 'Timer stop todo');
@@ -116,7 +120,7 @@ test('flyout shows the running session while tracking', async ({ page, request }
   await card.getByTestId('play-button').click();
   await expect(card.getByTestId('pause-button')).toBeVisible(wait);
 
-  await card.getByRole('button', { name: 'Flyout session todo' }).click();
+  await card.getByTestId('todo-card-title').click();
 
   // The card's flyout opens as a portal drawer; both card and global flyout
   // contexts can mount a drawer, so scope to the last one.
@@ -184,7 +188,7 @@ test('scheduled time badge renders on the card and in the flyout', async ({ page
   await expect(badge).toHaveCount(1, wait);
   await expect(badge).toHaveText('09:30');
 
-  await card.getByRole('button', { name: 'Standup planned' }).click();
+  await card.getByTestId('todo-card-title').click();
 
   // Scope to the flyout drawer: two TodoViewFields instances can mount.
   const flyout = page.getByTestId('todo-flyout').last();

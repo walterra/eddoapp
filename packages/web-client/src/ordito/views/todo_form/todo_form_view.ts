@@ -117,7 +117,10 @@ function createSubmitHandler(
   return async (event: Event): Promise<void> => {
     event.preventDefault();
     if (submitting) return;
-    if (!(await form.validateAll())) return;
+    if (!(await form.validateAll())) {
+      formError('Failed to complete operation. Please try again.');
+      return;
+    }
     submitting = true;
     try {
       const created = await mutation.run(form.values());
@@ -206,6 +209,28 @@ function formHeader(onToggle: () => void, expanded: Computed<boolean>): Template
   </div>`;
 }
 
+/** Cancel and submit controls; Add stays disabled until a title is present. */
+function submitControls(
+  form: FormApi<TodoFormValues>,
+  options: TodoFormViewOptions,
+): TemplateResult {
+  const titleMissing = computed(() => {
+    const title = form.values().title;
+    return typeof title !== 'string' || title.trim() === '';
+  });
+  return html`<div class="oc-todo-form__actions">
+    ${button({ children: 'Cancel', onclick: () => options.onCancel?.() })}
+    <button
+      type="submit"
+      class="oc-btn oc-btn--primary"
+      disabled=${computed(() => (titleMissing() ? '' : undefined))}
+      aria-disabled=${computed(() => (titleMissing() ? 'true' : undefined))}
+    >
+      ${options.submitLabel ?? 'Add'}
+    </button>
+  </div>`;
+}
+
 /**
  * Pre-fills context and due with their defaults, mirroring the React form's
  * initial state (`createInitialState` seeds context and today's date).
@@ -248,6 +273,7 @@ export function todoFormView(
 
     return html`<form
       class="oc-todo-form"
+      data-testid="todo-form"
       onsubmit=${createSubmitHandler(form, setFormError(errorMessage), options)}
     >
       ${formHeader(() => advanced.update((value) => !value), advanced)}
@@ -270,10 +296,7 @@ export function todoFormView(
       </div>
       ${tagsField(form, createTagDeps())} ${advancedSection}
       <p class="oc-todo-form__error" role="alert">${banner}</p>
-      <div class="oc-todo-form__actions">
-        ${button({ children: 'Cancel', onclick: () => options.onCancel?.() })}
-        ${button({ children: options.submitLabel ?? 'Add', type: 'submit', variant: 'primary' })}
-      </div>
+      ${submitControls(form, options)}
     </form>`;
   };
 }

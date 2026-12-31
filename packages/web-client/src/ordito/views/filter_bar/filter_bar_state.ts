@@ -27,7 +27,7 @@ import { getSystemTimeZone } from '@eddo/core-client';
 import { type ViewMode } from '@eddo/core-shared';
 
 import { contextsResource, tagsResource } from '../../todo_resources';
-import { TABLE_COLUMNS } from '../table/table_columns';
+import { DEFAULT_OPTIONAL_TABLE_COLUMNS, serializeTableColumnIds } from '../table/table_columns';
 import { saveTableColumnIds } from '../table/table_preferences';
 import type {
   CompletionStatus,
@@ -41,6 +41,19 @@ import {
   type PreferenceWriter,
 } from './filter_preferences';
 import { canNavigate, navigatePeriod } from './period_navigation';
+
+/** Tracks user actions while an asynchronous preference load is in flight. */
+interface InteractionTracker {
+  revision: number;
+}
+
+const interactionTrackers = new WeakMap<FilterBarState, InteractionTracker>();
+
+/** Invalidates an in-flight hydration after a user action or reset. */
+function bumpInteraction(state: FilterBarState): void {
+  const tracker = interactionTrackers.get(state);
+  if (tracker !== undefined) tracker.revision += 1;
+}
 
 /** Status values accepted from stored preferences. */
 const STATUS_VALUES: readonly string[] = ['all', 'incomplete', 'completed'];
@@ -61,8 +74,10 @@ const RANGE_TYPE_VALUES: readonly string[] = [
 /** View-mode values accepted from stored preferences. */
 const VIEW_MODE_VALUES: readonly string[] = ['kanban', 'table', 'graph'];
 
-/** Default visible columns: every ordito table column (the grid default). */
-const DEFAULT_TABLE_COLUMNS: readonly string[] = TABLE_COLUMNS.map((column) => column.id);
+/** Default visible optional columns when no stored preference exists. */
+const DEFAULT_TABLE_COLUMNS: readonly string[] = serializeTableColumnIds(
+  DEFAULT_OPTIONAL_TABLE_COLUMNS,
+);
 
 /** Type guard for stored status values. */
 function asStatus(value: string | undefined): CompletionStatus | undefined {
@@ -152,8 +167,10 @@ function createToggleAction(
   target: Signal<string[]>,
   writer: PreferenceWriter,
   field: 'selectedTags' | 'selectedContexts',
+  onInteraction: () => void,
 ): (value: string) => void {
   return (value: string): void => {
+    onInteraction();
     const next = target().includes(value)
       ? target().filter((entry) => entry !== value)
       : [...target(), value];
@@ -165,6 +182,7 @@ function createToggleAction(
 /** Builds the single-choice setters bound to the writer. */
 function createChoiceActions(
   signals: FilterSignals,
+  onInteraction: () => void,
 ): Pick<
   FilterBarState,
   'setStatus' | 'setTimeTracking' | 'setTimeRange' | 'setCurrentDate' | 'setViewMode'
@@ -172,22 +190,27 @@ function createChoiceActions(
   const { writer } = signals;
   return {
     setStatus: (next) => {
+      onInteraction();
       signals.status.set(next);
       writer.queue({ selectedStatus: next });
     },
     setTimeTracking: (next) => {
+      onInteraction();
       signals.timeTracking.set(next);
       writer.queue({ selectedTimeTracking: next });
     },
     setTimeRange: (range) => {
+      onInteraction();
       signals.timeRange.set(range);
       writer.queue({ selectedTimeRange: range });
     },
     setCurrentDate: (date) => {
+      onInteraction();
       signals.currentDate.set(date);
       writer.queue({ currentDate: date.toISOString() });
     },
     setViewMode: (mode) => {
+      onInteraction();
       signals.viewMode.set(mode);
       writer.queue({ viewMode: mode });
     },
@@ -197,18 +220,26 @@ function createChoiceActions(
 /** Builds the chip-selection setters bound to the writer. */
 function createChipActions(
   signals: FilterSignals,
+  onInteraction: () => void,
 ): Pick<FilterBarState, 'toggleTag' | 'clearTags' | 'toggleContext' | 'clearContexts'> {
   const { writer } = signals;
-  const toggleTag = createToggleAction(signals.selectedTags, writer, 'selectedTags');
-  const toggleContext = createToggleAction(signals.selectedContexts, writer, 'selectedContexts');
+  const toggleTag = createToggleAction(signals.selectedTags, writer, 'selectedTags', onInteraction);
+  const toggleContext = createToggleAction(
+    signals.selectedContexts,
+    writer,
+    'selectedContexts',
+    onInteraction,
+  );
   return {
     toggleTag,
     clearTags: () => {
+      onInteraction();
       signals.selectedTags.set([]);
       writer.queue({ selectedTags: [] });
     },
     toggleContext,
     clearContexts: () => {
+      onInteraction();
       signals.selectedContexts.set([]);
       writer.queue({ selectedContexts: [] });
     },
@@ -218,20 +249,24 @@ function createChipActions(
 /** Builds the navigation and column setters. */
 function createNavigationActions(
   signals: FilterSignals,
+  onInteraction: () => void,
 ): Pick<FilterBarState, 'navigate' | 'resetToToday' | 'setVisibleColumns'> {
   return {
     navigate: (direction) => {
       if (!canNavigate(signals.timeRange())) return;
+      onInteraction();
       const next = navigatePeriod(signals.currentDate(), signals.timeRange(), direction);
       signals.currentDate.set(next);
       signals.writer.queue({ currentDate: next.toISOString() });
     },
     resetToToday: () => {
+      onInteraction();
       const today = new Date();
       signals.currentDate.set(today);
       signals.writer.queue({ currentDate: today.toISOString() });
     },
     setVisibleColumns: (columns) => {
+      onInteraction();
       signals.tableColumns.set([...columns]);
       void saveTableColumnIds(columns).catch(() => undefined);
     },
@@ -241,12 +276,18 @@ function createNavigationActions(
 /** Creates the state singleton: signals plus bound action closures. */
 export function createFilterBarState(): FilterBarState {
   const signals = createFilterSignals();
-  return {
-    ...signals,
-    ...createChoiceActions(signals),
-    ...createChipActions(signals),
-    ...createNavigationActions(signals),
+  const tracker: InteractionTracker = { revision: 0 };
+  const onInteraction = (): void => {
+    tracker.revision += 1;
   };
+  const state: FilterBarState = {
+    ...signals,
+    ...createChoiceActions(signals, onInteraction),
+    ...createChipActions(signals, onInteraction),
+    ...createNavigationActions(signals, onInteraction),
+  };
+  interactionTrackers.set(state, tracker);
+  return state;
 }
 
 /** The module-level state singleton shared by every mount. */
@@ -272,8 +313,8 @@ function hydrateNavigationAndColumns(state: FilterBarState, prefs: StoredFilterP
     const date = new Date(prefs.currentDate);
     if (!Number.isNaN(date.getTime())) state.currentDate.set(date);
   }
-  if (prefs.tableColumns && prefs.tableColumns.length > 0) {
-    state.tableColumns.set([...prefs.tableColumns]);
+  if (prefs.tableColumns) {
+    state.tableColumns.set(serializeTableColumnIds(prefs.tableColumns));
   }
   if (prefs.timezone) state.timeZone.set(prefs.timezone);
 }
@@ -292,6 +333,7 @@ export function hydrateFilterBar(
   state: FilterBarState,
   prefs: StoredFilterPreferences | null,
 ): void {
+  bumpInteraction(state);
   state.writer.cancel();
   if (!prefs) return;
   hydrateChoices(state, prefs);
@@ -302,11 +344,17 @@ export function hydrateFilterBar(
  * Loads and applies stored preferences.
  *
  * @param state the state to hydrate
- * @return true when preferences were applied, false on fetch failure
+ * A late response is ignored when the user has already changed a setting.
+ *
+ * @return true when loading succeeded or was superseded, false on fetch failure
  */
 export async function loadFilterBarPreferences(state: FilterBarState): Promise<boolean> {
+  const tracker = interactionTrackers.get(state);
+  const revision = tracker?.revision ?? 0;
   try {
-    hydrateFilterBar(state, await fetchFilterPreferences());
+    const prefs = await fetchFilterPreferences();
+    if (tracker !== undefined && tracker.revision !== revision) return true;
+    hydrateFilterBar(state, prefs);
     return true;
   } catch {
     return false;
@@ -318,6 +366,7 @@ export async function loadFilterBarPreferences(state: FilterBarState): Promise<b
  * For tests and teardown; production mounts never call it.
  */
 export function resetFilterBarState(state: FilterBarState = filterBar): void {
+  bumpInteraction(state);
   state.writer.cancel();
   state.status.set('all');
   state.timeTracking.set('all');

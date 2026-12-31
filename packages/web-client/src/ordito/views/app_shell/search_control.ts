@@ -160,6 +160,18 @@ function panelChrome(
   </div>`;
 }
 
+/** Result-count footer shown whenever the current result list is non-empty. */
+function resultFooter(results: Signal<SearchResult[]>): TemplateResult {
+  return html`<div
+    class="border-t border-neutral-200 px-3 py-2 text-xs text-neutral-500 dark:border-neutral-700 dark:text-neutral-400"
+    hidden=${computed(() => (results().length === 0 ? 'true' : undefined))}
+  >
+    ${computed(
+      () => `${results().length} result${results().length === 1 ? '' : 's'} • Powered by ES|QL`,
+    )}
+  </div>`;
+}
+
 /** Wires the query debounce, the include-completed re-search, and painting. */
 function wireSessionEffects(
   session: SearchSession,
@@ -228,6 +240,7 @@ function searchContent(deps: SearchPopoverDeps, close: () => void): TemplateResu
     const resultsEl = html`<div class="flex-1 overflow-y-auto" data-testid="search-results"></div>`;
     const resultsHost = resultsEl.fragment.firstElementChild as HTMLElement;
     panel.append(...resultsEl.fragment.childNodes);
+    panel.append(...resultFooter(session.results).fragment.childNodes);
     cancelDebounce = wireSessionEffects(session, resultsHost, deps.onSelectTodo, close);
   });
   const owned = template as TemplateResult;

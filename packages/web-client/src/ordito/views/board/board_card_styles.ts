@@ -18,6 +18,7 @@ const BOARD_CARD_CSS = `
 .ob-card { align-items: flex-start; }
 .ob-card__body { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 4px; }
 .ob-card__headline { display: flex; min-width: 0; align-items: center; gap: 6px; }
+.ob-card__scheduled-time { color: var(--ob-primary); font-family: monospace; font-size: 0.7rem; white-space: nowrap; }
 .ob-card__tags { display: flex; min-width: 0; flex-wrap: wrap; gap: 4px; }
 .ob-card__tags:empty { display: none; }
 .ob-card__actions { display: flex; flex-shrink: 0; align-items: center; gap: 6px; margin-left: auto; }

@@ -471,6 +471,27 @@ describe('createTodoTableController', () => {
     controller.dispose();
   });
 
+  it('honors an explicitly empty persisted column configuration', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (String(url).includes('/api/users/profile')) {
+          return jsonResponse({ preferences: { tableColumns: [] } });
+        }
+        return jsonResponse({ todos: TODOS });
+      }),
+    );
+    const controller = createTodoTableController('2026-12-21', '2026-12-28');
+    await controller.refresh();
+    await settle();
+    await waitFor(() => controller.grid.peek().columnVisibility['title']?.peek() === false);
+
+    expect(controller.grid.peek().columnVisibility['title']?.peek()).toBe(false);
+    expect(controller.grid.peek().columnVisibility['actions']?.peek()).toBe(true);
+    expect(controller.grid.peek().columnVisibility['id']?.peek()).toBe(false);
+    controller.dispose();
+  });
+
   it('exposes default column widths and persists overrides', async () => {
     const bodies: Array<Record<string, unknown>> = [];
     vi.stubGlobal(

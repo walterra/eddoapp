@@ -62,6 +62,58 @@ export const TABLE_COLUMNS: readonly TableColumnSpec[] = [
   { id: 'actions', label: 'Actions', width: 52 },
 ];
 
+/** Columns exposed by the React-compatible column picker. */
+export const OPTIONAL_TABLE_COLUMNS: readonly TableColumnSpec[] = TABLE_COLUMNS.filter(
+  (column) => column.id !== 'id' && column.id !== 'actions',
+);
+
+/** Fallback optional columns when no stored preference exists. */
+export const DEFAULT_OPTIONAL_TABLE_COLUMNS: readonly TableColumnId[] = OPTIONAL_TABLE_COLUMNS.map(
+  (column) => column.id,
+);
+
+/** Default grid columns; row actions are always present. */
+export const DEFAULT_TABLE_COLUMNS: readonly TableColumnId[] = [
+  ...DEFAULT_OPTIONAL_TABLE_COLUMNS,
+  'actions',
+];
+
+/** Converts an ordito column id to its persisted React preference id. */
+export function toPreferenceTableColumnId(id: string): string {
+  return id === 'active' ? 'timeTracked' : id;
+}
+
+/**
+ * Translates stored React column ids to ordito ids and drops internal columns.
+ *
+ * @param columns stored preference ids
+ * @return unique ordito ids for optional columns
+ */
+export function normalizeTableColumnIds(columns: readonly string[]): TableColumnId[] {
+  const translated = columns.map((id) => (id === 'timeTracked' ? 'active' : id));
+  return [
+    ...new Set(
+      translated.filter(
+        (id): id is TableColumnId => isTableColumnId(id) && id !== 'id' && id !== 'actions',
+      ),
+    ),
+  ];
+}
+
+/**
+ * Serializes ordito ids back to the React preference format.
+ *
+ * @param columns visible ordito column ids
+ * @return preference ids without internal grid columns
+ */
+export function serializeTableColumnIds(columns: readonly string[]): string[] {
+  return [
+    ...new Set(
+      columns.filter((id) => id !== 'id' && id !== 'actions').map(toPreferenceTableColumnId),
+    ),
+  ];
+}
+
 /** Narrows a string to a table column id. */
 export function isTableColumnId(value: string): value is TableColumnId {
   return (TABLE_COLUMN_IDS as readonly string[]).includes(value);

@@ -173,6 +173,7 @@ function actionsCell(todo: Todo, context: RowRenderingContext): TemplateResult {
     todo,
     ...(context.onEdit ? { onEdit: context.onEdit } : {}),
     ...(context.onShowDependencies ? { onShowDependencies: context.onShowDependencies } : {}),
+    ...(context.timeZone !== undefined ? { timeZone: context.timeZone } : {}),
   });
 }
 
@@ -212,7 +213,7 @@ function visibleCell(
     return shown ? 'table-cell-wrap' : 'table-cell-wrap table-cell-hidden';
   });
   const wrapStyle = computed(() => `width: ${controller.columnWidth(column.id)}px`);
-  return html`<span class=${wrapClass} style=${wrapStyle}>${cell}</span>`;
+  return html`<span class=${wrapClass} style=${wrapStyle} role="cell">${cell}</span>`;
 }
 
 /** Renders one table cell of one row. */

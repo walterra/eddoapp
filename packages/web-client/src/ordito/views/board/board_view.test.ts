@@ -272,6 +272,31 @@ describe('time tracking on cards', () => {
     await settle();
   });
 
+  it('disables the timer button until the pending toggle settles', async () => {
+    let resolvePut: ((response: Response) => void) | undefined;
+    mountBoard({
+      todos: [makeTodo('t1')],
+      put: () =>
+        new Promise<Response>((resolve) => {
+          resolvePut = resolve;
+        }),
+    });
+    await settle();
+    await waitFor(() => cardFor('t1') !== null);
+
+    userEvent.click(cardFor('t1')!.querySelector('.ob-card__timer-button')!);
+    await waitFor(
+      () =>
+        cardFor('t1')?.querySelector('.ob-card__timer-button')?.hasAttribute('disabled') === true,
+    );
+    await waitFor(() => resolvePut !== undefined);
+    resolvePut?.(jsonResponse(makeTodo('t1')));
+    await waitFor(
+      () =>
+        cardFor('t1')?.querySelector('.ob-card__timer-button')?.hasAttribute('disabled') === false,
+    );
+  });
+
   it('stamps the running entry when stopping tracking', async () => {
     const fetchMock = mountBoard({
       todos: [makeTodo('t1', { active: { '2026-12-22T09:00:00.000Z': null } })],

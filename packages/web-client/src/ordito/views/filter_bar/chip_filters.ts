@@ -101,7 +101,7 @@ function chipRow(classes: ChipClasses, deps: ChipFilterDeps): TemplateResult {
 function chipPanel(title: string, classes: ChipClasses, deps: ChipFilterDeps): TemplateResult {
   const count = computed(() => deps.selected().length);
   return html`<div class="ob-filter__panel-header">
-      <span>${title}</span>
+      <h3>${title}</h3>
       <button
         type="button"
         class="ob-filter__clear"

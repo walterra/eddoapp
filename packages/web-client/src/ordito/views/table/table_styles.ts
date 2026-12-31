@@ -18,6 +18,10 @@ const TABLE_DENSITY = `
 .todo-table .table-cell-wrap { padding: 4px 8px; }
 .todo-table .table-row { font-size: 0.75rem; min-height: 36px; box-sizing: border-box; }
 .todo-table .table-row--child { font-size: 0.75rem; }
+.todo-table .table-selection-cell { display: flex; flex-shrink: 0; align-items: center; width: 28px; }
+.todo-table .table-settings-cell { display: flex; flex-shrink: 0; margin-left: auto; }
+.todo-table .table-settings-cell .table-settings-button { margin-left: 0; }
+.todo-table .table-group-cell { display: flex; align-items: center; gap: 8px; }
 .todo-table .cell-tags.oc-popover__trigger,
 .todo-table .cell-subtasks.oc-popover__trigger { border: none; background: transparent; padding: 2px 4px; margin: 0 -4px; border-radius: 4px; font-size: 0.75rem; color: inherit; }
 .todo-table .cell-tags.oc-popover__trigger:hover,

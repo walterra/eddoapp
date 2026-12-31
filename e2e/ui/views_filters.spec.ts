@@ -38,7 +38,7 @@ async function openBoard(
   const user = await createTestUser(request);
   await authenticatedPage(page, user);
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'View settings' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'View mode' })).toBeVisible();
   return { page, user };
 }
 
@@ -63,13 +63,15 @@ test('kanban view renders seeded todos in context columns', async ({ page, reque
   await expect(page.getByText('Board beta item')).toBeVisible();
   // One kanban column per context, headed by the context name and holding
   // only that context's todo.
-  await expect(page.locator('.eddo-w-kanban', { hasText: 'work' })).toHaveCount(1);
-  await expect(page.locator('.eddo-w-kanban', { hasText: 'private' })).toHaveCount(1);
+  await expect(page.locator('[data-testid="kanban-column"]', { hasText: 'work' })).toHaveCount(1);
+  await expect(page.locator('[data-testid="kanban-column"]', { hasText: 'private' })).toHaveCount(
+    1,
+  );
   await expect(
-    page.locator('.eddo-w-kanban', { hasText: 'Board alpha item' }).first(),
+    page.locator('[data-testid="kanban-column"]', { hasText: 'Board alpha item' }).first(),
   ).toContainText('work');
   await expect(
-    page.locator('.eddo-w-kanban', { hasText: 'Board beta item' }).first(),
+    page.locator('[data-testid="kanban-column"]', { hasText: 'Board beta item' }).first(),
   ).toContainText('private');
 });
 
@@ -81,15 +83,15 @@ test('view settings switch between kanban, table, and graph', async ({ page, req
   await page.reload();
   await expect(page.getByText('Switch alpha item')).toBeVisible({ timeout: LOAD_TIMEOUT_MS });
 
-  // Switch to table view.
-  await page.getByRole('button', { name: 'View settings' }).click();
-  await expect(page.getByText('View Mode')).toBeVisible();
+  // Switch to table view through ordito's direct view-mode control.
   await page.getByRole('button', { name: 'Table', exact: true }).click();
   await expect(page.getByRole('columnheader', { name: 'Title' }).first()).toBeVisible({
     timeout: LOAD_TIMEOUT_MS,
   });
   await expect(page.getByRole('columnheader', { name: 'Due Date' }).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Columns', exact: true }).click();
   await expect(page.getByText('Table Columns')).toBeVisible();
+  await page.keyboard.press('Escape');
   await expect(page.getByText('Switch alpha item')).toBeVisible();
   await expect(page.getByText('Switch beta item')).toBeVisible();
   await captureScreen(page, 'table-view');
@@ -97,7 +99,6 @@ test('view settings switch between kanban, table, and graph', async ({ page, req
 
   // Switch to graph view: seeded todos become react-flow nodes carrying the
   // title in their tooltip.
-  await page.getByRole('button', { name: 'View settings' }).click();
   await page.getByRole('button', { name: 'Graph', exact: true }).click();
   await expect(page.locator('.react-flow__node').first()).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('[title*="Switch alpha item"]')).toHaveCount(1);
@@ -106,7 +107,6 @@ test('view settings switch between kanban, table, and graph', async ({ page, req
   await page.keyboard.press('Escape');
 
   // Switch back to kanban view.
-  await page.getByRole('button', { name: 'View settings' }).click();
   await page.getByRole('button', { name: 'Kanban', exact: true }).click();
   await expect(page.getByText('Switch alpha item')).toBeVisible();
   await expect(page.getByText('Switch beta item')).toBeVisible();

@@ -68,6 +68,8 @@ export interface BoardViewOptions {
 
 /** Reactive state and actions shared by every part of the board template. */
 export interface BoardState {
+  /** Display timezone for scheduled-time badges and activity windows. */
+  readonly timeZone: string;
   readonly todos: Signal<Resource<Todo[]>>;
   readonly activities: Signal<Resource<Activity[]>>;
   readonly subtaskCounts: Signal<Resource<Map<string, SubtaskCount>>>;
@@ -81,7 +83,7 @@ export interface BoardState {
   readonly activeIds: Computed<ReadonlySet<string>>;
   readonly countsById: Computed<Map<string, SubtaskCount>>;
   toggleCompleted(todo: Todo): void;
-  toggleTracking(todo: Todo): void;
+  toggleTracking(todo: Todo): Promise<void>;
   showSubtasks(todo: Todo, anchor: Element): void;
   moveTodo(todoId: string, target: BoardDropTarget): void;
 }
@@ -176,11 +178,13 @@ function createItemActions(signals: ReturnType<typeof createBoardSignals>) {
         signals.errors.report('Could not update todo', error);
       });
     },
-    toggleTracking: (todo: Todo): void => {
-      void tracking.run({ todo }).catch((error: unknown) => {
+    toggleTracking: async (todo: Todo): Promise<void> => {
+      try {
+        await tracking.run({ todo });
+      } catch (error: unknown) {
         console.error('board: time tracking failed', error);
         signals.errors.report('Could not update time tracking', error);
-      });
+      }
     },
     showSubtasks: (todo: Todo, anchor: Element): void => {
       openSubtasksPopover(todo._id, anchor);
@@ -201,6 +205,7 @@ export function createBoardState(options: BoardViewOptions): BoardState {
   const computeds = createBoardComputeds(signals);
   const itemActions = createItemActions(signals);
   return {
+    timeZone: options.timeZone ?? getSystemTimeZone(),
     todos: signals.todos,
     activities: signals.activities,
     subtaskCounts: signals.subtaskCounts,

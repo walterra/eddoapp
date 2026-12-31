@@ -103,6 +103,21 @@ describe('todoTableView', () => {
     dispose();
   });
 
+  it('exposes table rows with cell children', async () => {
+    const { container, dispose } = await mountView(TODOS);
+    await waitFor(() => container.querySelectorAll('.table-row').length === 3);
+
+    expect(container.querySelector('[role="table"]')?.getAttribute('aria-label')).toBe('Todos');
+    expect(container.querySelector('.table-rows')?.getAttribute('role')).toBe('rowgroup');
+    for (const row of container.querySelectorAll('[role="row"]')) {
+      expect(row.children.length).toBeGreaterThan(0);
+      for (const child of row.children) {
+        expect(['cell', 'columnheader']).toContain(child.getAttribute('role'));
+      }
+    }
+    dispose();
+  });
+
   it('reorders rows when a header click toggles the sort', async () => {
     const { container, dispose } = await mountView(TODOS);
     await waitFor(() => container.querySelectorAll('.table-row').length === 3);

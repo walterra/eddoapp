@@ -18,7 +18,7 @@ import { markdownView } from '../../markdown_view';
 import { parentTodoResource, todoByIdResource } from '../../parent_child_resources';
 import { filterBar } from '../filter_bar/filter_bar_state';
 
-import { notesSection } from './flyout_notes';
+import { notesView } from './flyout_notes';
 import { flyout } from './flyout_state';
 import { subtaskList } from './flyout_subtasks';
 import { timeTrackingSection } from './flyout_time_tracking';
@@ -226,7 +226,7 @@ export function todoViewFields(todo: Todo): TemplateResult {
         'Repeat',
         computed(() => repeatText(todo)),
       )}</div>
-    ${tagsRow(todo)} ${subtaskList(todo._id)} ${notesSection(todo)} ${linkRow(todo)}
+    ${tagsRow(todo)} ${subtaskList(todo._id)} ${notesView(todo)} ${linkRow(todo)}
     ${fieldRow(
       'External ID',
       computed(() => todo.externalId ?? EMPTY),

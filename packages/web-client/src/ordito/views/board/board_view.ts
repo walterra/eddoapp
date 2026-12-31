@@ -59,6 +59,8 @@ function cardKey(entry: BoardEntry): string {
     todo.completed === null ? 'open' : 'done',
     todo.title,
     todo.due,
+    todo.scheduledTime ?? '',
+    todo.scheduledTimeZone ?? '',
     todo.link ? 'link' : 'nolink',
     todo.tags.join(','),
   ].join(':');
@@ -72,6 +74,8 @@ function cardRenderer(
   return (entry: BoardEntry, date: string): TemplateResult =>
     todoCard(entry.todo, {
       isActive: computed(() => state.activeIds().has(entry.todo._id)),
+      timeTrackingActive: computed(() => state.activeIds().size > 0),
+      timeZone: state.timeZone,
       liveActive: computed<Todo['active']>(
         () =>
           (state.todos()().data ?? []).find((item) => item._id === entry.todo._id)?.active ??
@@ -167,7 +171,11 @@ function columnRenderer(
     const count = computed(() => columnCount(current()));
     const duration = computed(() => current().duration);
     const renderGroup = dateGroupRenderer(state, column.context, tick);
-    return html` <section class="ob-board__column" data-context=${column.context}>
+    return html` <section
+      class="ob-board__column"
+      data-testid="kanban-column"
+      data-context=${column.context}
+    >
       <header class="ob-board__column-header">
         <h3 class="ob-board__context-name">${column.context}</h3>
         <span class="ob-board__column-count">${count}</span>

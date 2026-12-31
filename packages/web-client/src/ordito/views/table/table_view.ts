@@ -122,7 +122,11 @@ function headerCell(
     const shown = visibility === undefined || visibility();
     return shown ? 'table-header-cell' : 'table-header-cell table-cell-hidden';
   });
-  return html`<span class=${cellClass} style=${columnStyle(controller, columnId)}>
+  return html`<span
+    class=${cellClass}
+    style=${columnStyle(controller, columnId)}
+    role="columnheader"
+  >
     <button
       type="button"
       class="table-sort"
@@ -142,25 +146,34 @@ function tableHeader(controller: TodoTableController): TemplateResult {
   });
   const allChecked = computed(() => String(allSelected()));
   return html`<div class="table-header" role="row">
-    <button
-      type="button"
-      role="checkbox"
-      class="table-select-all"
-      aria-checked=${allChecked}
-      title="Select all"
-      onclick=${() => (allSelected() ? controller.grid().clearSelection() : controller.grid().selectAll())}
-    ></button>
+    <span class="table-selection-cell" role="cell">
+      <button
+        type="button"
+        role="checkbox"
+        class="table-select-all"
+        aria-checked=${allChecked}
+        title="Select all"
+        onclick=${() => (allSelected() ? controller.grid().clearSelection() : controller.grid().selectAll())}
+      ></button>
+    </span>
     ${TABLE_COLUMNS.map((column) => headerCell(controller, column.id, column.label))}
-    ${columnSettingsButton(controller)}
+    <span class="table-settings-cell" role="cell">${columnSettingsButton(controller)}</span>
   </div>`;
 }
 
 /** Builds the context group header row. */
 function renderGroupHeader(item: GroupHeaderItem): TemplateResult {
-  return html`<div class="table-group" role="row" data-context="${item.context}">
-    <h3 class="table-group-context">${item.context}</h3>
-    <span class="table-group-duration">${item.duration}</span>
-    <span class="table-group-count">${item.rowCount}</span>
+  return html`<div
+    class="table-group"
+    role="row"
+    data-testid="todo-table-group"
+    data-context="${item.context}"
+  >
+    <span class="table-group-cell" role="cell">
+      <h3 class="table-group-context">${item.context}</h3>
+      <span class="table-group-duration">${item.duration}</span>
+      <span class="table-group-count">${item.rowCount}</span>
+    </span>
   </div>`;
 }
 
@@ -188,12 +201,18 @@ function renderRow(
   context: RowRenderingContext,
 ): TemplateResult {
   const cells = TABLE_COLUMNS.map((column) => renderCell(controller, column, row, context));
-  return html`<div class="table-row" role="row" data-todo-id="${rowTodoId(controller, row)}">
-    ${selectionCell(controller, row)}${cells}
+  return html`<div
+    class="table-row"
+    role="row"
+    data-testid="todo-table-row"
+    data-todo-id="${rowTodoId(controller, row)}"
+  >
+    <span class="table-selection-cell" role="cell">${selectionCell(controller, row)}</span>
+    ${cells}
   </div>`;
 }
 
-/** Builds one expanded subtask row (no selection cell, mirroring React). */
+/** Builds one expanded subtask row with an empty selection cell for alignment. */
 function renderChildRow(
   controller: TodoTableController,
   item: ChildRowItem,
@@ -206,9 +225,11 @@ function renderChildRow(
   return html`<div
     class="table-row--child table-row"
     role="row"
+    data-testid="todo-table-row"
     data-todo-id="${item.todo._id}"
     data-depth="${item.depth}"
   >
+    <span class="table-selection-cell table-selection-cell--empty" role="cell"></span>
     ${cells}
   </div>`;
 }
@@ -300,14 +321,16 @@ export function todoTableView(options: TableViewOptions): TemplateResult {
     () =>
       html`<div
         class="table-scroll"
+        role="table"
+        aria-label="Todos"
         style="max-height: calc(100vh - 230px);"
         ref=${options.scrollRef ?? noopRef}
       >
         ${tableHeader(controller)}
-        <div class="table-rows">${items}</div>
+        <div class="table-rows" role="rowgroup">${items}</div>
       </div>`,
   );
-  return html`<div class="todo-table">
+  return html`<div class="todo-table" data-testid="todo-table">
     <div class="table-status" role="status">${statusText}</div>
     <button type="button" class="${retryClass}" onclick=${() => void controller.refresh()}>
       Retry

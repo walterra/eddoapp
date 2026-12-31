@@ -208,6 +208,11 @@ describe('hydration', () => {
     expect(state.timeZone()).toBe('Europe/Berlin');
   });
 
+  it('honors an explicitly empty column preference', () => {
+    hydrateFilterBar(state, { tableColumns: [] });
+    expect(state.tableColumns()).toEqual([]);
+  });
+
   it('falls back to defaults for invalid stored values', () => {
     hydrateFilterBar(state, {
       selectedStatus: 'banana',
@@ -229,6 +234,38 @@ describe('hydration', () => {
     await expect(loadFilterBarPreferences(state)).resolves.toBe(true);
     expect(state.status()).toBe('completed');
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe('/api/users/profile');
+  });
+
+  it('does not let a late profile response overwrite a user action', async () => {
+    let resolveProfile: ((response: Response) => void) | undefined;
+    const putBodies: Record<string, unknown>[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'PUT') {
+          putBodies.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+          return Promise.resolve(jsonResponse({}));
+        }
+        if (String(input).endsWith('/api/users/profile')) {
+          return new Promise<Response>((resolve) => {
+            resolveProfile = resolve;
+          });
+        }
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }),
+    );
+
+    const loading = loadFilterBarPreferences(state);
+    state.setViewMode('kanban');
+    resolveProfile?.(
+      jsonResponse({ preferences: { viewMode: 'table', selectedStatus: 'completed' } }),
+    );
+    await expect(loading).resolves.toBe(true);
+
+    expect(state.viewMode()).toBe('kanban');
+    expect(state.status()).toBe('all');
+    await state.writer.flush();
+    expect(putBodies).toEqual([{ viewMode: 'kanban' }]);
   });
 
   it('reports fetch failures without touching the signals', async () => {

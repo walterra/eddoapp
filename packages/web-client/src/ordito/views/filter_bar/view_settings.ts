@@ -14,7 +14,7 @@ import { computed, html, type TemplateResult } from '@orditojs/core';
 
 import { type ViewMode } from '@eddo/core-shared';
 
-import { TABLE_COLUMNS } from '../table/table_columns';
+import { OPTIONAL_TABLE_COLUMNS, toPreferenceTableColumnId } from '../table/table_columns';
 import type { FilterBarState } from './filter_bar_state';
 import { filterDropdown } from './filter_dropdown';
 
@@ -74,11 +74,14 @@ function columnRow(state: FilterBarState, columnId: string, label: string): Temp
  * @return the dropdown template
  */
 export function tableColumnsControl(state: FilterBarState): TemplateResult {
-  const rows = TABLE_COLUMNS.map((column) =>
-    columnRow(state, column.id, column.label || column.id),
+  const rows = OPTIONAL_TABLE_COLUMNS.map((column) =>
+    columnRow(state, toPreferenceTableColumnId(column.id), column.label || column.id),
   );
   return filterDropdown({
     label: 'Columns',
-    panel: html`<div class="ob-columns">${rows}</div>`,
+    panel: html`<div class="ob-columns">
+      <h3 class="ob-columns__title">Table Columns</h3>
+      ${rows}
+    </div>`,
   });
 }

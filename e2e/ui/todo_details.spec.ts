@@ -37,7 +37,7 @@ async function createTestUserWithRetry(
 
 /** Switches the app to the table view (kanban duplicates the flyout portal). */
 async function switchToTableView(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'View settings' }).click();
+  // Ordito exposes the view-mode switch directly in the filter bar.
   await page.getByRole('button', { name: 'Table', exact: true }).click();
   // The table view is lazy-loaded; the first compile can take a while.
   await expect(page.getByRole('table')).toBeVisible({ timeout: 30_000 });
@@ -90,6 +90,24 @@ test('opening a todo shows its details in view mode', async ({ page, request }) 
   // Edit mode fields must not be present in view mode.
   await expect(drawer.getByLabel('Context')).toBeHidden();
   await captureScreen(page, 'todo-details');
+});
+
+test('opens details when a table title is activated from the keyboard', async ({
+  page,
+  request,
+}) => {
+  const user = await createTestUserWithRetry(request);
+  await seedTodo(request, user, { title: 'Keyboard task', context: 'work' });
+  await authenticatedPage(page, user);
+  await page.goto('/');
+  await switchToTableView(page);
+
+  const title = page.getByRole('button', { name: 'Keyboard task', exact: true });
+  await title.focus();
+  await page.keyboard.press('Enter');
+
+  await expect(page.getByTestId('todo-flyout')).toBeVisible();
+  await expect(page.getByText('Todo Details')).toBeVisible();
 });
 
 test('adds a note, saves it, and persists it after reload', async ({ page, request }) => {

@@ -18,6 +18,7 @@ import {
   toggleCompletedMutation,
   updateTodoMutation,
 } from '../../todo_resources';
+import { subtaskMenuItem } from './subtask_menu_item';
 import { hasRunningTracker } from './table_columns';
 
 /**
@@ -186,18 +187,25 @@ export function deleteConfirmation(
   open: Signal<boolean>,
   onConfirm: () => void,
 ): TemplateResult {
-  return modal({
-    open,
-    onClose: () => open.set(false),
-    title: 'Delete todo',
-    class: 'table-modal',
-    children: html`<div class="table-delete-body">
+  // modal() disposes its portal children on close. Reading `open` makes this
+  // computed produce a fresh body for every opening instead of reusing a
+  // disposed TemplateResult on the second confirmation.
+  const body = computed(() => {
+    if (!open()) return '';
+    return html`<div class="table-delete-body">
       <p>Delete <strong>${todoTitle}</strong>? This cannot be undone.</p>
       <div class="table-delete-actions">
         <button type="button" onclick=${() => open.set(false)}>Cancel</button>
         <button type="button" class="table-delete-confirm" onclick=${onConfirm}>Delete</button>
       </div>
-    </div>`,
+    </div>`;
+  });
+  return modal({
+    open,
+    onClose: () => open.set(false),
+    title: 'Delete todo',
+    class: 'table-modal',
+    children: body,
   });
 }
 
@@ -209,6 +217,8 @@ export interface RowActionsMenuOptions {
   readonly onEdit?: (todo: Todo) => void;
   /** Opens the host's dependency graph for the todo; hidden when absent. */
   readonly onShowDependencies?: (todo: Todo) => void;
+  /** Display timezone for the fixed-parent add-todo form. */
+  readonly timeZone?: string;
 }
 
 /** Menu-entry wiring shared by every row actions item. */
@@ -221,6 +231,8 @@ interface MenuCallbacks {
   readonly onEdit?: (todo: Todo) => void;
   /** Host drilldown callback; the item is omitted when absent. */
   readonly onShowDependencies?: (todo: Todo) => void;
+  /** Builds the fixed-parent add-todo entry. */
+  readonly onCreateSubtask: () => DropdownItem;
 }
 
 /**
@@ -231,7 +243,7 @@ interface MenuCallbacks {
  * @return the dropdown items in display order
  */
 function buildMenuItems(todo: Todo, callbacks: MenuCallbacks): DropdownItem[] {
-  const { onClose, onRequestDelete, onEdit, onShowDependencies } = callbacks;
+  const { onClose, onRequestDelete, onEdit, onShowDependencies, onCreateSubtask } = callbacks;
   const items: DropdownItem[] = [];
   if (onEdit) {
     items.push({
@@ -242,6 +254,7 @@ function buildMenuItems(todo: Todo, callbacks: MenuCallbacks): DropdownItem[] {
       },
     });
   }
+  items.push(onCreateSubtask());
   items.push(
     {
       label: 'Copy ID',
@@ -287,9 +300,29 @@ export function rowActionsMenu(options: RowActionsMenuOptions): TemplateResult {
   const { todo } = options;
   const open = signal(false);
   const deleteOpen = signal(false);
+  const triggerTemplate = html`<button
+    type="button"
+    class="oc-dropdown__trigger"
+    aria-label="Row actions"
+    aria-haspopup="menu"
+    aria-expanded=${computed(() => String(open()))}
+    data-testid="row-actions"
+    onclick=${() => open.update((value) => !value)}
+  >
+    ⋮
+  </button>`;
+  const trigger = triggerTemplate.fragment.querySelector('.oc-dropdown__trigger');
+  if (trigger === null) throw new Error('Row actions trigger could not be created.');
   const items = buildMenuItems(todo, {
     onClose: () => open.set(false),
     onRequestDelete: () => deleteOpen.set(true),
+    onCreateSubtask: () =>
+      subtaskMenuItem({
+        todo,
+        anchor: () => trigger,
+        onClose: () => open.set(false),
+        ...(options.timeZone !== undefined ? { timeZone: options.timeZone } : {}),
+      }),
     ...(options.onEdit !== undefined ? { onEdit: options.onEdit } : {}),
     ...(options.onShowDependencies !== undefined
       ? { onShowDependencies: options.onShowDependencies }
@@ -299,7 +332,7 @@ export function rowActionsMenu(options: RowActionsMenuOptions): TemplateResult {
   const menu = dropdown({
     open,
     onClose: () => open.set(false),
-    label: '\u22EE',
+    anchor: trigger,
     items,
     class: 'table-row-menu table-dropdown',
   });
@@ -307,5 +340,5 @@ export function rowActionsMenu(options: RowActionsMenuOptions): TemplateResult {
     deleteOpen.set(false);
     void deleteTodoMutation().run(todo._id);
   });
-  return html`<span class="table-actions-cell">${menu}${confirm}</span>`;
+  return html`<span class="table-actions-cell">${triggerTemplate}${menu}${confirm}</span>`;
 }

@@ -6,7 +6,13 @@
 
 import { signal, type Grid, type GridRow, type Signal } from '@orditojs/core';
 
-import { TABLE_COLUMNS, defaultColumnWidth } from './table_columns';
+import {
+  DEFAULT_TABLE_COLUMNS,
+  OPTIONAL_TABLE_COLUMNS,
+  TABLE_COLUMNS,
+  defaultColumnWidth,
+  normalizeTableColumnIds,
+} from './table_columns';
 import {
   fetchTableColumnIds,
   fetchTableColumnSizes,
@@ -38,16 +44,23 @@ export interface ColumnApi {
 
 /** Visible column ids of a grid, in display order. */
 export function visibleColumnIds<TItem>(grid: Grid<TItem>): string[] {
-  return TABLE_COLUMNS.filter((column) => grid.columnVisibility[column.id]?.peek() ?? true).map(
-    (column) => column.id,
-  );
+  return OPTIONAL_TABLE_COLUMNS.filter(
+    (column) => grid.columnVisibility[column.id]?.peek() ?? true,
+  ).map((column) => column.id);
 }
 
 /** Applies a persisted column configuration to a grid's visibility signals. */
 export function applyColumnConfig<TItem>(grid: Grid<TItem>, stored: readonly string[]): void {
-  const known = stored.filter((id) => TABLE_COLUMNS.some((column) => column.id === id));
-  if (known.length === 0) return;
+  const known = normalizeTableColumnIds(stored);
   for (const column of TABLE_COLUMNS) {
+    if (column.id === 'actions') {
+      grid.columnVisibility.actions?.set(true);
+      continue;
+    }
+    if (column.id === 'id') {
+      grid.columnVisibility.id?.set(false);
+      continue;
+    }
     grid.columnVisibility[column.id]?.set(known.includes(column.id));
   }
 }
@@ -56,7 +69,7 @@ export function applyColumnConfig<TItem>(grid: Grid<TItem>, stored: readonly str
 export function applyPersistedColumns<TItem>(state: ColumnConfigState<TItem>): void {
   void fetchTableColumnIds()
     .then((stored) => {
-      if (stored !== null) applyColumnConfig(state.grid.peek(), stored);
+      applyColumnConfig(state.grid.peek(), stored ?? DEFAULT_TABLE_COLUMNS);
     })
     .catch(() => undefined);
   void fetchTableColumnSizes()

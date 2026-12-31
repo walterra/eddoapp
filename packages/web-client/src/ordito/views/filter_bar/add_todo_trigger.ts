@@ -34,6 +34,7 @@ export function addTodoTrigger(deps: AddTodoTriggerDeps = {}): TemplateResult {
   return html`<button
     type="button"
     class="ob-add-todo"
+    data-testid="add-todo"
     aria-label="Add todo"
     onclick=${(event: Event) =>
       openPopover({

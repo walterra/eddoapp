@@ -12,11 +12,16 @@
  * can change (timer state, subtask counts) renders through reactive bindings.
  */
 
-import { type Computed, computed, html, type TemplateResult } from '@orditojs/core';
+import { type Computed, computed, html, signal, type TemplateResult } from '@orditojs/core';
 import { CheckIcon } from '@orditojs/icons';
 import { badge } from '@orditojs/ui-components';
 
-import { getActiveDuration, getFormattedDuration, type Todo } from '@eddo/core-shared';
+import {
+  formatScheduledTimeForTimeZone,
+  getActiveDuration,
+  getFormattedDuration,
+  type Todo,
+} from '@eddo/core-shared';
 
 import { EMPTY_SUBTASK_COUNT, type SubtaskCount } from './board_children';
 
@@ -24,6 +29,10 @@ import { EMPTY_SUBTASK_COUNT, type SubtaskCount } from './board_children';
 export interface TodoCardDeps {
   /** Whether this todo's time tracker is running (reactive). */
   readonly isActive: Computed<boolean>;
+  /** Whether any card on the board has a running tracker (reactive). */
+  readonly timeTrackingActive: Computed<boolean>;
+  /** Display timezone for the scheduled-time badge. */
+  readonly timeZone: string;
   /** The todo's live time-tracking map (reactive; the frozen card prop goes stale). */
   readonly liveActive: Computed<Todo['active']>;
   /** Board-wide tick signal driving the live duration readout (reactive). */
@@ -34,8 +43,8 @@ export interface TodoCardDeps {
   readonly subtaskCount: Computed<SubtaskCount | undefined>;
   /** Toggles completion through the board's mutation. */
   readonly onToggle: (todo: Todo) => void;
-  /** Starts or stops the todo's time tracker. */
-  readonly onToggleTracking: (todo: Todo) => void;
+  /** Starts or stops the todo's time tracker; resolves after persistence. */
+  readonly onToggleTracking: (todo: Todo) => Promise<void> | void;
   /** Opens the subtasks popover anchored on the indicator button. */
   readonly onShowSubtasks: (todo: Todo, anchor: Element) => void;
 }
@@ -101,23 +110,58 @@ function subtaskIndicator(todo: Todo, deps: TodoCardDeps): TemplateResult {
   </button>`;
 }
 
+/** Builds the timezone-converted scheduled-time badge, if one is set. */
+function scheduledBadge(todo: Todo, deps: TodoCardDeps): TemplateResult | string {
+  if (todo.scheduledTime === null || todo.scheduledTime === undefined) return '';
+  const display = formatScheduledTimeForTimeZone(
+    todo.due,
+    todo.scheduledTime,
+    todo.scheduledTimeZone ?? null,
+    deps.timeZone,
+  );
+  const offset = display.dayOffset === 0 ? '' : display.dayOffset > 0 ? ' +1d' : ' -1d';
+  return html`<span class="ob-card__scheduled-time" title=${`Scheduled in ${display.timeZone}`}
+    >${display.time}${offset}</span
+  >`;
+}
+
 /** Builds the time-tracking start/stop button with its reactive state. */
 function timerButton(todo: Todo, deps: TodoCardDeps): TemplateResult {
   const active = deps.isActive;
-  return html`<button
-    type="button"
-    class="ob-card__timer-button"
-    data-active=${computed(() => String(active()))}
-    aria-label=${computed(() =>
-      active()
-        ? `Stop time tracking for "${todo.title}"`
-        : `Start time tracking for "${todo.title}"`,
-    )}
-    title=${computed(() => (active() ? 'Stop time tracking' : 'Start time tracking'))}
-    onclick=${() => deps.onToggleTracking(todo)}
-  >
-    ${computed(() => [active() ? pauseIcon() : playIcon()])}
-  </button>`;
+  const pending = signal(false);
+  const toggle = (): void => {
+    if (pending()) return;
+    pending.set(true);
+    void Promise.resolve(deps.onToggleTracking(todo)).then(
+      () => pending.set(false),
+      () => pending.set(false),
+    );
+  };
+  return html`${computed<TemplateResult[]>(() => {
+    // React hides the trigger on every other card while any timer runs.
+    // Return no template in that state rather than merely hiding a button:
+    // the control must be absent from the accessibility tree and test locators.
+    if (deps.timeTrackingActive() && !active()) return [];
+    const running = active();
+    return [
+      html`<button
+        type="button"
+        class="ob-card__timer-button"
+        data-testid=${running ? 'pause-button' : 'play-button'}
+        data-active=${String(running)}
+        aria-label=${
+          running
+            ? `Stop time tracking for "${todo.title}"`
+            : `Start time tracking for "${todo.title}"`
+        }
+        title=${running ? 'Stop time tracking' : 'Start time tracking'}
+        disabled=${pending}
+        onclick=${toggle}
+      >
+        ${running ? pauseIcon() : playIcon()}
+      </button>`,
+    ];
+  })}`;
 }
 
 /**
@@ -168,6 +212,7 @@ export function todoCard(todo: Todo, deps: TodoCardDeps): TemplateResult {
   const ariaLabel = completed ? `Mark "${todo.title}" incomplete` : `Mark "${todo.title}" complete`;
   return html` <li
     class=${`ob-card${completed ? ' ob-card--done' : ''}`}
+    data-testid="todo-card"
     data-todo-id=${todo._id}
     data-completed=${String(completed)}
   >
@@ -186,10 +231,11 @@ export function todoCard(todo: Todo, deps: TodoCardDeps): TemplateResult {
         <button
           type="button"
           class="ob-card__title"
+          data-testid="todo-card-title"
           aria-label=${`Open "${todo.title}"`}
           onclick=${() => flyout.openTodo(todo)}
         >
-          ${todo.title}
+          ${scheduledBadge(todo, deps)} ${todo.title}
         </button>
         ${subtaskIndicator(todo, deps)}
       </div>

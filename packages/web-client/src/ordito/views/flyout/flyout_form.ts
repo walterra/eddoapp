@@ -21,7 +21,7 @@ import {
 import { button, field } from '@orditojs/ui-components';
 
 import { formatDateInTimeZone, getSystemTimeZone } from '@eddo/core-client';
-import type { Todo } from '@eddo/core-shared';
+import type { Todo, TodoNote } from '@eddo/core-shared';
 
 import { auditedSaveTodoMutation } from '../../../hooks/use_audited_todo_mutations';
 
@@ -34,6 +34,7 @@ import {
   type FlyoutFormValues,
 } from './flyout_form_schema';
 import { ensureFlyoutFormStyles } from './flyout_form_styles';
+import { notesField } from './flyout_notes';
 import { flyoutTagsField, tagSuggestionDeps, type TagsFieldApi } from './flyout_tags';
 
 /** The flyout form instance type. */
@@ -45,6 +46,8 @@ export interface FlyoutFormOptions {
   timeZone?: string;
   /** Called with the saved todo after a successful save. */
   onSaved: (todo: Todo) => void;
+  /** Returns to view mode through the unsaved-changes guard. */
+  onCancel?: () => void;
 }
 
 /** Form handles the panel needs (dirty flag, reset, error display). */
@@ -105,9 +108,11 @@ function sameFormValues(left: unknown, right: unknown): boolean {
  * gives the unsaved-changes guard a predicate that is false until the user
  * actually edits something.
  */
-function createBaselineDirty(form: FlyoutForm): () => boolean {
+function createBaselineDirty(form: FlyoutForm, notes: Signal<TodoNote[]>): () => boolean {
   const seeded = structuredClone(form.values());
-  return (): boolean => !sameFormValues(form.values(), seeded);
+  const seededNotes = structuredClone(notes.peek());
+  return (): boolean =>
+    !sameFormValues(form.values(), seeded) || !sameFormValues(notes(), seededNotes);
 }
 
 /** Inputs of the save handler factory. */
@@ -116,6 +121,7 @@ interface SaveHandlerInputs {
   readonly blockedBy: () => string[];
   readonly options: FlyoutFormOptions;
   readonly todo: Todo;
+  readonly notes: () => TodoNote[];
   readonly banner: (message: string | undefined) => void;
 }
 
@@ -135,7 +141,7 @@ function createSaveHandler(inputs: SaveHandlerInputs): (event: Event) => Promise
       );
       const saved = await auditedSaveTodoMutation(flyoutAuditRef).run({
         originalTodo: inputs.todo,
-        todo: { ...edited, blockedBy: inputs.blockedBy() },
+        todo: { ...edited, blockedBy: inputs.blockedBy(), notes: inputs.notes() },
       });
       inputs.banner(undefined);
       inputs.options.onSaved(saved);
@@ -188,7 +194,13 @@ function scalarFields(form: FlyoutForm, timeZone: string): TemplateResult {
     placeholder: 'HH:mm',
   })}
   ${field({ form, name: 'description', label: 'Description', type: 'textarea' })}
-  ${field({ form, name: 'repeat', label: 'Repeat in X days', placeholder: 'days' })}
+  ${field({
+    form,
+    name: 'repeat',
+    label: 'Repeat in X days',
+    placeholder: 'days',
+    ref: (element) => element?.setAttribute('aria-label', 'Repeat'),
+  })}
   ${field({ form, name: 'link', label: 'Link', placeholder: 'url' })}
   ${field({
     form,
@@ -218,15 +230,21 @@ export function createFlyoutEditor(todo: Todo, options: FlyoutFormOptions): Flyo
   });
   const bannerError = signal<string | undefined>(undefined);
   const blockedBy = createBlockedByState(todo.blockedBy ?? []);
+  const notes = signal<TodoNote[]>([...(todo.notes ?? [])]);
   seedForm(form, todo);
-  const isDirty = createBaselineDirty(form);
+  const isDirty = createBaselineDirty(form, notes);
   const save = createSaveHandler({
     blockedBy: () => blockedBy.blockedBy(),
     banner: (message) => bannerError.set(message),
     form,
+    notes: () => notes(),
     options,
     todo,
   });
+  const cancel =
+    options.onCancel === undefined
+      ? []
+      : [button({ children: 'Cancel', onclick: () => options.onCancel?.() })];
 
   const template = html`<form
     class="oc-flyout-form flex flex-col gap-4"
@@ -235,10 +253,10 @@ export function createFlyoutEditor(todo: Todo, options: FlyoutFormOptions): Flyo
   >
     ${scalarFields(form, options.timeZone ?? getSystemTimeZone())}
     ${flyoutTagsField(form.fields.tags as TagsFieldApi, tagSuggestionDeps())}
-    ${blockedByField(blockedBy, () => [todo._id, ...blockedBy.blockedBy()])}
+    ${blockedByField(blockedBy, () => [todo._id, ...blockedBy.blockedBy()])} ${notesField(notes)}
     <p class="text-sm text-red-600" role="alert">${computed(() => bannerError() ?? '')}</p>
     <div class="flex justify-end gap-2">
-      ${button({ children: 'Save', type: 'submit', variant: 'primary' })}
+      ${cancel} ${button({ children: 'Save', type: 'submit', variant: 'primary' })}
     </div>
   </form>`;
   return { form, isDirty, template };

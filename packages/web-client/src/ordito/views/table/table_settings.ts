@@ -8,7 +8,7 @@
 import { computed, html, signal, type TemplateResult } from '@orditojs/core';
 import { popover } from '@orditojs/ui-components';
 
-import { TABLE_COLUMNS } from './table_columns';
+import { OPTIONAL_TABLE_COLUMNS } from './table_columns';
 import type { TodoTableController } from './table_grid';
 
 /** Humanizes a column id for the settings list when the spec has no label. */
@@ -46,7 +46,7 @@ function columnToggle(
 export function columnSettingsContent(controller: TodoTableController): TemplateResult {
   return html`<div class="table-settings">
     <ul class="table-settings-list">
-      ${TABLE_COLUMNS.map((column) =>
+      ${OPTIONAL_TABLE_COLUMNS.map((column) =>
         columnToggle(controller, column.id, column.label || labelFor(column.id)),
       )}
     </ul>

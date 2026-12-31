@@ -27,9 +27,9 @@ export const STATUS_OPTIONS: readonly Option[] = [
 
 /** Time-tracking options (labels mirror time_tracking_filter.tsx). */
 export const TRACKING_OPTIONS: readonly Option[] = [
-  { value: 'all', label: 'all' },
-  { value: 'tracking', label: 'active' },
-  { value: 'not-tracking', label: 'inactive' },
+  { value: 'all', label: 'Tracking: all' },
+  { value: 'tracking', label: 'Tracking: active' },
+  { value: 'not-tracking', label: 'Tracking: inactive' },
 ];
 
 /** Builds one option button row for a single-choice filter. */
@@ -76,7 +76,9 @@ export function timeTrackingFilter(
   selected: Computed<TimeTrackingStatus>,
   onSelect: (status: TimeTrackingStatus) => void,
 ): TemplateResult {
-  const label = computed(() => `Tracking: ${selected()}`);
+  const label = computed(
+    () => TRACKING_OPTIONS.find((entry) => entry.value === selected())?.label ?? 'Tracking: all',
+  );
   return filterDropdown({
     label,
     panel: optionRow(TRACKING_OPTIONS, selected, (value) => onSelect(value as TimeTrackingStatus)),

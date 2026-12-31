@@ -146,6 +146,7 @@ function openPicker(
 export function blockedByField(state: BlockedByState, excludeIds: () => string[]): TemplateResult {
   const entry = signal<string>('');
   const add = (): void => {
+    if (entry().trim() === '') return;
     state.add(entry());
     entry.set('');
   };
@@ -176,7 +177,16 @@ export function blockedByField(state: BlockedByState, excludeIds: () => string[]
           openPicker(event.currentTarget as Element, excludeIds, (id) => state.add(id))}
         >🔍</button
       >
-      <button type="button" aria-label="Add blocker" class="oc-btn" onclick=${add}>＋</button>
+      <button
+        type="button"
+        aria-label="Add blocker"
+        class="oc-btn"
+        disabled=${computed(() => (entry().trim() === '' ? '' : undefined))}
+        aria-disabled=${computed(() => (entry().trim() === '' ? 'true' : undefined))}
+        onclick=${add}
+      >
+        ＋
+      </button>
     </div>
     <p class="mt-1 text-xs text-neutral-500"
       >Add todo IDs that must complete before this task becomes actionable.</p
