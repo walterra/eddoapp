@@ -298,16 +298,17 @@ jobs:
           fi
       - name: Upload visual regression artifacts
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: visual-regression-${{ github.run_id }}
           path: e2e/.visual/current/
           if-no-files-found: ignore
           retention-days: 30
       - name: Upload Playwright report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: playwright-report
           path: e2e/playwright-report/
+          if-no-files-found: error
           retention-days: 7

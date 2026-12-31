@@ -27,7 +27,9 @@ export default defineConfig({
   testDir: './ui',
   timeout: 60_000,
   retries: isCI ? 1 : 0,
-  reporter: isCI ? [['list'], ['html', { open: 'never' }]] : [['list']],
+  reporter: isCI
+    ? [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]]
+    : [['list']],
   outputDir: process.env.E2E_OUTPUT_DIR ?? './.output',
   use: {
     baseURL: `http://localhost:${webApiPort}`,
