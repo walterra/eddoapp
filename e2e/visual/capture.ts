@@ -100,6 +100,13 @@ export class VisualCaptureSession {
 
   private async settle(): Promise<void> {
     await this.page.waitForLoadState('domcontentloaded').catch(() => undefined);
+    // React may mount the loading view after DOMContentLoaded.
+    await this.page.waitForTimeout(100);
+    await this.page
+      .waitForFunction(() => !document.body?.innerText.includes('Loading view...'), undefined, {
+        timeout: 10_000,
+      })
+      .catch(() => undefined);
     await this.page
       .evaluate(async () => {
         await document.fonts.ready;
