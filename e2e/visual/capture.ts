@@ -153,7 +153,7 @@ export class VisualCaptureSession {
       );
       let previous = await this.screenshotOnce();
       // A short stability check avoids capturing lazy loading or animations.
-      for (let attempt = 0; attempt < 3; attempt += 1) {
+      for (let attempt = 0; attempt < 8; attempt += 1) {
         await this.page.waitForTimeout(150);
         const current = await this.screenshotOnce();
         if (current.equals(previous)) return current;
