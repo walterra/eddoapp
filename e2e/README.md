@@ -71,10 +71,12 @@ UI tests fix the browser clock to `2026-01-15T12:00:00.000Z` with
 `clock.setFixedTime`, and use UTC with the `en-US` locale. The Node-side
 `e2e/helpers/test_data.ts` fixtures use the same instant for seeded todos, so
 week labels, due dates, and completion or time-tracking timestamps are
-reproducible across runs. The browser also disables GPU and LCD text rendering
-for stable screenshots. Smooth scrolling is also disabled so captures wait for
-a stable scroll position. Every test records a final tile, even when it duplicates
-an earlier screen, so contact-sheet dimensions do not depend on capture timing.
+reproducible across runs. The browser uses single-thread software rasterization,
+disables partial raster and Skia runtime optimizations, hides scrollbars, and fixes
+the viewport and device pixel ratio for stable screenshots. Smooth scrolling is
+also disabled so captures wait for a stable scroll position. Every test records a
+final tile, even when it duplicates an earlier screen, so contact-sheet dimensions
+do not depend on capture timing.
 Dynamic text (dates, times, durations, and week labels) and the graph canvas are masked during capture as an additional guard.
 Run-varying auth and ID inputs are masked; the health screenshot uses a fixed
 response after the real endpoint is checked. Mark additional run-varying
