@@ -83,6 +83,11 @@ response after the real endpoint is checked. Mark additional run-varying
 regions with `data-visual-ignore`. Local runs do not capture screens or write
 baselines.
 
+CI compare runs also write `e2e/.visual/current/index.html`. Download and extract
+the `visual-regression-<run_id>` artifact, then open `index.html` for side-by-side,
+slider-overlay, and pixel-diff views. The report stages its images in
+`report-images/`, so it works offline from the extracted artifact folder.
+
 ### Updating baselines
 
 Dispatch `.github/workflows/visual-baseline.yml` with `publish=true`. The
