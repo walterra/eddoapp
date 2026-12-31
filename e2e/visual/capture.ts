@@ -18,7 +18,6 @@ export class VisualCaptureSession {
   private readonly title: string;
   private readonly screens: VisualScreen[] = [];
   private navigationCount = 0;
-  private lastBuffer: Buffer | null = null;
   private originalGoto: Page['goto'];
   private originalReload: Page['reload'];
 
@@ -50,11 +49,9 @@ export class VisualCaptureSession {
   async capture(name: string): Promise<void> {
     if (this.page.isClosed() || this.page.url() === 'about:blank') return;
 
+    await this.page.mouse.move(8, 8);
     await this.settle();
     const buffer = await this.screenshot();
-    const isDuplicateFinal = name === 'final' && this.lastBuffer?.equals(buffer);
-    if (isDuplicateFinal) return;
-
     const safeName = slugify(name) || 'screen';
     const fileName = `${safeName}-${this.screens.length + 1}.png`;
     const directory = path.join(
@@ -67,7 +64,6 @@ export class VisualCaptureSession {
     const filePath = path.join(directory, fileName);
     await writeFile(filePath, buffer);
     this.screens.push({ name: safeName, path: relativeToVisualOutput(filePath) });
-    this.lastBuffer = buffer;
   }
 
   async finish(): Promise<void> {

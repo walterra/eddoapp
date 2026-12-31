@@ -2,6 +2,7 @@ import { chromium } from '@playwright/test';
 import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { PNG } from 'pngjs';
+import { deterministicBrowserArgs } from './browser';
 import { visualOutputDir } from './paths';
 import type { VisualManifest, VisualTestRun } from './types';
 
@@ -117,7 +118,10 @@ export async function generateContactSheets(manifest: VisualManifest): Promise<v
   const runs = manifest.tests.filter((run) => run.screens.length > 0);
   if (runs.length === 0) return;
 
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({
+    headless: true,
+    args: [...deterministicBrowserArgs],
+  });
   try {
     for (const run of runs) {
       const screens = await readScreens(run);

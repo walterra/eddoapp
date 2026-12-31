@@ -15,6 +15,7 @@
  */
 import { defineConfig, devices } from '@playwright/test';
 import path from 'node:path';
+import { deterministicBrowserArgs } from './visual/browser';
 
 const isCI = Boolean(process.env.CI);
 const repoRoot = path.resolve(import.meta.dirname, '..');
@@ -40,6 +41,7 @@ export default defineConfig({
         ...devices['Desktop Chrome'],
         locale: 'en-US',
         timezoneId: 'UTC',
+        launchOptions: { args: [...deterministicBrowserArgs] },
       },
     },
   ],
