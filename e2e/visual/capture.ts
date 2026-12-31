@@ -24,7 +24,7 @@ export class VisualCaptureSession {
   constructor(page: Page, testInfo: TestInfo) {
     this.page = page;
     this.testInfo = testInfo;
-    this.testId = makeTestId(testInfo.file, testInfo.title, testInfo.project.name);
+    this.testId = makeTestId(testInfo.file, testInfo.titlePath.join(' > '), testInfo.project.name);
     this.originalGoto = page.goto.bind(page);
     this.originalReload = page.reload.bind(page);
   }
@@ -83,7 +83,7 @@ export class VisualCaptureSession {
     const run: VisualTestRun = {
       testId: this.testId,
       file: path.relative(repoRoot, path.resolve(this.testInfo.file)).split(path.sep).join('/'),
-      title: this.testInfo.title,
+      title: this.testInfo.titlePath.join(' > '),
       project: this.testInfo.project.name,
       retry: this.testInfo.retry,
       status: this.testInfo.errors.length > 0 ? 'failed' : (this.testInfo.status ?? 'failed'),
@@ -148,6 +148,7 @@ export class VisualCaptureSession {
       String.raw`^(?:\d+[hdm]\s*)+$`,
     ].join('|');
     await this.page.evaluate((source) => {
+      if (!document.body) return;
       document
         .querySelectorAll('[data-visual-dynamic-mask]')
         .forEach((element) => element.remove());

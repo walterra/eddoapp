@@ -38,7 +38,11 @@ function layoutFor(dimensions: { width: number; height: number }[]): SheetLayout
     tileHeight,
     width: MARGIN * 2 + columns * tileWidth + (columns - 1) * GAP,
     height:
-      MARGIN * 2 + HEADER_HEIGHT + rows * (LABEL_HEIGHT + tileHeight) + Math.max(0, rows - 1) * GAP,
+      MARGIN * 2 +
+      HEADER_HEIGHT +
+      GAP +
+      rows * (LABEL_HEIGHT + tileHeight) +
+      Math.max(0, rows - 1) * GAP,
   };
 }
 
